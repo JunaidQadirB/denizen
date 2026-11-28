@@ -28,7 +28,7 @@ public struct MacAppBundle {
         let bundle = try FlutterAppBundle.prepare(apk: apkCopy.path, into: appDir, engineRevision: runtime.revision)
         let native = appDir.appendingPathComponent("native")
         let arm64Libs = probe.nativeLibs.filter { $0.abi == ApkProbe.preferredABI }.map(\.name)
-        let staged = try Substitutes.stage(for: arm64Libs, into: native)
+        let staged = try Substitutes.stage(for: arm64Libs, into: native, apk: apkCopy.path)
         Substitutes.patchNativeAssetsManifest(assets: bundle.assets, staged: staged)
 
         try fm.createDirectory(at: applications, withIntermediateDirectories: true)

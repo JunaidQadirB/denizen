@@ -11,6 +11,9 @@ public enum Substitutes {
         /// Where a macOS build can be found, first match wins. Globs allowed
         /// in the last path component's parent (`*` = any version dir).
         public let macCandidates: [String]
+        /// Only substitute when the macOS build exports every function the
+        /// Android one does (version-coupled libraries like libdartjni).
+        public var checkExports: Bool = false
     }
 
     public static let rules: [Rule] = [
@@ -18,7 +21,7 @@ public enum Substitutes {
         // the fake JVM (jni/build.sh).
         Rule(androidName: "libdartjni.so", macCandidates: [
             "~/Library/Application Support/apk-on-mac/substitutes/libdartjni-*.dylib",
-        ]),
+        ], checkExports: true),
         // llama.cpp via llamadart: the macOS build is one dylib with ggml,
         // llama and mtmd inside (Metal-accelerated).
         Rule(androidName: "libllamadart.so", macCandidates: [
@@ -61,18 +64,37 @@ public enum Substitutes {
     /// Links substitutes for the libs this APK ships into `dir`. Returns the
     /// Android names that were satisfied.
     @discardableResult
-    public static func stage(for libs: [String], into dir: URL) throws -> [String] {
+    public static func stage(for libs: [String], into dir: URL, apk: String? = nil) throws -> [String] {
         let fm = FileManager.default
         try fm.createDirectory(at: dir, withIntermediateDirectories: true)
         var staged: [String] = []
         for rule in rules where libs.contains(rule.androidName) {
             guard let src = rule.macCandidates.lazy.compactMap(resolve).first else { continue }
+            if rule.checkExports, let apk, let missing = missingExports(apk: apk, lib: rule.androidName, mac: src), !missing.isEmpty {
+                FileHandle.standardError.write(Data("[aom] not substituting \(rule.androidName): built from a different version (missing \(missing.prefix(3).joined(separator: ", ")))\n".utf8))
+                continue
+            }
             let dst = dir.appendingPathComponent(rule.androidName)
             try? fm.removeItem(at: dst)
             try fm.createSymbolicLink(at: dst, withDestinationURL: URL(fileURLWithPath: src))
             staged.append(rule.androidName)
         }
         return staged
+    }
+
+    /// Functions the APK's Android library exports that the macOS build does
+    /// not. Nil if either side can't be read.
+    static func missingExports(apk: String, lib: String, mac: String) -> [String]? {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("aom-exports-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let entry = "lib/\(ApkProbe.preferredABI)/\(lib)"
+        guard (try? Zip.extract(apk, entries: [entry], to: tmp)) != nil,
+              let data = try? Data(contentsOf: tmp.appendingPathComponent(entry)),
+              let elf = try? ELFFile(data: data),
+              let nm = try? Zip.run("/usr/bin/nm", ["-gU", "-j", mac]) else { return nil }
+        let android = Set(elf.dynamicSymbols.filter { $0.value != 0 && !$0.name.hasPrefix("_") && !$0.name.hasPrefix("JNI_") && !$0.name.hasPrefix("Java_") }.map(\.name))
+        let macNames = Set(nm.split(separator: "\n").map { $0.hasPrefix("_") ? String($0.dropFirst()) : String($0) })
+        return android.subtracting(macNames).sorted()
     }
 
     /// Expands `~` and a single `*` path component, newest match last-sorted.

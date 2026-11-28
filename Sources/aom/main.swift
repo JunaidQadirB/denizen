@@ -47,7 +47,7 @@ case "run":
         let bundle = try FlutterAppBundle.prepare(apk: apk, into: paths.app(id: id.package), engineRevision: runtime.revision)
         let native = bundle.dir.appendingPathComponent("native")
         let arm64Libs = probe.nativeLibs.filter { $0.abi == ApkProbe.preferredABI }.map(\.name)
-        let staged = try Substitutes.stage(for: arm64Libs, into: native)
+        let staged = try Substitutes.stage(for: arm64Libs, into: native, apk: apk)
         Substitutes.patchNativeAssetsManifest(assets: bundle.assets, staged: staged)
         if !staged.isEmpty { FileHandle.standardError.write(Data("[aom] substituted: \(staged.joined(separator: ", "))\n".utf8)) }
         let host = runtime.dir.appendingPathComponent("aom-host").path
