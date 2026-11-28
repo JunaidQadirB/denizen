@@ -19,6 +19,8 @@ plugins expect. No Java runs at all. See [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Build
 
+Prerequisites: Xcode with the Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`), `ninja` (`brew install ninja`), depot_tools.
+
 ```sh
 # 1. Engine (once per Flutter version; ~15 GB checkout, needs a case-sensitive APFS volume)
 engine/build.sh /Volumes/aom/flutter
