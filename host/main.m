@@ -148,6 +148,59 @@ typedef struct {
 
 static HostState gHost;
 static FLUTTER_API_SYMBOL(FlutterEngine) gEngine;
+static NSString* gTestScript;  // --test-input, see runTestInput()
+
+static void sendTestTouch(FlutterPointerPhase phase, double x, double y) {
+  double s = gHost.view.window.backingScaleFactor ?: 2.0;
+  FlutterPointerEvent e = {
+      .struct_size = sizeof(FlutterPointerEvent),
+      .phase = phase,
+      .timestamp = (size_t)(FlutterEngineGetCurrentTime() / 1000),
+      .x = x * s,
+      .y = y * s,
+      .device = 9,
+      .device_kind = kFlutterPointerDeviceKindTouch,
+  };
+  FlutterEngineSendPointerEvent(gEngine, &e, 1);
+}
+
+// Scripted input for tests, in view points from the top-left, one step
+// every 400 ms: "x,y" taps, "x,y>x2,y2" drags, "wait" pauses, "esc" is Back.
+// Example: --test-input "380,840;wait;5,400>300,400"
+static void runTestInput(void) {
+  NSArray* steps = [gTestScript componentsSeparatedByString:@";"];
+  double t = 0.3;
+  for (NSString* raw in steps) {
+    NSString* step = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+      fprintf(stderr, "[aom] test input: %s\n", step.UTF8String);
+      if ([step isEqualToString:@"esc"]) {
+        [gHost.channels send:@"flutter/navigation"
+                        data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+        return;
+      }
+      NSArray* ends = [step componentsSeparatedByString:@">"];
+      NSArray* a = [ends.firstObject componentsSeparatedByString:@","];
+      if (a.count != 2) return;
+      double x = [a[0] doubleValue], y = [a[1] doubleValue];
+      sendTestTouch(kDown, x, y);
+      if (ends.count == 2) {
+        NSArray* b = [ends[1] componentsSeparatedByString:@","];
+        double x2 = [b[0] doubleValue], y2 = [b[1] doubleValue];
+        for (int i = 1; i <= 12; i++) {
+          double f = i / 12.0;
+          usleep(16000);
+          sendTestTouch(kMove, x + (x2 - x) * f, y + (y2 - y) * f);
+        }
+        x = x2;
+        y = y2;
+      }
+      usleep(40000);
+      sendTestTouch(kUp, x, y);
+    });
+    t += [step isEqualToString:@"wait"] ? 1.0 : 0.4;
+  }
+}
 
 static void releaseDrawable(void* ud) { CFBridgingRelease(ud); }
 
@@ -175,6 +228,7 @@ static bool presentDrawable(void* user_data, const FlutterMetalTexture* texture)
     gHost.firstFramePresented = YES;
     double ms = sinceStartMs();
     fprintf(stderr, "[aom] first frame presented at %.0f ms\n", ms);
+    if (gTestScript.length) dispatch_async(dispatch_get_main_queue(), ^{ runTestInput(); });
     if (gHost.quitAfterFirstFrame) {
       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         exit(0);
@@ -241,6 +295,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   gHost.channels = _channels;
   gHost.queue = _queue;
   gHost.quitAfterFirstFrame = o[@"quit-after-first-frame"] != nil;
+  gTestScript = o[@"test-input"];
 
   if (![self startEngine]) {
     [NSApp terminate:nil];

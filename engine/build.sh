@@ -24,6 +24,12 @@ if ! grep -q 'apk-on-mac' "$DART/vm/dart.cc"; then
   grep -q 'apk-on-mac' "$DART/vm/dart.cc" || { echo "patch 1 did not apply" >&2; exit 1; }
 fi
 
+# Patch 2: dart.cc is one of the files hashed into the snapshot version, so
+# hash it as if unpatched. Otherwise the VM rejects every stock snapshot
+# with "Wrong full snapshot version".
+HERE=$(cd "$(dirname "$0")" && pwd)
+python3 "$HERE/patch_make_version.py" "$SRC/flutter/third_party/dart/tools/make_version.py"
+
 cd "$SRC"
 python3 flutter/tools/gn \
   --runtime-mode release --mac-cpu arm64 --no-lto --no-rbe --no-goma \
