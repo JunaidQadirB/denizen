@@ -508,12 +508,37 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
   return YES;
 }
 
+/// Edit-menu actions on the focused field: copy, cut, paste, selectAll.
+- (BOOL)performEditAction:(NSString*)action {
+  if (!_client) return NO;
+  NSRange sel = [self selection];
+  if ([action isEqualToString:@"paste"]) {
+    NSString* paste = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+    if (paste) [self replaceSelectionWith:paste];
+  } else if ([action isEqualToString:@"copy"] || [action isEqualToString:@"cut"]) {
+    if (sel.length) {
+      [NSPasteboard.generalPasteboard clearContents];
+      [NSPasteboard.generalPasteboard setString:[_text substringWithRange:sel] forType:NSPasteboardTypeString];
+      if ([action isEqualToString:@"cut"]) [self replaceSelectionWith:@""];
+    }
+  } else if ([action isEqualToString:@"selectAll"]) {
+    _selBase = 0;
+    _selExtent = _text.length;
+    [self sendState];
+  } else {
+    return NO;
+  }
+  return YES;
+}
+
 /// Cmd shortcuts. The app thinks it runs on Android, where Flutter maps
 /// copy/paste to Ctrl, so Cmd-C/V/X/A/Z are answered here.
 - (BOOL)handleKeyDown:(NSEvent*)e {
   if (!_client) return NO;
   if (!(e.modifierFlags & NSEventModifierFlagCommand)) return NO;
   NSString* chars = e.charactersIgnoringModifiers.lowercaseString;
+  NSDictionary* actions = @{@"v" : @"paste", @"c" : @"copy", @"x" : @"cut", @"a" : @"selectAll"};
+  if (actions[chars]) return [self performEditAction:actions[chars]];
   NSRange sel = [self selection];
   if ([chars isEqualToString:@"v"]) {
     NSString* paste = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];

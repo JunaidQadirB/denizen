@@ -176,6 +176,22 @@ static void onKeyHandled(bool handled, void* user_data) {
 - (void)keyUp:(NSEvent*)event { [self sendKey:event]; }
 - (void)flagsChanged:(NSEvent*)event { [self sendKey:event]; }
 
+#pragma mark Edit menu
+
+- (void)copy:(id)sender { [_channels.textInput performEditAction:@"copy"]; }
+- (void)cut:(id)sender { [_channels.textInput performEditAction:@"cut"]; }
+- (void)paste:(id)sender { [_channels.textInput performEditAction:@"paste"]; }
+- (void)selectAll:(id)sender { [_channels.textInput performEditAction:@"selectAll"]; }
+- (void)goBack:(id)sender {
+  [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+}
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+  SEL a = item.action;
+  if (a == @selector(copy:) || a == @selector(cut:) || a == @selector(paste:) || a == @selector(selectAll:))
+    return _channels.textInput.active;
+  return YES;
+}
+
 #pragma mark NSTextInputClient
 
 - (void)insertText:(id)string replacementRange:(NSRange)range {
@@ -400,6 +416,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 @property(nonatomic, strong) AOMChannels* channels;
 @property(nonatomic, strong) id<MTLDevice> device;
 @property(nonatomic, strong) id<MTLCommandQueue> queue;
+@property(nonatomic, copy) NSString* lifecycle;
 @end
 
 @implementation AOMAppDelegate
@@ -419,6 +436,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   _window.delegate = self;
   _window.minSize = NSMakeSize(320, 480);
   [_window center];
+  [self buildMenu];
   _view = [[AOMHostView alloc] initWithFrame:frame device:_device];
   _window.contentView = _view;
 
@@ -437,9 +455,11 @@ static void onLog(const char* tag, const char* message, void* user_data) {
     [NSApp terminate:nil];
     return;
   }
+  [self restoreWindowFrame];
   [_window makeKeyAndOrderFront:nil];
+  [self sendLifecycle:@"AppLifecycleState.resumed"];
   [_window makeFirstResponder:_view];
-  [NSApp activateIgnoringOtherApps:YES];
+  [NSApp activate];
 }
 
 - (BOOL)startEngine {
@@ -565,7 +585,116 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app { return YES; }
 
 - (void)applicationWillTerminate:(NSNotification*)note {
+  [self sendLifecycle:@"AppLifecycleState.paused"];
+  [self sendLifecycle:@"AppLifecycleState.detached"];
+  [self saveWindowFrame];
   if (gEngine) FlutterEngineShutdown(gEngine);
+}
+
+#pragma mark lifecycle
+
+// Android lifecycle as Flutter sees it: resumed (focused), inactive (window
+// not key), hidden/paused (minimized or app hidden). Apps save state on
+// paused, so this matters for data safety.
+- (void)sendLifecycle:(NSString*)state {
+  if (!gEngine || [state isEqualToString:_lifecycle]) return;
+  _lifecycle = state;
+  [_channels send:@"flutter/lifecycle" data:[state dataUsingEncoding:NSUTF8StringEncoding]];
+}
+
+- (void)windowDidBecomeKey:(NSNotification*)n { [self sendLifecycle:@"AppLifecycleState.resumed"]; }
+- (void)windowDidResignKey:(NSNotification*)n { [self sendLifecycle:@"AppLifecycleState.inactive"]; }
+- (void)windowWillMiniaturize:(NSNotification*)n {
+  [self sendLifecycle:@"AppLifecycleState.hidden"];
+  [self sendLifecycle:@"AppLifecycleState.paused"];
+}
+- (void)windowDidDeminiaturize:(NSNotification*)n {
+  [self sendLifecycle:@"AppLifecycleState.hidden"];
+  [self sendLifecycle:@"AppLifecycleState.inactive"];
+}
+- (void)applicationDidHide:(NSNotification*)n {
+  [self sendLifecycle:@"AppLifecycleState.hidden"];
+  [self sendLifecycle:@"AppLifecycleState.paused"];
+}
+- (void)applicationDidUnhide:(NSNotification*)n {
+  [self sendLifecycle:@"AppLifecycleState.hidden"];
+  [self sendLifecycle:@"AppLifecycleState.inactive"];
+}
+
+#pragma mark window frame
+
+// Each app remembers its window size and position (in its data folder).
+- (NSString*)frameFile {
+  NSString* data = self.options[@"data"];
+  return data ? [data stringByAppendingPathComponent:@".aom-window"] : nil;
+}
+
+- (void)saveWindowFrame {
+  NSString* f = [self frameFile];
+  if (f && _window) [NSStringFromRect(_window.frame) writeToFile:f atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+
+- (BOOL)restoreWindowFrame {
+  NSString* s = [NSString stringWithContentsOfFile:[self frameFile] encoding:NSUTF8StringEncoding error:nil];
+  if (!s) return NO;
+  NSRect r = NSRectFromString(s);
+  if (r.size.width < 200 || r.size.height < 200) return NO;
+  // Only if it is still on a connected screen.
+  for (NSScreen* screen in NSScreen.screens) {
+    if (NSIntersectsRect(screen.visibleFrame, r)) {
+      [_window setFrame:r display:NO];
+      return YES;
+    }
+  }
+  return NO;
+}
+
+- (void)windowDidEndLiveResize:(NSNotification*)n { [self saveWindowFrame]; }
+- (void)windowDidMove:(NSNotification*)n { [self saveWindowFrame]; }
+
+#pragma mark menu
+
+- (void)buildMenu {
+  NSString* name = self.options[@"title"] ?: @"App";
+  NSMenu* bar = [NSMenu new];
+
+  NSMenu* app = [[NSMenu alloc] initWithTitle:name];
+  [app addItemWithTitle:[@"About " stringByAppendingString:name] action:@selector(orderFrontStandardAboutPanel:) keyEquivalent:@""];
+  [app addItem:NSMenuItem.separatorItem];
+  [app addItemWithTitle:[@"Hide " stringByAppendingString:name] action:@selector(hide:) keyEquivalent:@"h"];
+  NSMenuItem* others = [app addItemWithTitle:@"Hide Others" action:@selector(hideOtherApplications:) keyEquivalent:@"h"];
+  others.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagOption;
+  [app addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
+  [app addItem:NSMenuItem.separatorItem];
+  [app addItemWithTitle:[@"Quit " stringByAppendingString:name] action:@selector(terminate:) keyEquivalent:@"q"];
+  [[bar addItemWithTitle:name action:nil keyEquivalent:@""] setSubmenu:app];
+
+  NSMenu* edit = [[NSMenu alloc] initWithTitle:@"Edit"];
+  [edit addItemWithTitle:@"Undo" action:@selector(undo:) keyEquivalent:@"z"];
+  NSMenuItem* redo = [edit addItemWithTitle:@"Redo" action:@selector(redo:) keyEquivalent:@"z"];
+  redo.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagShift;
+  [edit addItem:NSMenuItem.separatorItem];
+  [edit addItemWithTitle:@"Cut" action:@selector(cut:) keyEquivalent:@"x"];
+  [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+  [edit addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
+  [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+  [edit addItem:NSMenuItem.separatorItem];
+  NSMenuItem* emoji = [edit addItemWithTitle:@"Emoji & Symbols" action:@selector(orderFrontCharacterPalette:) keyEquivalent:@" "];
+  emoji.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
+  [[bar addItemWithTitle:@"Edit" action:nil keyEquivalent:@""] setSubmenu:edit];
+
+  NSMenu* nav = [[NSMenu alloc] initWithTitle:@"Go"];
+  [nav addItemWithTitle:@"Back" action:@selector(goBack:) keyEquivalent:@"["];
+  [[bar addItemWithTitle:@"Go" action:nil keyEquivalent:@""] setSubmenu:nav];
+
+  NSMenu* win = [[NSMenu alloc] initWithTitle:@"Window"];
+  [win addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
+  [win addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];
+  [win addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
+  [[bar addItemWithTitle:@"Window" action:nil keyEquivalent:@""] setSubmenu:win];
+  NSApp.windowsMenu = win;
+
+  NSApp.mainMenu = bar;
 }
 @end
 
@@ -626,6 +755,16 @@ int main(int argc, const char* argv[]) {
       }
     }
     NSApplication* app = NSApplication.sharedApplication;
+    // SIGTERM/SIGINT (logout, kill, Ctrl-C) quit through the normal path, so
+    // the app gets its paused/detached lifecycle and can save state.
+    static dispatch_source_t sigSources[2];
+    int sigs[2] = {SIGTERM, SIGINT};
+    for (int i = 0; i < 2; i++) {
+      signal(sigs[i], SIG_IGN);
+      sigSources[i] = dispatch_source_create(DISPATCH_SOURCE_TYPE_SIGNAL, sigs[i], 0, dispatch_get_main_queue());
+      dispatch_source_set_event_handler(sigSources[i], ^{ [NSApp terminate:nil]; });
+      dispatch_resume(sigSources[i]);
+    }
     app.activationPolicy = NSApplicationActivationPolicyRegular;
     AOMAppDelegate* delegate = [AOMAppDelegate new];
     delegate.options = o;

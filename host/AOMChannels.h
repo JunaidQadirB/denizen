@@ -40,6 +40,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSData*)handleCall:(NSString*)method arguments:(nullable id)args;
 /// Cmd shortcuts (copy, paste, cut, select all). YES if consumed.
 - (BOOL)handleKeyDown:(NSEvent*)event;
+/// Edit-menu actions on the focused field: copy, cut, paste, selectAll.
+- (BOOL)performEditAction:(NSString*)action;
 /// Types text into the focused field (tests, paste).
 - (void)insertText:(NSString*)text;
 /// Presses Return in the focused field.
