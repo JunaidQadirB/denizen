@@ -1,0 +1,110 @@
+import Foundation
+
+/// Turns a Flutter APK into a real macOS app: `~/Applications/<Label>.app`
+/// whose executable is a copy of aom-host, configured by Resources/aom.json.
+/// The APK and the app's data live in Application Support, so the bundle
+/// stays small and reinstalling keeps the data.
+public struct MacAppBundle {
+    public let appURL: URL
+
+    public static func install(apk: String, paths: AOMPaths = AOMPaths(),
+                               applications: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")) throws -> MacAppBundle {
+        let fm = FileManager.default
+        let probe = try ApkProbe(apk: apk, workDir: fm.temporaryDirectory)
+        guard probe.lane == .flutter else { throw RunError.notFlutter }
+        guard let runtime = paths.installedRuntime(for: probe.engineRevisions) else {
+            throw RunError.noRuntime(probe.engineRevisions)
+        }
+        let id = ApkIdentity.read(apk: apk)
+        let appDir = paths.app(id: id.package)
+        try fm.createDirectory(at: appDir, withIntermediateDirectories: true)
+
+        // Keep our own copy of the APK so the original can move.
+        let apkCopy = appDir.appendingPathComponent("app.apk")
+        if URL(fileURLWithPath: apk).standardizedFileURL != apkCopy.standardizedFileURL {
+            try? fm.removeItem(at: apkCopy)
+            try fm.copyItem(at: URL(fileURLWithPath: apk), to: apkCopy)
+        }
+        let bundle = try FlutterAppBundle.prepare(apk: apkCopy.path, into: appDir)
+        let native = appDir.appendingPathComponent("native")
+        let arm64Libs = probe.nativeLibs.filter { $0.abi == ApkProbe.preferredABI }.map(\.name)
+        try Substitutes.stage(for: arm64Libs, into: native)
+
+        try fm.createDirectory(at: applications, withIntermediateDirectories: true)
+        let appURL = applications.appendingPathComponent("\(safeName(id.label)).app")
+        try? fm.removeItem(at: appURL)
+        let contents = appURL.appendingPathComponent("Contents")
+        let macos = contents.appendingPathComponent("MacOS")
+        let resources = contents.appendingPathComponent("Resources")
+        try fm.createDirectory(at: macos, withIntermediateDirectories: true)
+        try fm.createDirectory(at: resources, withIntermediateDirectories: true)
+
+        // Executable: aom-host, pointed at the shared runtime's framework.
+        let exeName = safeName(id.label).replacingOccurrences(of: " ", with: "")
+        let exe = macos.appendingPathComponent(exeName)
+        try fm.copyItem(at: runtime.dir.appendingPathComponent("aom-host"), to: exe)
+        try Zip.run("/usr/bin/install_name_tool", ["-add_rpath", runtime.dir.path, exe.path])
+        try Zip.run("/usr/bin/codesign", ["--force", "--sign", "-", exe.path])
+
+        let config: [String: String] = [
+            "aot": bundle.libapp.path,
+            "assets": bundle.assets.path,
+            "icu": runtime.dir.appendingPathComponent("icudtl.dat").path,
+            "data": bundle.data.path,
+            "native": native.path,
+            "title": id.label,
+        ]
+        let json = try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys])
+        try json.write(to: resources.appendingPathComponent("aom.json"))
+
+        var plist: [String: Any] = [
+            "CFBundleExecutable": exeName,
+            "CFBundleIdentifier": "aom.\(id.package)",
+            "CFBundleName": id.label,
+            "CFBundleDisplayName": id.label,
+            "CFBundlePackageType": "APPL",
+            "CFBundleShortVersionString": id.versionName ?? "1.0",
+            "CFBundleInfoDictionaryVersion": "6.0",
+            "LSMinimumSystemVersion": "15.0",
+            "NSHighResolutionCapable": true,
+            "AOMSourcePackage": id.package,
+        ]
+        if try writeIcon(apk: apkCopy.path, to: resources.appendingPathComponent("AppIcon.icns")) {
+            plist["CFBundleIconFile"] = "AppIcon"
+        }
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try plistData.write(to: contents.appendingPathComponent("Info.plist"))
+        try Zip.run("/usr/bin/codesign", ["--force", "--sign", "-", appURL.path])
+        // Tell LaunchServices (Spotlight, Dock) about it.
+        _ = try? Zip.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", appURL.path])
+        return MacAppBundle(appURL: appURL)
+    }
+
+    static func safeName(_ s: String) -> String {
+        let bad = CharacterSet(charactersIn: "/:\\")
+        let cleaned = s.components(separatedBy: bad).joined(separator: "-").trimmingCharacters(in: .whitespaces)
+        return cleaned.isEmpty ? "App" : cleaned
+    }
+
+    /// Largest raster launcher icon in the APK, converted to .icns.
+    static func writeIcon(apk: String, to icns: URL) throws -> Bool {
+        let entries = try Zip.list(apk)
+        let density = ["xxxhdpi", "xxhdpi", "xhdpi", "hdpi", "mdpi"]
+        func rank(_ name: String) -> Int {
+            density.firstIndex { name.contains($0) } ?? density.count
+        }
+        let candidates = entries.map(\.name).filter {
+            $0.hasPrefix("res/") && $0.hasSuffix(".png") && ($0.contains("ic_launcher") || $0.contains("launcher_icon"))
+                && !$0.contains("foreground") && !$0.contains("background") && !$0.contains("monochrome")
+        }.sorted { rank($0) < rank($1) }
+        guard let best = candidates.first else { return false }
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("aom-icon-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        try Zip.extract(apk, entries: [best], to: tmp)
+        let png = tmp.appendingPathComponent(best)
+        let big = tmp.appendingPathComponent("icon512.png")
+        try Zip.run("/usr/bin/sips", ["-z", "512", "512", png.path, "--out", big.path])
+        try Zip.run("/usr/bin/sips", ["-s", "format", "icns", big.path, "--out", icns.path])
+        return FileManager.default.fileExists(atPath: icns.path)
+    }
+}

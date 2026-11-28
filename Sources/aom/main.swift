@@ -7,6 +7,7 @@ aom — run Android APKs on macOS
 usage:
   aom probe <app.apk> [--json]   what the APK is made of and which lane runs it
   aom run <app.apk>              unpack (first time) and launch a Flutter APK
+  aom install <app.apk>          make ~/Applications/<Name>.app for a Flutter APK
 """
 
 func fail(_ msg: String) -> Never {
@@ -41,6 +42,10 @@ case "run":
         }
         let id = ApkIdentity.read(apk: apk)
         let bundle = try FlutterAppBundle.prepare(apk: apk, into: paths.app(id: id.package))
+        let native = bundle.dir.appendingPathComponent("native")
+        let arm64Libs = probe.nativeLibs.filter { $0.abi == ApkProbe.preferredABI }.map(\.name)
+        let staged = try Substitutes.stage(for: arm64Libs, into: native)
+        if !staged.isEmpty { FileHandle.standardError.write(Data("[aom] substituted: \(staged.joined(separator: ", "))\n".utf8)) }
         let host = runtime.dir.appendingPathComponent("aom-host").path
         var argv = [
             host,
@@ -49,6 +54,7 @@ case "run":
             "--icu", runtime.dir.appendingPathComponent("icudtl.dat").path,
             "--data", bundle.data.path,
             "--title", id.label,
+            "--native", native.path,
         ]
         argv += extra
         let cargs = argv.map { strdup($0) } + [nil]
@@ -56,6 +62,15 @@ case "run":
         fail("could not start \(host): \(String(cString: strerror(errno)))")
     } catch {
         fail("run failed: \(error)")
+    }
+
+case "install":
+    guard args.count >= 2 else { fail(usage) }
+    do {
+        let app = try MacAppBundle.install(apk: args[1])
+        print("installed: \(app.appURL.path)")
+    } catch {
+        fail("install failed: \(error)")
     }
 
 case "-h", "--help", "help":

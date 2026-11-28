@@ -355,10 +355,37 @@ static NSDictionary* parseOptions(int argc, const char* argv[]) {
   return o;
 }
 
+// Inside an installed .app, options come from Contents/Resources/aom.json
+// (keys as on the command line, without the dashes).
+static NSDictionary* bundleOptions(void) {
+  NSString* path = [NSBundle.mainBundle pathForResource:@"aom" ofType:@"json"];
+  if (!path) return nil;
+  NSData* data = [NSData dataWithContentsOfFile:path];
+  id obj = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+  return [obj isKindOfClass:[NSDictionary class]] ? obj : nil;
+}
+
 int main(int argc, const char* argv[]) {
   gStart = CACurrentMediaTime();
   @autoreleasepool {
-    NSDictionary* o = parseOptions(argc, argv);
+    NSMutableDictionary* o = [parseOptions(argc, argv) mutableCopy];
+    if (!o[@"aot"]) [o addEntriesFromDictionary:bundleOptions() ?: @{}];
+
+    // Native-library substitutes are found by dyld through
+    // DYLD_LIBRARY_PATH, which only takes effect at process start: set it
+    // and re-exec ourselves once.
+    NSString* native = o[@"native"];
+    if (native.length && !getenv("AOM_REEXEC")) {
+      setenv("DYLD_LIBRARY_PATH", native.UTF8String, 1);
+      setenv("AOM_REEXEC", "1", 1);
+      execv(NSProcessInfo.processInfo.arguments.firstObject.fileSystemRepresentation ?: argv[0], (char* const*)argv);
+      perror("[aom] re-exec failed; continuing without substitutes");
+    }
+    if (o[@"icon"]) {
+      NSImage* icon = [[NSImage alloc] initWithContentsOfFile:o[@"icon"]];
+      if (icon) NSApplication.sharedApplication.applicationIconImage = icon;
+    }
+
     for (NSString* k in @[ @"aot", @"assets", @"icu", @"data" ]) {
       if (!o[k]) {
         fprintf(stderr, "usage: aom-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat> --data <dir> [--title <name>]\n");
