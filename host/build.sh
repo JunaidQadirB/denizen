@@ -31,7 +31,7 @@ done
 clang++ "$OBJ"/*.o \
   -F"$RT" \
   -framework AppKit -framework Metal -framework QuartzCore -framework FlutterEmbedder \
-  -framework AVFoundation -framework CoreMedia -framework CoreVideo \
+  -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework CoreImage -framework ImageIO -framework UniformTypeIdentifiers \
   -framework CoreLocation -framework Contacts -framework EventKit -framework Photos -framework UserNotifications \
   -Wl,-sectcreate,__TEXT,__info_plist,"$HERE/Info.plist" \
   -Wl,-rpath,@executable_path -Wl,-headerpad_max_install_names \

@@ -138,6 +138,19 @@ static NSData* fail(NSString* code, NSString* msg) {
     int64_t cameraSize = [self announce:@"CameraSize" fields:size];
     int64_t info = [self announce:@"ResolutionInfo" fields:@[ ref(cameraSize) ]];
     [self reply:h data:ok(ref(info))];
+  } else if ([name isEqualToString:@"ProcessCameraProvider.isBound"]) {
+    // Every use case is bound by the one bindToLifecycle call.
+    [self reply:h data:ok(_camera ? @YES : @NO)];
+  } else if ([name isEqualToString:@"ImageCapture.takePicture"]) {
+    NSString* dir = [_channels.dataDir stringByAppendingPathComponent:@"cache"];
+    [AOMCamera.shared writeJPEGInto:dir
+                               done:^(NSString* path) {
+                                 [self reply:h data:path ? ok(path) : fail(@"CaptureFailed", @"No camera frame yet")];
+                               }];
+  } else if ([name isEqualToString:@"SystemServicesManager.getTempFilePath"]) {
+    NSString* dir = [_channels.dataDir stringByAppendingPathComponent:@"cache"];
+    NSString* name = [NSString stringWithFormat:@"REC_%lld.mp4", (long long)(NSDate.date.timeIntervalSince1970 * 1000)];
+    [self reply:h data:ok([dir stringByAppendingPathComponent:name])];
   } else if ([name isEqualToString:@"Preview.releaseSurfaceProvider"]) {
     [AOMCamera.shared stop];
     [self reply:h data:ok(nil)];

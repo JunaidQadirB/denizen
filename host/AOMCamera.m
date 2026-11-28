@@ -2,6 +2,9 @@
 
 #import <CoreVideo/CoreVideo.h>
 #import <os/lock.h>
+#import <CoreImage/CoreImage.h>
+#import <ImageIO/ImageIO.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 @interface AOMCamera () <AVCaptureVideoDataOutputSampleBufferDelegate>
 @end
@@ -116,6 +119,34 @@
   _running = YES;
   NSLog(@"[aom] camera: started %@ %dx%d -> texture %lld", device.localizedName, _width, _height, _textureId);
   return _textureId;
+}
+
+- (void)writeJPEGInto:(NSString*)dir done:(void (^)(NSString*))done {
+  os_unfair_lock_lock(&_lock);
+  CVPixelBufferRef pb = _latest ? CVPixelBufferRetain(_latest) : NULL;
+  os_unfair_lock_unlock(&_lock);
+  if (!pb) {
+    done(nil);
+    return;
+  }
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    CIImage* image = [CIImage imageWithCVPixelBuffer:pb];
+    CVPixelBufferRelease(pb);
+    CGImageRef cg = [[CIContext contextWithOptions:nil] createCGImage:image fromRect:image.extent];
+    NSString* name = [NSString stringWithFormat:@"CAP_%lld.jpg", (long long)(NSDate.date.timeIntervalSince1970 * 1000)];
+    NSString* path = [dir stringByAppendingPathComponent:name];
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    CGImageDestinationRef dest = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path],
+                                                                 (__bridge CFStringRef)UTTypeJPEG.identifier, 1, NULL);
+    BOOL ok = NO;
+    if (dest && cg) {
+      CGImageDestinationAddImage(dest, cg, (__bridge CFDictionaryRef)@{(id)kCGImageDestinationLossyCompressionQuality : @0.9});
+      ok = CGImageDestinationFinalize(dest);
+    }
+    if (dest) CFRelease(dest);
+    if (cg) CGImageRelease(cg);
+    dispatch_async(dispatch_get_main_queue(), ^{ done(ok ? path : nil); });
+  });
 }
 
 - (void)stop {

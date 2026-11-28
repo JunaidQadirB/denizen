@@ -23,6 +23,10 @@ NS_ASSUME_NONNULL_BEGIN
 /// Asks macOS for camera access (shows the system prompt the first time).
 + (void)requestAccess:(void (^)(BOOL granted))done;
 
+/// Writes the latest frame as a JPEG into `dir`; calls back on the main
+/// thread with its path, or nil if there is no frame yet.
+- (void)writeJPEGInto:(NSString*)dir done:(void (^)(NSString* _Nullable path))done;
+
 /// Starts streaming the device into a registered texture; returns its id.
 - (int64_t)startDevice:(nullable AVCaptureDevice*)device;
 - (void)stop;

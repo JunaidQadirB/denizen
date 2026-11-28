@@ -6,7 +6,6 @@
 static NSString* const kPigeon = @"dev.flutter.pigeon.";
 
 @implementation AOMChannels {
-  NSString* _dataDir;
   NSString* _prefsPath;
   NSMutableDictionary* _prefs;
   NSMutableSet<NSString*>* _warned;
