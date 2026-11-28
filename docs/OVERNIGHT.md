@@ -15,7 +15,7 @@ documented plan unless there is time left.
 - [x] Window size/position remembered per app
 - [~] llama.cpp substitution (llamadart): wired (macOS dylib from the app's own desktop build + NativeAssetsManifest macos_arm64 mirror); not verified end to end (needs the 400 MB model download in-app)
 - [x] Double-click .apk installs it (APK Installer.app + file association)
-- [ ] Compatibility sweep: several real Flutter apps built from source
+- [x] Compatibility sweep: Material 3 demo, Animations, Wonderous all run (docs/COMPAT.md)
 - [~] Stability: logs to ~/Library/Logs/apk-on-mac, `aom upgrade`, graceful quit (crash guard pending)
 - [x] Lane J plan (ART on darwin) written up: docs/LANE_J.md
 
@@ -37,3 +37,4 @@ documented plan unless there is time left.
 - 04:35 SAFETY: e2e tests were sharing the installed apps' data folders. Now isolated via AOM_APPS_DIR (/tmp/aom-test-apps).
   NOTE FOR JQ: the installed Note A Spend data folder holds test data from tonight (a "Coffee 350" spend). Not deleted.
 - 04:40 engine/build-for.sh <rev>: runtime for other Flutter versions (not run; ~1h each). Lane J plan written.
+- 04:35 Compat sweep: 3 real apps run. ShaderFix now proves each shader's source by byte-identical recompile (handles packages/material_ui shaders). flutter_display_mode answered. Log redirect only for installed .apps.

@@ -878,11 +878,12 @@ int main(int argc, const char* argv[]) {
   gStart = CACurrentMediaTime();
   @autoreleasepool {
     NSMutableDictionary* o = [parseOptions(argc, argv) mutableCopy];
-    if (!o[@"aot"]) [o addEntriesFromDictionary:bundleOptions() ?: @{}];
+    BOOL fromBundle = !o[@"aot"];
+    if (fromBundle) [o addEntriesFromDictionary:bundleOptions() ?: @{}];
 
-    // Launched from Finder/Dock (no terminal): log to
+    // Installed .app launched from Finder/Dock: log to
     // ~/Library/Logs/apk-on-mac/<package>.log, keeping the previous run.
-    if (!isatty(STDERR_FILENO) && !getenv("AOM_REEXEC")) {
+    if (fromBundle && !isatty(STDERR_FILENO) && !getenv("AOM_REEXEC")) {
       NSString* dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/apk-on-mac"];
       [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
       NSString* log = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.log", o[@"package"] ?: @"app"]];

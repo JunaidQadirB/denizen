@@ -74,6 +74,7 @@ public enum NativeLibPolicy: String {
         switch name {
         case "libflutter.so": return .engine
         case "libapp.so": return .snapshot
+        case "libdartjni.so": return .substitute
         default:
             return substitutes.contains { name.hasPrefix($0) } ? .substitute : .elf
         }

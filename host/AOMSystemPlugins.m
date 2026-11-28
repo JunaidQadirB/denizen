@@ -165,12 +165,27 @@ static NSArray<UTType*>* typesFor(NSString* kind, NSArray* extensions) {
     @"receive_sharing_intent/messages", @"receive_sharing_intent/events-media", @"receive_sharing_intent/events-text",
     @"com.llfbandit.app_links/messages", @"com.llfbandit.app_links/events",
     @"plugins.flutter.io/quick_actions_android", @"dev.fluttercommunity.plus/connectivity_status",
-    @"plugins.flutter.io/in_app_review",
+    @"plugins.flutter.io/in_app_review", @"flutter_display_mode", @"de.ffuf.in_app_update/methods",
   ];
 }
 
 - (void)handle:(AOMMethodCall*)call channel:(NSString*)channel reply:(AOMReply)reply {
   NSString* m = call.method;
+  if ([channel isEqualToString:@"flutter_display_mode"]) {
+    // flutter_displaymode: report the Mac display as the one mode.
+    NSScreen* screen = NSScreen.mainScreen;
+    double scale = screen.backingScaleFactor ?: 2;
+    NSDictionary* mode = @{
+      @"id" : @1,
+      @"width" : @((NSInteger)(screen.frame.size.width * scale)),
+      @"height" : @((NSInteger)(screen.frame.size.height * scale)),
+      @"refreshRate" : @((double)(screen.maximumFramesPerSecond ?: 60)),
+    };
+    if ([m isEqualToString:@"getSupportedModes"]) reply(AOMOk(@[ mode ]));
+    else if ([m hasPrefix:@"get"]) reply(AOMOk(mode));
+    else reply(AOMOk(nil));  // setPreferredMode, setHighRefreshRate…
+    return;
+  }
   if ([m isEqualToString:@"getInitialMedia"] || [m isEqualToString:@"getInitialText"]) {
     reply(AOMOk(@[]));
   } else {
