@@ -6,6 +6,7 @@
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
+#import <stdatomic.h>
 
 #import "AOMCamera.h"
 #import "AOMChannels.h"
@@ -228,6 +229,24 @@ typedef struct {
 static HostState gHost;
 static FLUTTER_API_SYMBOL(FlutterEngine) gEngine;
 static NSString* gTestScript;  // --test-input, see runTestInput()
+
+// Vsync: the engine asks for a frame (onVsync), we hold its baton and
+// release it on the display's next refresh (CADisplayLink, up to 120 Hz).
+static _Atomic intptr_t gPendingBaton;
+static _Atomic bool gLinkTicking;  // until the link runs, answer vsync at once
+static void onVsync(void* user_data, intptr_t baton) {
+  static int n;
+  if (++n == 1) fprintf(stderr, "[aom] vsync: first request at %.0f ms\n", sinceStartMs());
+  atomic_store(&gPendingBaton, baton);
+  if (!atomic_load(&gLinkTicking)) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      intptr_t b = atomic_exchange(&gPendingBaton, 0);
+      if (!b) return;
+      uint64_t now = FlutterEngineGetCurrentTime();
+      FlutterEngineOnVsync(gEngine, b, now, now + 8333333);
+    });
+  }
+}
 
 static void sendTestTouch(FlutterPointerPhase phase, double x, double y) {
   double s = gHost.view.window.backingScaleFactor ?: 2.0;
@@ -467,6 +486,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
       .aot_data = aot,
       .log_message_callback = onLog,
       .log_tag = "flutter",
+      .vsync_callback = onVsync,
   };
 
   r = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &gEngine);
@@ -477,11 +497,43 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   fprintf(stderr, "[aom] engine running at %.0f ms\n", sinceStartMs());
   _view.engine = gEngine;
   [[AOMCamera shared] attachEngine:gEngine device:_device];
+  [self startVsync];
   _channels.engine = gEngine;
   [self sendLocale];
   [self sendSettings];
   [_view sendMetrics];
   return YES;
+}
+
+- (void)startVsync {
+  CADisplayLink* link = [_view displayLinkWithTarget:self selector:@selector(tick:)];
+  link.preferredFrameRateRange = CAFrameRateRangeMake(30, 120, 120);
+  [link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+  NSScreen* screen = _window.screen ?: NSScreen.mainScreen;
+  FlutterEngineDisplay display = {
+      .struct_size = sizeof(FlutterEngineDisplay),
+      .display_id = 0,
+      .single_display = true,
+      .refresh_rate = (double)(screen.maximumFramesPerSecond ?: 60),
+  };
+  FlutterEngineNotifyDisplayUpdate(gEngine, kFlutterEngineDisplaysUpdateTypeStartup, &display, 1);
+  fprintf(stderr, "[aom] vsync: display link, %ld Hz screen\n", (long)screen.maximumFramesPerSecond);
+}
+
+- (void)tick:(CADisplayLink*)link {
+  atomic_store(&gLinkTicking, true);
+  static int ticks;
+  if (++ticks == 1) fprintf(stderr, "[aom] vsync: first tick at %.0f ms (pending=%d)\n", sinceStartMs(), atomic_load(&gPendingBaton) != 0);
+  intptr_t baton = atomic_exchange(&gPendingBaton, 0);
+  if (!baton) return;
+  // CADisplayLink times are on CACurrentMediaTime's clock (mach, excludes
+  // sleep); the engine uses its own monotonic clock. Rebase onto the engine.
+  uint64_t engineNow = FlutterEngineGetCurrentTime();
+  double mediaNow = CACurrentMediaTime();
+  int64_t start = (int64_t)engineNow - (int64_t)((mediaNow - link.timestamp) * 1e9);
+  int64_t target = start + (int64_t)((link.targetTimestamp - link.timestamp) * 1e9);
+  if (start < 0) start = 0;
+  FlutterEngineOnVsync(gEngine, baton, (uint64_t)start, (uint64_t)target);
 }
 
 - (void)sendLocale {
