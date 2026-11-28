@@ -1,0 +1,47 @@
+# What doesn't work yet, and the plan
+
+As of 2026-11-29 05:15 PKT. Ordered by value to you, then effort.
+
+## P1: small, high value (hours)
+
+| Gap | Effect today | Plan | Effort |
+|---|---|---|---|
+| `local_auth` | Note A Spend's app lock can't unlock (reports "no biometrics") | LAContext: Touch ID, with the Mac password as fallback; pigeon types already read (AuthResult tag 132) | 1 h |
+| `wakelock_plus` | Mac may sleep during video/reading | IOPMAssertion on toggle | 30 min |
+| Audio (`audioplayers`, `just_audio`) | No sound in apps that play audio files | AVPlayer per player id; events on their event channels | 2 h |
+| App-specific Java channels (e.g. Note A Spend `quick_capture`, `backup_folder`) | MissingPluginException; that feature is off | Needs lane J in general. For your own apps: a tiny per-app stand-in file (backup folder = NSOpenPanel dir) | 1 h per app |
+| Unverified paths | llama titles, notification delivery and tap, location fix, Keychain prompt | Run each in an installed .app with you present (needs your clicks for prompts) | 1 h with you |
+
+## P2: medium (a day each)
+
+| Gap | Plan |
+|---|---|
+| **Other Flutter versions** | Each APK needs its exact engine. `engine/build-for.sh <rev>` exists (~1 h, ~5 GB each). Next: `aom` notices a missing runtime and offers to build it in the background; keep a cache of common versions (3.24–3.50) on the drive |
+| **Platform views** (WebView, Google Maps, ads) | Embedder compositor: Flutter layers as stacked CAMetalLayers with native NSViews between them. Then `webview_flutter_android` (a ProxyApi like CameraX) on WKWebView. Maps after |
+| **Native libs without a macOS build** | ELF loader + bionic→libSystem shim for small C/C++ libs (e.g. `libdatastore_shared_counter.so`) |
+| **FFI ABI edge cases** | Android vs Apple arm64 differ on varargs and on 1–2 byte arguments. Shimmed for libdartjni; generalize with per-symbol thunks generated from the Dart FFI signatures in the snapshot |
+| **Accessibility** | Bridge Flutter's semantics tree (embedder semantics callbacks) to NSAccessibility so VoiceOver works |
+| **Text polish** | IME candidate window position, native spellcheck, autofill (Keychain passwords), Mac-style text context menu |
+
+## P3: large (weeks)
+
+| Gap | Plan |
+|---|---|
+| **Java/Kotlin apps (lane J)** | ART built for macOS + a reimplemented `android.*` framework drawing into the same Metal layer. See [LANE_J.md](LANE_J.md). Milestone J1: hello-world `.dex` on darwin |
+| **Google Play Services / Firebase** | Map firebase_* plugins onto Firebase's Apple SDK (Auth, Firestore, Messaging) where an equivalent exists. No Play Billing or Play Integrity |
+| **Background work** | `workmanager`, alarms and services while the app is closed: a launchd agent per app that starts a headless engine |
+| **Distribution** | Today `aom` needs your Flutter SDK (aapt2, impellerc) and the engine checkout. To share it: bundle the runtime + tools into one signed, notarized `APK Installer.app` with prebuilt engines |
+
+## Known rough edges
+
+- The installed Note A Spend's data folder holds tonight's test entries ("Milk 220", "Coffee 350"). Clear in-app, or ask me to wipe it.
+- `~/Applications/aom_counter.app` is a leftover test install (safe to trash).
+- Scheduled notifications only show from installed .apps, not `aom run`.
+- Windows start phone-sized; there's no rotation/orientation model yet (resizing works and apps reflow).
+
+## Recommended order
+
+1. P1 plugins tonight (local_auth, wakelock, audio).
+2. With you at noon: the unverified paths (prompts need your click).
+3. Next session: "other Flutter versions" automation. It's the biggest blocker for running *any* Flutter APK, not just ones built with 3.50.
+4. Then platform views (WebView), then lane J1.
