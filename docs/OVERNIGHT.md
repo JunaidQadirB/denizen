@@ -11,7 +11,7 @@ documented plan unless there is time left.
 - [x] share_plus (macOS share sheet)
 - [x] file_picker -> NSOpenPanel / NSSavePanel
 - [x] Quiet plugins: receive_sharing_intent etc. answer "nothing" instead of throwing
-- [ ] Mouse: hover, right-click, trackpad pan/zoom, mouse back button = Android Back
+- [x] Mouse: hover, right-click, trackpad pan/zoom, mouse back button = Android Back
 - [x] Window size/position remembered per app
 - [ ] llama.cpp substitution (llamadart) if a macOS build exists
 - [ ] Double-click .apk installs it (APK Installer.app + file association)
@@ -31,3 +31,4 @@ documented plan unless there is time left.
 - 04:10 plugins_test: package_info, shared_preferences (JNI), path_provider (JNI), permissions,
   url_launcher, notifications all ok.
 - 04:15 Menu bar, lifecycle, window frame, SIGTERM quit; file_picker (NSOpenPanel sheet verified), share sheet, quiet plugins.
+- 04:20 Mouse/trackpad (pan scroll verified on About page). FOUND+FIXED: covered windows get no CADisplayLink ticks -> frames stalled; vsync now falls back to a 20 ms timer.

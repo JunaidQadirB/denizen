@@ -29,6 +29,8 @@ static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000
 
 @implementation AOMHostView {
   BOOL _touchDown;
+  BOOL _panning;
+  double _panX, _panY, _zoom;
 }
 
 - (instancetype)initWithFrame:(NSRect)frame device:(id<MTLDevice>)device {
@@ -110,24 +112,122 @@ static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000
   [self sendTouch:kUp event:event];
 }
 
-- (void)scrollWheel:(NSEvent*)event {
+- (void)sendPointer:(FlutterPointerEvent)e {
   if (!_engine) return;
+  e.struct_size = sizeof(FlutterPointerEvent);
+  e.timestamp = (size_t)(FlutterEngineGetCurrentTime() / 1000);
+  FlutterEngineSendPointerEvent(_engine, &e, 1);
+}
+
+- (NSPoint)physical:(NSEvent*)event {
   NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
   double s = [self scale];
+  return NSMakePoint(p.x * s, p.y * s);
+}
+
+// Trackpad: two-finger scrolls become Flutter trackpad pan gestures, so the
+// app applies its own scroll physics and fling (macOS momentum events are
+// skipped). Mouse wheels stay discrete scroll signals.
+- (void)scrollWheel:(NSEvent*)event {
+  NSPoint p = [self physical:event];
+  double s = [self scale];
+  if (event.hasPreciseScrollingDeltas && (event.phase != NSEventPhaseNone || event.momentumPhase != NSEventPhaseNone)) {
+    if (event.momentumPhase != NSEventPhaseNone) return;
+    FlutterPointerEvent e = {.x = p.x, .y = p.y, .device = 3, .device_kind = kFlutterPointerDeviceKindTrackpad, .scale = 1};
+    if (event.phase == NSEventPhaseBegan || event.phase == NSEventPhaseMayBegin) {
+      _panX = _panY = 0;
+      e.phase = kPanZoomStart;
+      [self sendPointer:e];
+      _panning = YES;
+      return;
+    }
+    if (event.phase == NSEventPhaseChanged && _panning) {
+      _panX += event.scrollingDeltaX * s;
+      _panY += event.scrollingDeltaY * s;
+      e.phase = kPanZoomUpdate;
+      e.pan_x = _panX;
+      e.pan_y = _panY;
+      [self sendPointer:e];
+      return;
+    }
+    if ((event.phase == NSEventPhaseEnded || event.phase == NSEventPhaseCancelled) && _panning) {
+      _panning = NO;
+      e.phase = kPanZoomEnd;
+      [self sendPointer:e];
+    }
+    return;
+  }
   double k = event.hasPreciseScrollingDeltas ? s : 40.0 * s;
   FlutterPointerEvent e = {
-      .struct_size = sizeof(FlutterPointerEvent),
-      .phase = kHover,
-      .timestamp = (size_t)(FlutterEngineGetCurrentTime() / 1000),
-      .x = p.x * s,
-      .y = p.y * s,
-      .device = 2,
+      .phase = kHover, .x = p.x, .y = p.y, .device = 2,
       .signal_kind = kFlutterPointerSignalKindScroll,
       .scroll_delta_x = -event.scrollingDeltaX * k,
       .scroll_delta_y = -event.scrollingDeltaY * k,
       .device_kind = kFlutterPointerDeviceKindMouse,
   };
-  FlutterEngineSendPointerEvent(_engine, &e, 1);
+  [self sendPointer:e];
+}
+
+// Pinch to zoom (maps, photos).
+- (void)magnifyWithEvent:(NSEvent*)event {
+  NSPoint p = [self physical:event];
+  FlutterPointerEvent e = {.x = p.x, .y = p.y, .device = 4, .device_kind = kFlutterPointerDeviceKindTrackpad, .scale = 1};
+  if (event.phase == NSEventPhaseBegan) {
+    _zoom = 1;
+    e.phase = kPanZoomStart;
+  } else if (event.phase == NSEventPhaseChanged) {
+    _zoom *= 1 + event.magnification;
+    e.phase = kPanZoomUpdate;
+    e.scale = _zoom;
+  } else if (event.phase == NSEventPhaseEnded || event.phase == NSEventPhaseCancelled) {
+    e.phase = kPanZoomEnd;
+  } else {
+    return;
+  }
+  [self sendPointer:e];
+}
+
+// Hover (tooltips, hover effects, cursors) as a mouse that never presses.
+- (void)updateTrackingAreas {
+  [super updateTrackingAreas];
+  for (NSTrackingArea* t in self.trackingAreas) [self removeTrackingArea:t];
+  [self addTrackingArea:[[NSTrackingArea alloc] initWithRect:self.bounds
+                                                     options:NSTrackingMouseMoved | NSTrackingMouseEnteredAndExited |
+                                                             NSTrackingActiveInKeyWindow | NSTrackingInVisibleRect
+                                                       owner:self
+                                                    userInfo:nil]];
+}
+
+- (void)mouseMoved:(NSEvent*)event {
+  if (_touchDown) return;
+  NSPoint p = [self physical:event];
+  [self sendPointer:(FlutterPointerEvent){.phase = kHover, .x = p.x, .y = p.y, .device = 2, .device_kind = kFlutterPointerDeviceKindMouse}];
+}
+
+- (void)mouseExited:(NSEvent*)event {
+  NSPoint p = [self physical:event];
+  [self sendPointer:(FlutterPointerEvent){.phase = kRemove, .x = p.x, .y = p.y, .device = 2, .device_kind = kFlutterPointerDeviceKindMouse}];
+}
+
+// Right-click = long press, Android's "context" gesture.
+- (void)rightMouseDown:(NSEvent*)event {
+  [self.window makeFirstResponder:self];
+  NSPoint p = [self physical:event];
+  FlutterPointerEvent e = {.x = p.x, .y = p.y, .device = 5, .device_kind = kFlutterPointerDeviceKindTouch};
+  e.phase = kDown;
+  [self sendPointer:e];
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    FlutterPointerEvent up = e;
+    up.phase = kUp;
+    [self sendPointer:up];
+  });
+}
+
+// Mouse back button (button 3) = Android Back.
+- (void)otherMouseDown:(NSEvent*)event {
+  if (event.buttonNumber == 3) {
+    [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+  }
 }
 
 #pragma mark keyboard
@@ -254,6 +354,15 @@ static void onVsync(void* user_data, intptr_t baton) {
   static int n;
   if (++n == 1) fprintf(stderr, "[aom] vsync: first request at %.0f ms\n", sinceStartMs());
   atomic_store(&gPendingBaton, baton);
+  // Covered or hidden windows get no display-link ticks; answer by timer
+  // after 20 ms so the app keeps drawing (like Android in the background).
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 20 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+    if (atomic_load(&gPendingBaton) != baton) return;
+    intptr_t b = atomic_exchange(&gPendingBaton, 0);
+    if (!b) return;
+    uint64_t now = FlutterEngineGetCurrentTime();
+    FlutterEngineOnVsync(gEngine, b, now, now + 16666666);
+  });
   if (!atomic_load(&gLinkTicking)) {
     dispatch_async(dispatch_get_main_queue(), ^{
       intptr_t b = atomic_exchange(&gPendingBaton, 0);
@@ -303,6 +412,39 @@ static void runTestInput(void) {
             type == NSEventTypeKeyDown ? [gHost.view keyDown:e] : [gHost.view keyUp:e];
           }
         }
+        return;
+      }
+      if ([step hasPrefix:@"pan:"]) {
+        // pan:x,y,dx,dy — a two-finger trackpad pan (points).
+        NSArray* v = [[step substringFromIndex:4] componentsSeparatedByString:@","];
+        if (v.count != 4) return;
+        double sc = gHost.view.window.backingScaleFactor ?: 2.0;
+        double x = [v[0] doubleValue] * sc, y = [v[1] doubleValue] * sc, dx = [v[2] doubleValue] * sc, dy = [v[3] doubleValue] * sc;
+        FlutterPointerEvent e = {.struct_size = sizeof(FlutterPointerEvent), .x = x, .y = y, .device = 3,
+                                 .device_kind = kFlutterPointerDeviceKindTrackpad, .scale = 1};
+        e.phase = kPanZoomStart;
+        e.timestamp = (size_t)(FlutterEngineGetCurrentTime() / 1000);
+        FlutterEngineSendPointerEvent(gEngine, &e, 1);
+        for (int i = 1; i <= 10; i++) {
+          usleep(16000);
+          e.phase = kPanZoomUpdate;
+          e.pan_x = dx * i / 10;
+          e.pan_y = dy * i / 10;
+          e.timestamp = (size_t)(FlutterEngineGetCurrentTime() / 1000);
+          FlutterEngineSendPointerEvent(gEngine, &e, 1);
+        }
+        e.phase = kPanZoomEnd;
+        e.timestamp = (size_t)(FlutterEngineGetCurrentTime() / 1000);
+        FlutterEngineSendPointerEvent(gEngine, &e, 1);
+        return;
+      }
+      if ([step hasPrefix:@"rclick:"]) {
+        NSArray* v = [[step substringFromIndex:7] componentsSeparatedByString:@","];
+        if (v.count != 2) return;
+        sendTestTouch(kDown, [v[0] doubleValue], [v[1] doubleValue]);
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+          sendTestTouch(kUp, [v[0] doubleValue], [v[1] doubleValue]);
+        });
         return;
       }
       if ([step hasPrefix:@"marked:"]) {
@@ -459,7 +601,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   [_window makeKeyAndOrderFront:nil];
   [self sendLifecycle:@"AppLifecycleState.resumed"];
   [_window makeFirstResponder:_view];
-  [NSApp activate];
+  [NSApp activateIgnoringOtherApps:YES];
 }
 
 - (BOOL)startEngine {
@@ -599,6 +741,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 - (void)sendLifecycle:(NSString*)state {
   if (!gEngine || [state isEqualToString:_lifecycle]) return;
   _lifecycle = state;
+  fprintf(stderr, "[aom] lifecycle: %s\n", state.UTF8String);
   [_channels send:@"flutter/lifecycle" data:[state dataUsingEncoding:NSUTF8StringEncoding]];
 }
 
