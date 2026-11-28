@@ -20,7 +20,7 @@ cp "$OUT/icudtl.dat" "$RT/"
 
 clang -O2 -fobjc-arc -Wall -Werror \
   -I"$HERE" -F"$RT" \
-  "$HERE/main.m" "$HERE/AOMChannels.m" "$HERE/AOMCodec.m" "$HERE/AOMCamera.m" "$HERE/AOMPermissions.m" \
+  "$HERE/main.m" "$HERE/AOMChannels.m" "$HERE/AOMCodec.m" "$HERE/AOMCamera.m" "$HERE/AOMPermissions.m" "$HERE/AOMCameraX.m" \
   -framework AppKit -framework Metal -framework QuartzCore -framework FlutterEmbedder \
   -framework AVFoundation -framework CoreMedia -framework CoreVideo \
   -framework CoreLocation -framework Contacts -framework EventKit -framework Photos -framework UserNotifications \

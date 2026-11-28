@@ -1,6 +1,7 @@
 #import "AOMChannels.h"
 #import "AOMCodec.h"
 #import "AOMPermissions.h"
+#import "AOMCameraX.h"
 
 static NSString* const kPigeon = @"dev.flutter.pigeon.";
 
@@ -9,6 +10,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   NSString* _prefsPath;
   NSMutableDictionary* _prefs;
   NSMutableSet<NSString*>* _warned;
+  AOMCameraX* _cameraX;
 }
 
 - (instancetype)initWithDataDir:(NSString*)dataDir {
@@ -57,6 +59,11 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   NSString* channel = @(m->channel);
   NSData* data = [NSData dataWithBytes:m->message length:m->message_size];
 
+  if ([AOMCameraX handles:channel]) {
+    if (!_cameraX) _cameraX = [[AOMCameraX alloc] initWithChannels:self];
+    [_cameraX handle:channel data:data reply:m->response_handle];
+    return;
+  }
   if ([channel hasPrefix:kPigeon]) {
     [self reply:m data:[self handlePigeon:channel data:data]];
     return;

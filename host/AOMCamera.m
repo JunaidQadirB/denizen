@@ -47,7 +47,15 @@
                                          AVCaptureDeviceTypeContinuityCamera ]
                             mediaType:AVMediaTypeVideo
                              position:AVCaptureDevicePositionUnspecified];
-  return s.devices;
+  // Built-in first, then Continuity (iPhone), then external; virtual cameras
+  // (OBS etc.) last, since they are often idle and send no frames.
+  NSArray* rank = @[ AVCaptureDeviceTypeBuiltInWideAngleCamera, AVCaptureDeviceTypeContinuityCamera, AVCaptureDeviceTypeExternal ];
+  return [s.devices sortedArrayUsingComparator:^NSComparisonResult(AVCaptureDevice* a, AVCaptureDevice* b) {
+    BOOL va = [a.localizedName.lowercaseString containsString:@"virtual"], vb = [b.localizedName.lowercaseString containsString:@"virtual"];
+    if (va != vb) return va ? NSOrderedDescending : NSOrderedAscending;
+    NSUInteger ia = [rank indexOfObject:a.deviceType], ib = [rank indexOfObject:b.deviceType];
+    return ia < ib ? NSOrderedAscending : ia > ib ? NSOrderedDescending : NSOrderedSame;
+  }];
 }
 
 + (void)requestAccess:(void (^)(BOOL))done {
@@ -130,6 +138,8 @@
   if (old) CVPixelBufferRelease(old);
   _width = (int32_t)CVPixelBufferGetWidth(pb);
   _height = (int32_t)CVPixelBufferGetHeight(pb);
+  static int frames;
+  if (++frames == 1 || frames == 60) NSLog(@"[aom] camera: frame %d (%dx%d)", frames, _width, _height);
   if (_engine) FlutterEngineMarkExternalTextureFrameAvailable(_engine, _textureId);
 }
 
@@ -149,6 +159,8 @@
                                                          MTLPixelFormatBGRA8Unorm, w, h, 0, &mt);
   CVPixelBufferRelease(pb);
   if (r != kCVReturnSuccess || !mt) return NO;
+  static BOOL logged;
+  if (!logged) { logged = YES; NSLog(@"[aom] camera: engine sampled first frame %zux%zu", w, h); }
 
   // Keep this frame's texture alive until the next callback replaces it.
   if (_inFlight) CFRelease(_inFlight);
