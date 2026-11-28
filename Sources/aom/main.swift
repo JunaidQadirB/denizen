@@ -41,7 +41,7 @@ case "run":
             throw RunError.noRuntime(probe.engineRevisions)
         }
         let id = ApkIdentity.read(apk: apk)
-        let bundle = try FlutterAppBundle.prepare(apk: apk, into: paths.app(id: id.package))
+        let bundle = try FlutterAppBundle.prepare(apk: apk, into: paths.app(id: id.package), engineRevision: runtime.revision)
         let native = bundle.dir.appendingPathComponent("native")
         let arm64Libs = probe.nativeLibs.filter { $0.abi == ApkProbe.preferredABI }.map(\.name)
         let staged = try Substitutes.stage(for: arm64Libs, into: native)
@@ -59,6 +59,7 @@ case "run":
             "--version", id.versionName ?? "",
             "--build", id.versionCode ?? "",
         ]
+        if bundle.impellerReady && !extra.contains("--skia") { argv.append("--impeller") }
         argv += extra
         let cargs = argv.map { strdup($0) } + [nil]
         execv(host, cargs)

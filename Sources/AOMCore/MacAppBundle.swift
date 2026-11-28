@@ -25,7 +25,7 @@ public struct MacAppBundle {
             try? fm.removeItem(at: apkCopy)
             try fm.copyItem(at: URL(fileURLWithPath: apk), to: apkCopy)
         }
-        let bundle = try FlutterAppBundle.prepare(apk: apkCopy.path, into: appDir)
+        let bundle = try FlutterAppBundle.prepare(apk: apkCopy.path, into: appDir, engineRevision: runtime.revision)
         let native = appDir.appendingPathComponent("native")
         let arm64Libs = probe.nativeLibs.filter { $0.abi == ApkProbe.preferredABI }.map(\.name)
         try Substitutes.stage(for: arm64Libs, into: native)
@@ -46,7 +46,7 @@ public struct MacAppBundle {
         try Zip.run("/usr/bin/install_name_tool", ["-add_rpath", runtime.dir.path, exe.path])
         try Zip.run("/usr/bin/codesign", ["--force", "--sign", "-", exe.path])
 
-        let config: [String: String] = [
+        var config: [String: String] = [
             "aot": bundle.libapp.path,
             "assets": bundle.assets.path,
             "icu": runtime.dir.appendingPathComponent("icudtl.dat").path,
@@ -57,6 +57,7 @@ public struct MacAppBundle {
             "version": id.versionName ?? "",
             "build": id.versionCode ?? "",
         ]
+        if bundle.impellerReady { config["impeller"] = "1" }
         let json = try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys])
         try json.write(to: resources.appendingPathComponent("aom.json"))
 

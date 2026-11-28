@@ -474,12 +474,15 @@ static void onLog(const char* tag, const char* message, void* user_data) {
       .platform_task_runner = &platformRunner,
   };
 
-  static const char* argv[] = {"aom-host"};
+  // --impeller opts into Impeller (Metal). Off by default: Android builds
+  // ship shaders without Metal variants, which Skia doesn't need.
+  static const char* argv[] = {"aom-host", "--enable-impeller"};
+  int argc = o[@"impeller"] ? 2 : 1;
   FlutterProjectArgs args = {
       .struct_size = sizeof(FlutterProjectArgs),
       .assets_path = [o[@"assets"] UTF8String],
       .icu_data_path = [o[@"icu"] UTF8String],
-      .command_line_argc = 1,
+      .command_line_argc = argc,
       .command_line_argv = argv,
       .platform_message_callback = onPlatformMessage,
       .custom_task_runners = &runners,

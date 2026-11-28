@@ -43,6 +43,9 @@ Size: runtime 21 MB framework + 124 KB host (Mac.apk: 164 MB runtime).
   through NSTextInputClient, so IMEs, accents, dead keys and the emoji
   picker work, with composing text. Cmd-C/V/X/A are handled by the host,
   because an Android snapshot maps copy and paste to Ctrl.
+- Rendering: Impeller (Metal) when every app shader can be recompiled for
+  Metal (framework shaders always can), otherwise Skia. Frames are paced by
+  a CADisplayLink at up to 120 Hz.
 - No hover or right-click yet.
 - Camera: preview works (CameraX stand-in, docs/camerax-0.7.6-wire-spec.md);
   photo capture and video recording are not built yet.

@@ -81,14 +81,23 @@ public struct FlutterAppBundle {
     public var assets: URL { dir.appendingPathComponent("bundle/assets/flutter_assets") }
     public var data: URL { dir.appendingPathComponent("data") }
     var stamp: URL { dir.appendingPathComponent("bundle/.source") }
+    var impellerMarker: URL { dir.appendingPathComponent("bundle/.impeller") }
+
+    /// Whether this app's shaders all have Metal versions, so it can run on
+    /// Impeller. Decided at unpack time by ShaderFix.
+    public var impellerReady: Bool {
+        (try? String(contentsOf: impellerMarker, encoding: .utf8)) == "1"
+    }
 
     /// Extracts only when the APK changed (size + mtime), so relaunch is free.
-    public static func prepare(apk path: String, into dir: URL) throws -> FlutterAppBundle {
+    /// With `engineRevision`, also recompiles framework shaders for Impeller.
+    public static func prepare(apk path: String, into dir: URL, engineRevision: String? = nil) throws -> FlutterAppBundle {
         let b = FlutterAppBundle(dir: dir)
         let attrs = try FileManager.default.attributesOfItem(atPath: path)
         let key = "\(path)|\(attrs[.size] ?? 0)|\((attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
         if (try? String(contentsOf: b.stamp, encoding: .utf8)) == key,
-           FileManager.default.fileExists(atPath: b.libapp.path) {
+           FileManager.default.fileExists(atPath: b.libapp.path),
+           engineRevision == nil || FileManager.default.fileExists(atPath: b.impellerMarker.path) {
             return b
         }
         let bundle = dir.appendingPathComponent("bundle")
@@ -98,6 +107,13 @@ public struct FlutterAppBundle {
             throw RunError.notFlutter
         }
         try FileManager.default.createDirectory(at: b.data, withIntermediateDirectories: true)
+        if let rev = engineRevision {
+            let fix = ShaderFix.apply(assets: b.assets, sdk: ShaderFix.findSDK(engineRevision: rev))
+            try (fix.impellerReady ? "1" : "0").write(to: b.impellerMarker, atomically: true, encoding: .utf8)
+            if !fix.uncovered.isEmpty {
+                FileHandle.standardError.write(Data("[aom] staying on Skia: no Metal shaders for \(fix.uncovered.joined(separator: ", "))\n".utf8))
+            }
+        }
         try key.write(to: b.stamp, atomically: true, encoding: .utf8)
         return b
     }
