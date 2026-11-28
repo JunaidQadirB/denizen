@@ -14,9 +14,9 @@ documented plan unless there is time left.
 - [x] Mouse: hover, right-click, trackpad pan/zoom, mouse back button = Android Back
 - [x] Window size/position remembered per app
 - [ ] llama.cpp substitution (llamadart) if a macOS build exists
-- [ ] Double-click .apk installs it (APK Installer.app + file association)
+- [x] Double-click .apk installs it (APK Installer.app + file association)
 - [ ] Compatibility sweep: several real Flutter apps built from source
-- [ ] Stability: crash guard, logs to ~/Library/Logs/apk-on-mac, reinstall flow
+- [~] Stability: logs to ~/Library/Logs/apk-on-mac, `aom upgrade`, graceful quit (crash guard pending)
 - [ ] Lane J plan (ART on darwin) written up
 
 ## Log
@@ -32,3 +32,4 @@ documented plan unless there is time left.
   url_launcher, notifications all ok.
 - 04:15 Menu bar, lifecycle, window frame, SIGTERM quit; file_picker (NSOpenPanel sheet verified), share sheet, quiet plugins.
 - 04:20 Mouse/trackpad (pan scroll verified on About page). FOUND+FIXED: covered windows get no CADisplayLink ticks -> frames stalled; vsync now falls back to a 20 ms timer.
+- 04:30 aom list/upgrade/setup; APK Installer.app verified end to end; menu bar verified. (Left ~/Applications/aom_counter.app from that test; removal was blocked.)

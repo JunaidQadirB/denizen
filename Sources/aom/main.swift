@@ -8,6 +8,9 @@ usage:
   aom probe <app.apk> [--json]   what the APK is made of and which lane runs it
   aom run <app.apk>              unpack (first time) and launch a Flutter APK
   aom install <app.apk>          make ~/Applications/<Name>.app for a Flutter APK
+  aom list                       installed apps
+  aom upgrade                    refresh every installed app (after updating aom)
+  aom setup                      make APK Installer.app (double-click .apk files)
 """
 
 func fail(_ msg: String) -> Never {
@@ -75,6 +78,26 @@ case "install":
         print("installed: \(app.appURL.path)")
     } catch {
         fail("install failed: \(error)")
+    }
+
+case "list":
+    let apps = InstalledApps.list()
+    if apps.isEmpty { print("no apps installed yet: aom install <app.apk>") }
+    for a in apps { print("\(a.name.padding(toLength: 28, withPad: " ", startingAt: 0)) \(a.package)") }
+
+case "upgrade":
+    for (app, error) in InstalledApps.upgradeAll() {
+        print(error == nil ? "upgraded: \(app.name)" : "FAILED:   \(app.name): \(error!)")
+    }
+
+case "setup":
+    do {
+        let me = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+        let exe = me.path.hasPrefix("/") ? me : URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(CommandLine.arguments[0])
+        let app = try InstalledApps.setupInstaller(aomExecutable: exe)
+        print("installed: \(app.path)")
+    } catch {
+        fail("setup failed: \(error)")
     }
 
 case "-h", "--help", "help":

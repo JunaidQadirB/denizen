@@ -38,3 +38,7 @@ clang++ "$OBJ"/*.o \
   -o "$RT/aom-host"
 
 echo "runtime staged: $RT"
+
+# APK Installer.app's executable (assembled by `aom setup`).
+clang -O2 -fobjc-arc -Wall -Werror "$HERE/installer/AOMInstaller.m" -framework AppKit -o "$RT/aom-installer"
+echo "installer staged: $RT/aom-installer"

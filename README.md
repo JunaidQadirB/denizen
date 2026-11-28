@@ -36,6 +36,9 @@ swift build -c release
 aom probe app.apk     # lane, Flutter version, native libs, channels
 aom run app.apk       # launch it
 aom install app.apk   # make ~/Applications/<Name>.app (double-click, Spotlight, Dock)
+aom list              # installed apps
+aom upgrade           # refresh installed apps after updating aom
+aom setup             # APK Installer.app: double-click any .apk to install it
 ```
 
 Keys: Esc is Android Back. Clicks and drags are touches.

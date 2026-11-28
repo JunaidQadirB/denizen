@@ -872,6 +872,20 @@ int main(int argc, const char* argv[]) {
     NSMutableDictionary* o = [parseOptions(argc, argv) mutableCopy];
     if (!o[@"aot"]) [o addEntriesFromDictionary:bundleOptions() ?: @{}];
 
+    // Launched from Finder/Dock (no terminal): log to
+    // ~/Library/Logs/apk-on-mac/<package>.log, keeping the previous run.
+    if (!isatty(STDERR_FILENO) && !getenv("AOM_REEXEC")) {
+      NSString* dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/apk-on-mac"];
+      [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+      NSString* log = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.log", o[@"package"] ?: @"app"]];
+      NSString* old = [log stringByAppendingString:@".1"];
+      [NSFileManager.defaultManager removeItemAtPath:old error:nil];
+      [NSFileManager.defaultManager moveItemAtPath:log toPath:old error:nil];
+      freopen(log.fileSystemRepresentation, "a", stderr);
+      freopen(log.fileSystemRepresentation, "a", stdout);
+      setvbuf(stderr, NULL, _IOLBF, 0);
+    }
+
     // aomjni (fake JVM for jnigen plugins) reads these.
     if (o[@"data"]) setenv("AOM_DATA_DIR", [o[@"data"] fileSystemRepresentation], 1);
     if (o[@"package"]) setenv("AOM_PACKAGE", [o[@"package"] UTF8String], 1);

@@ -1,0 +1,87 @@
+import Foundation
+
+/// The .apps `aom install` made, found by their AOMSourcePackage key.
+public enum InstalledApps {
+    public struct App {
+        public let url: URL
+        public let package: String
+        public let name: String
+    }
+
+    public static var applications: URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")
+    }
+
+    public static func list() -> [App] {
+        let fm = FileManager.default
+        let items = (try? fm.contentsOfDirectory(at: applications, includingPropertiesForKeys: nil)) ?? []
+        return items.filter { $0.pathExtension == "app" }.compactMap { url in
+            guard let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist")),
+                  let pkg = info["AOMSourcePackage"] as? String else { return nil }
+            return App(url: url, package: pkg, name: info["CFBundleName"] as? String ?? url.deletingPathExtension().lastPathComponent)
+        }.sorted { $0.name < $1.name }
+    }
+
+    /// Re-installs every app from its stored APK, picking up host, shader and
+    /// substitute updates. App data is kept.
+    public static func upgradeAll(paths: AOMPaths = AOMPaths()) -> [(App, Error?)] {
+        list().map { app in
+            let apk = paths.app(id: app.package).appendingPathComponent("app.apk")
+            do {
+                _ = try MacAppBundle.install(apk: apk.path, paths: paths)
+                return (app, nil)
+            } catch {
+                return (app, error)
+            }
+        }
+    }
+
+    /// Builds ~/Applications/APK Installer.app: double-click an .apk to
+    /// install and open it. `aomExecutable` is copied inside it.
+    public static func setupInstaller(aomExecutable: URL, paths: AOMPaths = AOMPaths()) throws -> URL {
+        let fm = FileManager.default
+        guard let runtime = (try? fm.contentsOfDirectory(atPath: paths.root.appendingPathComponent("runtime").path))?
+            .map({ paths.runtime(revision: $0) })
+            .first(where: { fm.isExecutableFile(atPath: $0.appendingPathComponent("aom-installer").path) }) else {
+            throw RunError.noRuntime(["(any)"])
+        }
+        let app = applications.appendingPathComponent("APK Installer.app")
+        try? fm.removeItem(at: app)
+        let contents = app.appendingPathComponent("Contents")
+        try fm.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: contents.appendingPathComponent("Resources"), withIntermediateDirectories: true)
+        try fm.copyItem(at: runtime.appendingPathComponent("aom-installer"),
+                        to: contents.appendingPathComponent("MacOS/APK Installer"))
+        try fm.copyItem(at: aomExecutable.resolvingSymlinksInPath(), to: contents.appendingPathComponent("Resources/aom"))
+
+        let apkType = "com.android.package-archive"
+        let plist: [String: Any] = [
+            "CFBundleExecutable": "APK Installer",
+            "CFBundleIdentifier": "aom.installer",
+            "CFBundleName": "APK Installer",
+            "CFBundlePackageType": "APPL",
+            "CFBundleShortVersionString": "1.0",
+            "LSMinimumSystemVersion": "15.0",
+            "NSHighResolutionCapable": true,
+            "CFBundleDocumentTypes": [[
+                "CFBundleTypeName": "Android package",
+                "CFBundleTypeRole": "Viewer",
+                "LSHandlerRank": "Owner",
+                "LSItemContentTypes": [apkType],
+            ]],
+            "UTImportedTypeDeclarations": [[
+                "UTTypeIdentifier": apkType,
+                "UTTypeDescription": "Android package",
+                "UTTypeConformsTo": ["public.data", "public.archive", "public.zip-archive"],
+                "UTTypeTagSpecification": ["public.filename-extension": ["apk"], "public.mime-type": ["application/vnd.android.package-archive"]],
+            ]],
+        ]
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            .write(to: contents.appendingPathComponent("Info.plist"))
+        try Zip.run("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", app.path])
+        _ = try? Zip.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", app.path])
+        // It registers as the .apk "Owner"; if another app (Android Studio)
+        // already claims .apk, pick APK Installer once via Get Info > Open with.
+        return app
+    }
+}
