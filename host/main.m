@@ -667,6 +667,8 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   [self sendLocale];
   [self sendSettings];
   [_view sendMetrics];
+  // Follow macOS light/dark mode changes live.
+  [NSApp addObserver:self forKeyPath:@"effectiveAppearance" options:0 context:NULL];
   return YES;
 }
 
@@ -699,6 +701,12 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   int64_t target = start + (int64_t)((link.targetTimestamp - link.timestamp) * 1e9);
   if (start < 0) start = 0;
   FlutterEngineOnVsync(gEngine, baton, (uint64_t)start, (uint64_t)target);
+}
+
+- (void)observeValueForKeyPath:(NSString*)keyPath ofObject:(id)object change:(NSDictionary*)change context:(void*)context {
+  if ([keyPath isEqualToString:@"effectiveAppearance"]) {
+    dispatch_async(dispatch_get_main_queue(), ^{ [self sendSettings]; });
+  }
 }
 
 - (void)sendLocale {
