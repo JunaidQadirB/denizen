@@ -5,14 +5,14 @@ documented plan unless there is time left.
 
 ## Queue (done items get a commit hash)
 - [x] Notifications: flutter_local_notifications -> UNUserNotificationCenter (show, schedule, cancel)
-- [ ] App menu bar: Quit, Hide, Edit (Cut/Copy/Paste/Select All), Window; Cmd-Q works
-- [ ] Lifecycle: flutter/lifecycle resumed/inactive/hidden/paused on focus/minimize/quit
+- [x] App menu bar: Quit, Hide, Edit (Cut/Copy/Paste/Select All), Window; Cmd-Q works
+- [x] Lifecycle: flutter/lifecycle resumed/inactive/hidden/paused on focus/minimize/quit
 - [x] url_launcher (open links in the browser)
-- [ ] share_plus (macOS share sheet)
-- [ ] file_picker -> NSOpenPanel / NSSavePanel
-- [ ] Quiet plugins: receive_sharing_intent etc. answer "nothing" instead of throwing
+- [x] share_plus (macOS share sheet)
+- [x] file_picker -> NSOpenPanel / NSSavePanel
+- [x] Quiet plugins: receive_sharing_intent etc. answer "nothing" instead of throwing
 - [ ] Mouse: hover, right-click, trackpad pan/zoom, mouse back button = Android Back
-- [ ] Window size/position remembered per app
+- [x] Window size/position remembered per app
 - [ ] llama.cpp substitution (llamadart) if a macOS build exists
 - [ ] Double-click .apk installs it (APK Installer.app + file association)
 - [ ] Compatibility sweep: several real Flutter apps built from source
@@ -30,3 +30,4 @@ documented plan unless there is time left.
   register-based shims (jni/aomjni_abi.c) + patched GlobalJniEnv struct.
 - 04:10 plugins_test: package_info, shared_preferences (JNI), path_provider (JNI), permissions,
   url_launcher, notifications all ok.
+- 04:15 Menu bar, lifecycle, window frame, SIGTERM quit; file_picker (NSOpenPanel sheet verified), share sheet, quiet plugins.

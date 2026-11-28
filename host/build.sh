@@ -21,7 +21,7 @@ cp "$OUT/icudtl.dat" "$RT/"
 OBJ=$(mktemp -d)
 trap 'rm -rf "$OBJ"' EXIT
 CFLAGS=(-O2 -fobjc-arc -Wall -Werror -I"$HERE" -F"$RT")
-for src in main.m AOMChannels.m AOMCodec.m AOMCamera.m AOMPermissions.m AOMCameraX.m AOMNotifications.m; do
+for src in main.m AOMChannels.m AOMCodec.m AOMCamera.m AOMPermissions.m AOMCameraX.m AOMNotifications.m AOMSystemPlugins.m; do
   clang "${CFLAGS[@]}" -c "$HERE/$src" -o "$OBJ/${src%.*}.o"
 done
 for src in AOMKeys.mm third_party/flutter_keymap/KeyCodeMap.g.mm; do

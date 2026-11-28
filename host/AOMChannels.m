@@ -151,7 +151,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
       @"flutter/lifecycle", @"flutter/navigation", @"flutter/system", @"flutter/accessibility",
       @"flutter/restoration", @"flutter/keyboard", @"flutter/menu", @"flutter/backgesture",
       @"flutter/processtext", @"flutter/scribe", @"flutter/spellcheck", @"flutter/undomanager",
-      @"flutter/status_bar", @"flutter/settings", @"flutter/localization",
+      @"flutter/status_bar", @"flutter/settings", @"flutter/localization", @"flutter/isolate",
     ]];
   });
   if (![quiet containsObject:channel]) [self warnOnce:channel];
