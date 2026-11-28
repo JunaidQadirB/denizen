@@ -236,12 +236,27 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
 
 #pragma mark - text input
 
+// The focused Flutter text field's editing state, kept in sync both ways:
+// Dart sends setEditingState, macOS input (keys, IMEs, the emoji picker)
+// edits it here and we send updateEditingState back. Marked text from an
+// IME is Flutter's "composing" range.
 @implementation AOMTextInput {
   NSNumber* _client;
   NSString* _inputAction;
   NSString* _text;
   NSInteger _selBase, _selExtent;
-  BOOL _shown;
+  NSRange _composing;  // NSNotFound location when none
+  NSRect _markedRect;  // in the field's coordinates
+  double _transform[16];
+}
+
+- (instancetype)init {
+  if ((self = [super init])) {
+    _text = @"";
+    _composing = NSMakeRange(NSNotFound, 0);
+    _transform[0] = _transform[5] = _transform[10] = _transform[15] = 1;
+  }
+  return self;
 }
 
 - (BOOL)active {
@@ -255,6 +270,7 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
     _inputAction = config[@"inputAction"] ?: @"TextInputAction.done";
     _text = @"";
     _selBase = _selExtent = 0;
+    _composing = NSMakeRange(NSNotFound, 0);
   } else if ([method isEqualToString:@"TextInput.clearClient"]) {
     _client = nil;
   } else if ([method isEqualToString:@"TextInput.setEditingState"]) {
@@ -262,26 +278,30 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
     _text = s[@"text"] ?: @"";
     _selBase = [s[@"selectionBase"] integerValue];
     _selExtent = [s[@"selectionExtent"] integerValue];
-  } else if ([method isEqualToString:@"TextInput.show"]) {
-    _shown = YES;
-  } else if ([method isEqualToString:@"TextInput.hide"]) {
-    _shown = NO;
+    NSInteger cb = [s[@"composingBase"] integerValue], ce = [s[@"composingExtent"] integerValue];
+    _composing = (cb >= 0 && ce > cb) ? NSMakeRange(cb, ce - cb) : NSMakeRange(NSNotFound, 0);
+  } else if ([method isEqualToString:@"TextInput.setEditableSizeAndTransform"]) {
+    NSArray* t = args[@"transform"];
+    if (t.count == 16) for (int i = 0; i < 16; i++) _transform[i] = [t[i] doubleValue];
+  } else if ([method isEqualToString:@"TextInput.setMarkedTextRect"] || [method isEqualToString:@"TextInput.setCaretRect"]) {
+    NSDictionary* r = args;
+    _markedRect = NSMakeRect([r[@"x"] doubleValue], [r[@"y"] doubleValue], [r[@"width"] doubleValue], [r[@"height"] doubleValue]);
   }
-  // setEditableSizeAndTransform, setStyle, setMarkedTextRect, setCaretRect,
-  // requestAutofill, finishAutofillContext: nothing to do.
+  // show, hide, setStyle, requestAutofill, finishAutofillContext: nothing to do.
   return [AOMMethodCodec encodeJSONSuccess:nil];
 }
 
 - (void)sendState {
   if (!_client) return;
+  BOOL composing = _composing.location != NSNotFound;
   NSDictionary* state = @{
     @"text" : _text,
     @"selectionBase" : @(_selBase),
     @"selectionExtent" : @(_selExtent),
     @"selectionAffinity" : @"TextAffinity.downstream",
     @"selectionIsDirectional" : @NO,
-    @"composingBase" : @(-1),
-    @"composingExtent" : @(-1),
+    @"composingBase" : @(composing ? (NSInteger)_composing.location : -1),
+    @"composingExtent" : @(composing ? (NSInteger)NSMaxRange(_composing) : -1),
   };
   [self.channels send:@"flutter/textinput"
                  data:[AOMMethodCodec encodeJSONCallMethod:@"TextInputClient.updateEditingState"
@@ -295,99 +315,170 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
   return NSMakeRange(lo, hi - lo);
 }
 
+- (NSRange)clamp:(NSRange)r {
+  if (r.location == NSNotFound || r.location > _text.length) return NSMakeRange(NSNotFound, 0);
+  return NSMakeRange(r.location, MIN(r.length, _text.length - r.location));
+}
+
+/// The range new text replaces: the IME's explicit range, else the composing
+/// text, else the selection.
+- (NSRange)targetFor:(NSRange)replacement {
+  NSRange r = [self clamp:replacement];
+  if (r.location != NSNotFound) return r;
+  r = [self clamp:_composing];
+  if (r.location != NSNotFound) return r;
+  return [self selection];
+}
+
 - (void)replaceSelectionWith:(NSString*)s {
-  NSRange r = [self selection];
-  _text = [_text stringByReplacingCharactersInRange:r withString:s];
-  _selBase = _selExtent = r.location + s.length;
-  [self sendState];
+  [self insertText:s replacementRange:NSMakeRange(NSNotFound, 0)];
 }
 
 - (void)insertText:(NSString*)text {
   if (_client) [self replaceSelectionWith:text];
 }
 
+- (void)insertText:(NSString*)s replacementRange:(NSRange)replacement {
+  if (!_client) return;
+  NSRange r = [self targetFor:replacement];
+  _text = [_text stringByReplacingCharactersInRange:r withString:s];
+  _selBase = _selExtent = r.location + s.length;
+  _composing = NSMakeRange(NSNotFound, 0);
+  [self sendState];
+}
+
+- (void)setMarkedText:(NSString*)s selectedRange:(NSRange)sel replacementRange:(NSRange)replacement {
+  if (!_client) return;
+  NSRange r = [self targetFor:replacement];
+  _text = [_text stringByReplacingCharactersInRange:r withString:s];
+  _composing = s.length ? NSMakeRange(r.location, s.length) : NSMakeRange(NSNotFound, 0);
+  _selBase = r.location + MIN(sel.location, s.length);
+  _selExtent = _selBase + MIN(sel.length, s.length - MIN(sel.location, s.length));
+  [self sendState];
+}
+
+- (void)unmarkText {
+  if (_composing.location == NSNotFound) return;
+  _composing = NSMakeRange(NSNotFound, 0);
+  [self sendState];
+}
+
+- (BOOL)hasMarkedText {
+  return _composing.location != NSNotFound;
+}
+
+- (NSRange)markedRange {
+  return _composing;
+}
+
+- (NSRange)selectedRange {
+  return [self selection];
+}
+
+- (NSString*)text {
+  return _text;
+}
+
+/// Where the IME candidate window should go, in Flutter logical points
+/// relative to the view's top-left.
+- (NSRect)markedRectInView {
+  const double* m = _transform;  // column-major 4x4
+  double x = _markedRect.origin.x, y = _markedRect.origin.y;
+  double tx = m[0] * x + m[4] * y + m[12], ty = m[1] * x + m[5] * y + m[13];
+  return NSMakeRect(tx, ty, MAX(_markedRect.size.width, 1), MAX(_markedRect.size.height, 16));
+}
+
 - (void)pressReturn {
   if (!_client) return;
+  if ([_inputAction isEqualToString:@"TextInputAction.newline"]) {
+    [self replaceSelectionWith:@"\n"];
+    return;
+  }
   [self.channels send:@"flutter/textinput"
                  data:[AOMMethodCodec encodeJSONCallMethod:@"TextInputClient.performAction"
                                                  arguments:@[ _client, _inputAction ]]];
 }
 
+- (void)moveBy:(NSInteger)dir extend:(BOOL)extend {
+  NSInteger pos = _selExtent;
+  if (dir < 0 && pos > 0) pos = [_text rangeOfComposedCharacterSequenceAtIndex:pos - 1].location;
+  if (dir > 0 && pos < (NSInteger)_text.length) pos = NSMaxRange([_text rangeOfComposedCharacterSequenceAtIndex:pos]);
+  _selExtent = pos;
+  if (!extend) _selBase = pos;
+  [self sendState];
+}
+
+- (void)deleteBy:(NSInteger)dir {
+  NSRange sel = [self selection];
+  if (sel.length == 0) {
+    if (dir < 0 && sel.location > 0) {
+      NSRange prev = [_text rangeOfComposedCharacterSequenceAtIndex:sel.location - 1];
+      _selBase = prev.location;
+      _selExtent = sel.location;
+    } else if (dir > 0 && sel.location < _text.length) {
+      NSRange next = [_text rangeOfComposedCharacterSequenceAtIndex:sel.location];
+      _selBase = sel.location;
+      _selExtent = NSMaxRange(next);
+    } else {
+      return;
+    }
+  }
+  [self replaceSelectionWith:@""];
+}
+
+/// AppKit editing commands from interpretKeyEvents. Returns NO for ones we
+/// leave alone (Escape, Tab: the app's own key handling sees those).
+- (BOOL)doCommand:(SEL)sel {
+  if (!_client) return NO;
+  NSString* s = NSStringFromSelector(sel);
+  if ([s isEqualToString:@"deleteBackward:"] || [s isEqualToString:@"deleteBackwardByDecomposingPreviousCharacter:"]) [self deleteBy:-1];
+  else if ([s isEqualToString:@"deleteForward:"]) [self deleteBy:1];
+  else if ([s isEqualToString:@"moveLeft:"] || [s isEqualToString:@"moveBackward:"]) [self moveBy:-1 extend:NO];
+  else if ([s isEqualToString:@"moveRight:"] || [s isEqualToString:@"moveForward:"]) [self moveBy:1 extend:NO];
+  else if ([s isEqualToString:@"moveLeftAndModifySelection:"]) [self moveBy:-1 extend:YES];
+  else if ([s isEqualToString:@"moveRightAndModifySelection:"]) [self moveBy:1 extend:YES];
+  else if ([s hasPrefix:@"moveToBeginningOf"] || [s isEqualToString:@"moveUp:"]) {
+    _selBase = _selExtent = 0;
+    [self sendState];
+  } else if ([s hasPrefix:@"moveToEndOf"] || [s isEqualToString:@"moveDown:"]) {
+    _selBase = _selExtent = _text.length;
+    [self sendState];
+  } else if ([s isEqualToString:@"insertNewline:"] || [s isEqualToString:@"insertLineBreak:"]) [self pressReturn];
+  else if ([s isEqualToString:@"selectAll:"]) {
+    _selBase = 0;
+    _selExtent = _text.length;
+    [self sendState];
+  } else return NO;
+  return YES;
+}
+
+/// Cmd shortcuts. The app thinks it runs on Android, where Flutter maps
+/// copy/paste to Ctrl, so Cmd-C/V/X/A/Z are answered here.
 - (BOOL)handleKeyDown:(NSEvent*)e {
   if (!_client) return NO;
-  NSEventModifierFlags mods = e.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;
-  BOOL cmd = (mods & NSEventModifierFlagCommand) != 0;
-  BOOL shift = (mods & NSEventModifierFlagShift) != 0;
+  if (!(e.modifierFlags & NSEventModifierFlagCommand)) return NO;
   NSString* chars = e.charactersIgnoringModifiers.lowercaseString;
   NSRange sel = [self selection];
-
-  if (cmd) {
-    if ([chars isEqualToString:@"v"]) {
-      NSString* paste = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
-      if (paste) [self replaceSelectionWith:paste];
-    } else if ([chars isEqualToString:@"c"] || [chars isEqualToString:@"x"]) {
-      if (sel.length) {
-        [NSPasteboard.generalPasteboard clearContents];
-        [NSPasteboard.generalPasteboard setString:[_text substringWithRange:sel] forType:NSPasteboardTypeString];
-        if ([chars isEqualToString:@"x"]) [self replaceSelectionWith:@""];
-      }
-    } else if ([chars isEqualToString:@"a"]) {
-      _selBase = 0;
-      _selExtent = _text.length;
-      [self sendState];
-    } else {
-      return NO;
+  if ([chars isEqualToString:@"v"]) {
+    NSString* paste = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+    if (paste) [self replaceSelectionWith:paste];
+  } else if ([chars isEqualToString:@"c"] || [chars isEqualToString:@"x"]) {
+    if (sel.length) {
+      [NSPasteboard.generalPasteboard clearContents];
+      [NSPasteboard.generalPasteboard setString:[_text substringWithRange:sel] forType:NSPasteboardTypeString];
+      if ([chars isEqualToString:@"x"]) [self replaceSelectionWith:@""];
     }
-    return YES;
+  } else if ([chars isEqualToString:@"a"]) {
+    _selBase = 0;
+    _selExtent = _text.length;
+    [self sendState];
+  } else if (e.keyCode == 51) {  // Cmd-Backspace: delete to start
+    _selBase = 0;
+    _selExtent = sel.location + sel.length;
+    [self replaceSelectionWith:@""];
+  } else {
+    return NO;
   }
-
-  switch (e.keyCode) {
-    case 51:  // delete (backspace)
-      if (sel.length == 0 && sel.location > 0) {
-        NSRange prev = [_text rangeOfComposedCharacterSequenceAtIndex:sel.location - 1];
-        _selBase = prev.location;
-        _selExtent = sel.location;
-      }
-      [self replaceSelectionWith:@""];
-      return YES;
-    case 117:  // forward delete
-      if (sel.length == 0 && sel.location < _text.length) {
-        NSRange next = [_text rangeOfComposedCharacterSequenceAtIndex:sel.location];
-        _selBase = sel.location;
-        _selExtent = NSMaxRange(next);
-      }
-      [self replaceSelectionWith:@""];
-      return YES;
-    case 123:  // left
-    case 124: {  // right
-      BOOL left = e.keyCode == 123;
-      NSInteger pos = _selExtent;
-      if (left && pos > 0) pos = [_text rangeOfComposedCharacterSequenceAtIndex:pos - 1].location;
-      if (!left && pos < (NSInteger)_text.length) pos = NSMaxRange([_text rangeOfComposedCharacterSequenceAtIndex:pos]);
-      _selExtent = pos;
-      if (!shift) _selBase = pos;
-      [self sendState];
-      return YES;
-    }
-    case 36:  // return
-    case 76:  // keypad enter
-      if ([_inputAction isEqualToString:@"TextInputAction.newline"] && !shift) {
-        [self replaceSelectionWith:@"\n"];
-      } else {
-        [self.channels send:@"flutter/textinput"
-                       data:[AOMMethodCodec encodeJSONCallMethod:@"TextInputClient.performAction"
-                                                       arguments:@[ _client, _inputAction ]]];
-      }
-      return YES;
-    case 53:  // escape: let the app see it
-      return NO;
-  }
-
-  NSString* typed = e.characters;
-  if (typed.length == 0) return NO;
-  unichar c = [typed characterAtIndex:0];
-  if (c < 0x20 || (c >= 0xF700 && c <= 0xF8FF)) return NO;  // control / function keys
-  [self replaceSelectionWith:typed];
   return YES;
 }
 @end

@@ -38,10 +38,14 @@ Size: runtime 21 MB framework + 124 KB host (Mac.apk: 164 MB runtime).
   receive_sharing_intent, file_picker, the app's own
   `com.jerboahq.noteaspend/*` Java channels.
 - llama.cpp (`libllamadart`) has no substitute yet, so smart titles are off.
-- No IME or hardware key events yet: typing goes through a simple text
-  model (Latin input, arrows, backspace, Cmd-C/V/X/A).
-- Text field caret position isn't sent back for click-to-place, and there's
-  no hover or right-click.
+- Keyboard: done. Hardware keys go to Flutter first (FlutterEngineSendKeyEvent,
+  with keymaps vendored from Flutter's macOS embedding); unhandled keys go
+  through NSTextInputClient, so IMEs, accents, dead keys and the emoji
+  picker work, with composing text. Cmd-C/V/X/A are handled by the host,
+  because an Android snapshot maps copy and paste to Ctrl.
+- No hover or right-click yet.
+- Camera: preview works (CameraX stand-in, docs/camerax-0.7.6-wire-spec.md);
+  photo capture and video recording are not built yet.
 - The engine tree lives on the `aom` disk image
   (`/Volumes/JQ128GB/aom.sparsebundle`). It's only needed to rebuild the
   engine; installed apps run without it.

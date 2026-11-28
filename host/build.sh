@@ -18,9 +18,18 @@ rm -rf "$RT/FlutterEmbedder.framework"
 cp -R "$OUT/FlutterEmbedder.framework" "$RT/"
 cp "$OUT/icudtl.dat" "$RT/"
 
-clang -O2 -fobjc-arc -Wall -Werror \
-  -I"$HERE" -F"$RT" \
-  "$HERE/main.m" "$HERE/AOMChannels.m" "$HERE/AOMCodec.m" "$HERE/AOMCamera.m" "$HERE/AOMPermissions.m" "$HERE/AOMCameraX.m" \
+OBJ=$(mktemp -d)
+trap 'rm -rf "$OBJ"' EXIT
+CFLAGS=(-O2 -fobjc-arc -Wall -Werror -I"$HERE" -F"$RT")
+for src in main.m AOMChannels.m AOMCodec.m AOMCamera.m AOMPermissions.m AOMCameraX.m; do
+  clang "${CFLAGS[@]}" -c "$HERE/$src" -o "$OBJ/${src%.*}.o"
+done
+for src in AOMKeys.mm third_party/flutter_keymap/KeyCodeMap.g.mm; do
+  clang++ "${CFLAGS[@]}" -std=c++17 -c "$HERE/$src" -o "$OBJ/$(basename "${src%.*}").o"
+done
+
+clang++ "$OBJ"/*.o \
+  -F"$RT" \
   -framework AppKit -framework Metal -framework QuartzCore -framework FlutterEmbedder \
   -framework AVFoundation -framework CoreMedia -framework CoreVideo \
   -framework CoreLocation -framework Contacts -framework EventKit -framework Photos -framework UserNotifications \

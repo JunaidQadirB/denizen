@@ -10,6 +10,7 @@
 #import "AOMCamera.h"
 #import "AOMChannels.h"
 #import "AOMCodec.h"
+#import "AOMKeys.h"
 #import <FlutterEmbedder/FlutterEmbedder.h>
 
 static CFTimeInterval gStart;
@@ -17,11 +18,12 @@ static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000
 
 #pragma mark - view
 
-@interface AOMHostView : NSView
+@interface AOMHostView : NSView <NSTextInputClient>
 @property(nonatomic) FLUTTER_API_SYMBOL(FlutterEngine) engine;
 @property(nonatomic, weak) AOMChannels* channels;
 @property(nonatomic, readonly) CAMetalLayer* metalLayer;
 - (void)sendMetrics;
+- (void)keyNotHandled:(NSEvent*)event;
 @end
 
 @implementation AOMHostView {
@@ -127,13 +129,89 @@ static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000
   FlutterEngineSendPointerEvent(_engine, &e, 1);
 }
 
-- (void)keyDown:(NSEvent*)event {
-  if ([_channels.textInput handleKeyDown:event]) return;
-  if (event.keyCode == 53) {  // Escape = Android back
-    [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+#pragma mark keyboard
+
+// Every key goes to Flutter's keyboard first (shortcuts, focus, games).
+// Keys it doesn't handle go to the macOS input system, which drives the
+// focused text field through NSTextInputClient (IMEs, accents, emoji).
+typedef struct {
+  __unsafe_unretained AOMHostView* view;
+  NSEvent* __unsafe_unretained event;
+} PendingKey;
+
+static void onKeyHandled(bool handled, void* user_data) {
+  NSArray* pair = CFBridgingRelease(user_data);
+  AOMHostView* view = pair[0];
+  NSEvent* event = pair[1];
+  if (!handled) dispatch_async(dispatch_get_main_queue(), ^{ [view keyNotHandled:event]; });
+}
+
+- (void)sendKey:(NSEvent*)event {
+  if (!_engine) return;
+  FlutterKeyEvent k;
+  char character[8];
+  if (!AOMKeyEventFromNSEvent(event, &k, character)) return;
+  void* ud = (void*)CFBridgingRetain(@[ self, event ]);
+  if (FlutterEngineSendKeyEvent(_engine, &k, onKeyHandled, ud) != kSuccess) {
+    CFBridgingRelease(ud);
+    if (event.type == NSEventTypeKeyDown) [self keyNotHandled:event];
+  }
+}
+
+- (void)keyNotHandled:(NSEvent*)event {
+  if (event.type != NSEventTypeKeyDown) return;
+  AOMTextInput* ti = _channels.textInput;
+  if ([ti handleKeyDown:event]) return;
+  if (ti.active) {
+    [self interpretKeyEvents:@[ event ]];
     return;
   }
-  [super keyDown:event];
+  if (event.keyCode == 53) {  // Escape = Android Back
+    [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+  }
+}
+
+- (void)keyDown:(NSEvent*)event { [self sendKey:event]; }
+- (void)keyUp:(NSEvent*)event { [self sendKey:event]; }
+- (void)flagsChanged:(NSEvent*)event { [self sendKey:event]; }
+
+#pragma mark NSTextInputClient
+
+- (void)insertText:(id)string replacementRange:(NSRange)range {
+  NSString* s = [string isKindOfClass:[NSAttributedString class]] ? [string string] : string;
+  [_channels.textInput insertText:s replacementRange:range];
+}
+
+- (void)setMarkedText:(id)string selectedRange:(NSRange)sel replacementRange:(NSRange)range {
+  NSString* s = [string isKindOfClass:[NSAttributedString class]] ? [string string] : string;
+  [_channels.textInput setMarkedText:s selectedRange:sel replacementRange:range];
+}
+
+- (void)unmarkText { [_channels.textInput unmarkText]; }
+- (BOOL)hasMarkedText { return [_channels.textInput hasMarkedText]; }
+- (NSRange)markedRange { return [_channels.textInput markedRange]; }
+- (NSRange)selectedRange { return [_channels.textInput selectedRange]; }
+- (NSArray<NSAttributedStringKey>*)validAttributesForMarkedText { return @[]; }
+- (NSUInteger)characterIndexForPoint:(NSPoint)point { return NSNotFound; }
+
+- (NSAttributedString*)attributedSubstringForProposedRange:(NSRange)range actualRange:(NSRangePointer)actual {
+  NSString* text = _channels.textInput.text;
+  if (range.location == NSNotFound || range.location > text.length) return nil;
+  range.length = MIN(range.length, text.length - range.location);
+  if (actual) *actual = range;
+  return [[NSAttributedString alloc] initWithString:[text substringWithRange:range]];
+}
+
+- (NSRect)firstRectForCharacterRange:(NSRange)range actualRange:(NSRangePointer)actual {
+  NSRect r = [_channels.textInput markedRectInView];  // flipped view points
+  NSRect inWindow = [self convertRect:r toView:nil];
+  return [self.window convertRectToScreen:inWindow];
+}
+
+- (void)doCommandBySelector:(SEL)selector {
+  if (![_channels.textInput doCommand:selector] && selector == @selector(cancelOperation:)) {
+    [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+  }
 }
 @end
 
@@ -175,6 +253,30 @@ static void runTestInput(void) {
     NSString* step = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
       fprintf(stderr, "[aom] test input: %s\n", step.UTF8String);
+      if ([step hasPrefix:@"keys:"] || [step isEqualToString:@"backspace"]) {
+        // Real NSEvents through the full keyboard path.
+        NSString* text = [step isEqualToString:@"backspace"] ? @"\x7f" : [step substringFromIndex:5];
+        for (NSUInteger i = 0; i < text.length; i++) {
+          NSString* ch = [text substringWithRange:NSMakeRange(i, 1)];
+          unsigned short code = [ch isEqualToString:@"\x7f"] ? 51 : [ch isEqualToString:@" "] ? 49 : 0;
+          NSEventType types[2] = {NSEventTypeKeyDown, NSEventTypeKeyUp};
+          for (int k = 0; k < 2; k++) {
+            NSEventType type = types[k];
+            NSEvent* e = [NSEvent keyEventWithType:type location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                      windowNumber:gHost.view.window.windowNumber context:nil characters:ch
+                       charactersIgnoringModifiers:ch isARepeat:NO keyCode:code];
+            type == NSEventTypeKeyDown ? [gHost.view keyDown:e] : [gHost.view keyUp:e];
+          }
+        }
+        return;
+      }
+      if ([step hasPrefix:@"marked:"]) {
+        // An IME composing sequence: "marked:abc" shows marked text, "marked:" commits.
+        NSString* s = [step substringFromIndex:7];
+        if (s.length) [gHost.view setMarkedText:s selectedRange:NSMakeRange(s.length, 0) replacementRange:NSMakeRange(NSNotFound, 0)];
+        else [gHost.view unmarkText];
+        return;
+      }
       if ([step hasPrefix:@"type:"]) {
         [gHost.channels.textInput insertText:[step substringFromIndex:5]];
         return;

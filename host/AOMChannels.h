@@ -32,13 +32,25 @@ NS_ASSUME_NONNULL_BEGIN
 @interface AOMTextInput : NSObject
 @property(nonatomic, weak) AOMChannels* channels;
 @property(nonatomic, readonly) BOOL active;
+@property(nonatomic, readonly) NSString* text;
 - (nullable NSData*)handleCall:(NSString*)method arguments:(nullable id)args;
-/// Returns YES if the key was consumed by the text field.
+/// Cmd shortcuts (copy, paste, cut, select all). YES if consumed.
 - (BOOL)handleKeyDown:(NSEvent*)event;
 /// Types text into the focused field (tests, paste).
 - (void)insertText:(NSString*)text;
 /// Presses Return in the focused field.
 - (void)pressReturn;
+
+// NSTextInputClient plumbing, called by the host view.
+- (void)insertText:(NSString*)text replacementRange:(NSRange)range;
+- (void)setMarkedText:(NSString*)text selectedRange:(NSRange)sel replacementRange:(NSRange)range;
+- (void)unmarkText;
+- (BOOL)hasMarkedText;
+- (NSRange)markedRange;
+- (NSRange)selectedRange;
+- (BOOL)doCommand:(SEL)selector;
+/// IME candidate-window anchor, in view points from the top-left.
+- (NSRect)markedRectInView;
 @end
 
 NS_ASSUME_NONNULL_END
