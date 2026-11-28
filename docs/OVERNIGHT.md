@@ -17,7 +17,7 @@ documented plan unless there is time left.
 - [x] Double-click .apk installs it (APK Installer.app + file association)
 - [ ] Compatibility sweep: several real Flutter apps built from source
 - [~] Stability: logs to ~/Library/Logs/apk-on-mac, `aom upgrade`, graceful quit (crash guard pending)
-- [ ] Lane J plan (ART on darwin) written up
+- [x] Lane J plan (ART on darwin) written up: docs/LANE_J.md
 
 ## Log
 - 04:10 Notifications plugin (plugin registry, AOMNotifications). Delivery needs an installed .app.
@@ -36,3 +36,4 @@ documented plan unless there is time left.
 - 04:30 Dart native assets: engine looks up macos_arm64 in NativeAssetsManifest.json; unpack now mirrors android_arm64 entries. llamadart staged.
 - 04:35 SAFETY: e2e tests were sharing the installed apps' data folders. Now isolated via AOM_APPS_DIR (/tmp/aom-test-apps).
   NOTE FOR JQ: the installed Note A Spend data folder holds test data from tonight (a "Coffee 350" spend). Not deleted.
+- 04:40 engine/build-for.sh <rev>: runtime for other Flutter versions (not run; ~1h each). Lane J plan written.
