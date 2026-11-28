@@ -41,7 +41,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
 // Plugin classes are looked up by name so each lives in its own file.
 - (void)loadPlugins {
   _plugins = [NSMutableDictionary dictionary];
-  for (NSString* name in @[ @"AOMNotifications", @"AOMFilePicker", @"AOMShare", @"AOMQuietPlugins" ]) {
+  for (NSString* name in @[ @"AOMNotifications", @"AOMFilePicker", @"AOMShare", @"AOMQuietPlugins", @"AOMSqflite", @"AOMSecureStorage", @"AOMDeviceBits" ]) {
     Class cls = NSClassFromString(name);
     if (!cls) continue;
     id<AOMMethodPlugin> p = [cls new];

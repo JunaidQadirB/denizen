@@ -38,3 +38,4 @@ documented plan unless there is time left.
   NOTE FOR JQ: the installed Note A Spend data folder holds test data from tonight (a "Coffee 350" spend). Not deleted.
 - 04:40 engine/build-for.sh <rev>: runtime for other Flutter versions (not run; ~1h each). Lane J plan written.
 - 04:35 Compat sweep: 3 real apps run. ShaderFix now proves each shader's source by byte-identical recompile (handles packages/material_ui shaders). flutter_display_mode answered. Log redirect only for installed .apps.
+- 04:45 Data plugins: sqflite (system SQLite, serial queue), flutter_secure_storage (login keychain; data-protection keychain needs a signed entitlement), connectivity_plus, device_info_plus, vibration. All checks pass.
