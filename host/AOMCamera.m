@@ -1,4 +1,5 @@
 #import "AOMCamera.h"
+#import "AOMVideo.h"
 
 #import <CoreVideo/CoreVideo.h>
 #import <os/lock.h>
@@ -42,6 +43,7 @@
   _engine = engine;
   _device = device;
   CVMetalTextureCacheCreate(kCFAllocatorDefault, NULL, device, NULL, &_cache);
+  [AOMTextures setSource:(id<AOMTextureSource>)self forTexture:_textureId];
 }
 
 + (NSArray<AVCaptureDevice*>*)devices {

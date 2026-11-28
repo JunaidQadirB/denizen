@@ -2,6 +2,8 @@
 #import "AOMCodec.h"
 #import "AOMPermissions.h"
 #import "AOMCameraX.h"
+#import "AOMVideo.h"
+#import <Metal/Metal.h>
 #import "AOMPlugin.h"
 #import "AOMCamera.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -15,6 +17,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   NSMutableDictionary* _prefs;
   NSMutableSet<NSString*>* _warned;
   AOMCameraX* _cameraX;
+  AOMVideo* _video;
   NSMutableDictionary<NSString*, id<AOMMethodPlugin>>* _plugins;
 }
 
@@ -96,6 +99,11 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
                replied = YES;
                FlutterEngineSendPlatformMessageResponse(self.engine, handle, out.bytes, out.length);
              }];
+    return;
+  }
+  if ([AOMVideo handles:channel]) {
+    if (!_video) _video = [[AOMVideo alloc] initWithChannels:self device:MTLCreateSystemDefaultDevice()];
+    [_video handle:channel data:data reply:m->response_handle];
     return;
   }
   if ([AOMCameraX handles:channel]) {

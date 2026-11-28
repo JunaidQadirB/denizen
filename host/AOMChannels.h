@@ -13,6 +13,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, weak, nullable) NSWindow* window;
 /// package, version, build, title: answers package_info.
 @property(nonatomic, copy) NSDictionary<NSString*, NSString*>* appInfo;
+/// The unpacked flutter_assets folder.
+@property(nonatomic, copy, nullable) NSString* assetsDir;
 /// Android's /data/data/<pkg> for this app.
 @property(nonatomic, readonly) NSString* dataDir;
 

@@ -9,6 +9,7 @@
 #import <stdatomic.h>
 
 #import "AOMCamera.h"
+#import "AOMVideo.h"
 #import "AOMChannels.h"
 #import "AOMCodec.h"
 #import "AOMKeys.h"
@@ -528,7 +529,7 @@ static bool presentDrawable(void* user_data, const FlutterMetalTexture* texture)
 
 static bool externalTextureFrame(void* user_data, int64_t texture_id, size_t width, size_t height,
                                  FlutterMetalExternalTexture* out) {
-  return [[AOMCamera shared] copyFrameForTexture:texture_id width:width height:height to:out];
+  return [AOMTextures copyFrameForTexture:texture_id width:width height:height to:out];
 }
 
 static bool runsOnMain(void* user_data) { return NSThread.isMainThread; }
@@ -585,6 +586,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   _channels = [[AOMChannels alloc] initWithDataDir:o[@"data"]];
   _channels.window = _window;
   _channels.appInfo = o;
+  _channels.assetsDir = o[@"assets"];
   _view.channels = _channels;
 
   gHost.view = _view;
