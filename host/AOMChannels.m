@@ -278,6 +278,17 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
   [self sendState];
 }
 
+- (void)insertText:(NSString*)text {
+  if (_client) [self replaceSelectionWith:text];
+}
+
+- (void)pressReturn {
+  if (!_client) return;
+  [self.channels send:@"flutter/textinput"
+                 data:[AOMMethodCodec encodeJSONCallMethod:@"TextInputClient.performAction"
+                                                 arguments:@[ _client, _inputAction ]]];
+}
+
 - (BOOL)handleKeyDown:(NSEvent*)e {
   if (!_client) return NO;
   NSEventModifierFlags mods = e.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask;

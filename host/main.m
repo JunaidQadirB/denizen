@@ -174,6 +174,14 @@ static void runTestInput(void) {
     NSString* step = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
       fprintf(stderr, "[aom] test input: %s\n", step.UTF8String);
+      if ([step hasPrefix:@"type:"]) {
+        [gHost.channels.textInput insertText:[step substringFromIndex:5]];
+        return;
+      }
+      if ([step isEqualToString:@"enter"]) {
+        [gHost.channels.textInput pressReturn];
+        return;
+      }
       if ([step isEqualToString:@"esc"]) {
         [gHost.channels send:@"flutter/navigation"
                         data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];

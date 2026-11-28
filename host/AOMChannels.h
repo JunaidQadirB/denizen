@@ -28,6 +28,10 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable NSData*)handleCall:(NSString*)method arguments:(nullable id)args;
 /// Returns YES if the key was consumed by the text field.
 - (BOOL)handleKeyDown:(NSEvent*)event;
+/// Types text into the focused field (tests, paste).
+- (void)insertText:(NSString*)text;
+/// Presses Return in the focused field.
+- (void)pressReturn;
 @end
 
 NS_ASSUME_NONNULL_END
