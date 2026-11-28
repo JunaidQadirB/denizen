@@ -71,6 +71,12 @@ public struct MacAppBundle {
             "LSMinimumSystemVersion": "15.0",
             "NSHighResolutionCapable": true,
             "AOMSourcePackage": id.package,
+            "NSCameraUsageDescription": "\(id.label) wants to use the camera.",
+            "NSMicrophoneUsageDescription": "\(id.label) wants to use the microphone.",
+            "NSLocationUsageDescription": "\(id.label) wants to know your location.",
+            "NSLocationWhenInUseUsageDescription": "\(id.label) wants to know your location.",
+            "NSContactsUsageDescription": "\(id.label) wants to read your contacts.",
+            "NSPhotoLibraryUsageDescription": "\(id.label) wants to access your photos.",
         ]
         if try writeIcon(apk: apkCopy.path, to: resources.appendingPathComponent("AppIcon.icns")) {
             plist["CFBundleIconFile"] = "AppIcon"

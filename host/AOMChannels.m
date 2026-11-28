@@ -1,5 +1,6 @@
 #import "AOMChannels.h"
 #import "AOMCodec.h"
+#import "AOMPermissions.h"
 
 static NSString* const kPigeon = @"dev.flutter.pigeon.";
 
@@ -68,6 +69,10 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   if ([channel isEqualToString:@"flutter/textinput"]) {
     AOMMethodCall* call = [AOMMethodCodec decodeJSONCall:data];
     [self reply:m data:call ? [_textInput handleCall:call.method arguments:call.arguments] : nil];
+    return;
+  }
+  if ([channel isEqualToString:@"flutter.baseflow.com/permissions/methods"]) {
+    [self handlePermissions:[AOMMethodCodec decodeStandardCall:data] handle:m->response_handle];
     return;
   }
   if ([channel isEqualToString:@"dev.fluttercommunity.plus/package_info"]) {
@@ -377,5 +382,51 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
   if (c < 0x20 || (c >= 0xF700 && c <= 0xF8FF)) return NO;  // control / function keys
   [self replaceSelectionWith:typed];
   return YES;
+}
+@end
+
+#pragma mark - permissions (permission_handler)
+
+@implementation AOMChannels (Permissions)
+
+- (void)replyHandle:(const FlutterPlatformMessageResponseHandle*)h data:(NSData*)data {
+  if (h) FlutterEngineSendPlatformMessageResponse(self.engine, h, data.bytes, data.length);
+}
+
+- (void)handlePermissions:(AOMMethodCall*)call handle:(const FlutterPlatformMessageResponseHandle*)h {
+  AOMPermissions* p = AOMPermissions.shared;
+  NSString* m = call.method;
+  if ([m isEqualToString:@"checkPermissionStatus"]) {
+    [self replyHandle:h data:[AOMMethodCodec encodeStandardSuccess:@([p statusOf:[call.arguments integerValue]])]];
+  } else if ([m isEqualToString:@"checkServiceStatus"]) {
+    [self replyHandle:h data:[AOMMethodCodec encodeStandardSuccess:@([p serviceStatusOf:[call.arguments integerValue]])]];
+  } else if ([m isEqualToString:@"shouldShowRequestPermissionRationale"]) {
+    [self replyHandle:h data:[AOMMethodCodec encodeStandardSuccess:@NO]];
+  } else if ([m isEqualToString:@"openAppSettings"]) {
+    NSURL* url = [NSURL URLWithString:@"x-apple.systempreferences:com.apple.preference.security?Privacy"];
+    [self replyHandle:h data:[AOMMethodCodec encodeStandardSuccess:@([NSWorkspace.sharedWorkspace openURL:url])]];
+  } else if ([m isEqualToString:@"requestPermissions"]) {
+    // Ask one at a time, like Android's dialog sequence, then answer once.
+    NSArray* wanted = [call.arguments isKindOfClass:[NSArray class]] ? call.arguments : @[];
+    [self requestPermissions:wanted index:0 results:[NSMutableDictionary dictionary] handle:h];
+  } else {
+    [self replyHandle:h data:nil];
+  }
+}
+
+- (void)requestPermissions:(NSArray*)wanted
+                     index:(NSUInteger)i
+                   results:(NSMutableDictionary*)results
+                    handle:(const FlutterPlatformMessageResponseHandle*)h {
+  if (i >= wanted.count) {
+    [self replyHandle:h data:[AOMMethodCodec encodeStandardSuccess:results]];
+    return;
+  }
+  NSNumber* code = wanted[i];
+  [AOMPermissions.shared request:code.integerValue
+                            done:^(AOMPermissionStatus s) {
+                              results[code] = @(s);
+                              [self requestPermissions:wanted index:i + 1 results:results handle:h];
+                            }];
 }
 @end

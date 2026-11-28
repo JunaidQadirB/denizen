@@ -22,6 +22,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)send:(NSString*)channel data:(NSData*)data;
 @end
 
+@class AOMMethodCall;
+@interface AOMChannels (Permissions)
+- (void)handlePermissions:(nullable AOMMethodCall*)call handle:(const FlutterPlatformMessageResponseHandle* _Nullable)h;
+@end
+
 /// The flutter/textinput client: holds the editing state of the focused
 /// text field and turns key presses into editing-state updates.
 @interface AOMTextInput : NSObject

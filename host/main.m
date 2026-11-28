@@ -7,6 +7,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 
+#import "AOMCamera.h"
 #import "AOMChannels.h"
 #import "AOMCodec.h"
 #import <FlutterEmbedder/FlutterEmbedder.h>
@@ -246,6 +247,11 @@ static bool presentDrawable(void* user_data, const FlutterMetalTexture* texture)
   return true;
 }
 
+static bool externalTextureFrame(void* user_data, int64_t texture_id, size_t width, size_t height,
+                                 FlutterMetalExternalTexture* out) {
+  return [[AOMCamera shared] copyFrameForTexture:texture_id width:width height:height to:out];
+}
+
 static bool runsOnMain(void* user_data) { return NSThread.isMainThread; }
 
 static void postToMain(FlutterTask task, uint64_t target_nanos, void* user_data) {
@@ -332,6 +338,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   renderer.metal.present_command_queue = (__bridge FlutterMetalCommandQueueHandle)_queue;
   renderer.metal.get_next_drawable_callback = getNextDrawable;
   renderer.metal.present_drawable_callback = presentDrawable;
+  renderer.metal.external_texture_frame_callback = externalTextureFrame;
 
   static FlutterTaskRunnerDescription platformRunner;
   platformRunner = (FlutterTaskRunnerDescription){
@@ -367,6 +374,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   }
   fprintf(stderr, "[aom] engine running at %.0f ms\n", sinceStartMs());
   _view.engine = gEngine;
+  [[AOMCamera shared] attachEngine:gEngine device:_device];
   _channels.engine = gEngine;
   [self sendLocale];
   [self sendSettings];
