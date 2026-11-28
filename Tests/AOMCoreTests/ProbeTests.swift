@@ -112,3 +112,27 @@ enum SyntheticELF {
         return d
     }
 }
+
+@Suite struct IconTests {
+    static let table = """
+        resource 0x7f0d0000 mipmap/ic_launcher
+          (mdpi) (file) res/9w.png type=PNG
+          (xxhdpi) (file) res/RJ.png type=PNG
+          (xxxhdpi) (file) res/o-.png type=PNG
+          (anydpi-v26) (file) res/BW.xml type=XML
+        resource 0x7f0d0001 mipmap/ic_launcher_background
+          (xxxhdpi) (file) res/3z.png type=PNG
+        """
+
+    @Test func adaptiveIconResolvesToLargestPNG() {
+        #expect(MacAppBundle.pickIcon(resourceTable: Self.table, iconFile: "res/BW.xml") == "res/o-.png")
+    }
+
+    @Test func pngIconIsUsedDirectly() {
+        #expect(MacAppBundle.pickIcon(resourceTable: Self.table, iconFile: "res/x.png") == "res/x.png")
+    }
+
+    @Test func unknownIconGivesNil() {
+        #expect(MacAppBundle.pickIcon(resourceTable: Self.table, iconFile: "res/nope.xml") == nil)
+    }
+}

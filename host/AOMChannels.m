@@ -70,6 +70,18 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
     [self reply:m data:call ? [_textInput handleCall:call.method arguments:call.arguments] : nil];
     return;
   }
+  if ([channel isEqualToString:@"dev.fluttercommunity.plus/package_info"]) {
+    NSDictionary* i = self.appInfo;
+    [self reply:m
+           data:[AOMMethodCodec encodeStandardSuccess:@{
+             @"appName" : i[@"title"] ?: @"",
+             @"packageName" : i[@"package"] ?: @"",
+             @"version" : i[@"version"] ?: @"",
+             @"buildNumber" : i[@"build"] ?: @"",
+             @"buildSignature" : @"",
+           }]];
+    return;
+  }
   if ([channel isEqualToString:@"flutter/mousecursor"]) {
     AOMMethodCall* call = [AOMMethodCodec decodeStandardCall:data];
     if ([call.method isEqualToString:@"activateSystemCursor"]) {

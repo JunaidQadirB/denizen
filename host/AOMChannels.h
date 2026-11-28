@@ -11,6 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) FLUTTER_API_SYMBOL(FlutterEngine) engine;
 @property(nonatomic, strong) AOMTextInput* textInput;
 @property(nonatomic, weak, nullable) NSWindow* window;
+/// package, version, build, title: answers package_info.
+@property(nonatomic, copy) NSDictionary<NSString*, NSString*>* appInfo;
 
 /// `dataDir` holds the app's files (Android's /data/data/<pkg>).
 - (instancetype)initWithDataDir:(NSString*)dataDir;

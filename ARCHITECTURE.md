@@ -3,7 +3,48 @@
 The thinnest layer that runs Android APKs as native macOS processes on Apple
 Silicon. No VM, no Linux kernel, no emulator, no desktop JVM.
 
-Status: design, 2026-11-28. Nothing built yet.
+## Status (2026-11-28)
+
+Lane F works. Note A Spend 1.0.24, the unmodified Play release APK, runs
+as `~/Applications/Note A Spend.app`.
+
+| # | Milestone | Result |
+|---|---|---|
+| M0 | Probe | ✅ `aom probe` reads lane, snapshot, engine rev, libs, channels in <1 s |
+| M1 | Custom engine | ✅ FlutterEmbedder.framework, rev 371f772, compressed pointers, 2 patches |
+| M2 | Android-built hello world | ✅ counter APK renders, 3 scripted taps → 3 |
+| M3 | Channels | ✅ shared_preferences, path_provider, local_auth (stub), package_info, clipboard, textinput, mousecursor |
+| M4 | Note A Spend boots | ✅ first frame 300–520 ms (Mac.apk ~17 s); **drawer opens with every item** |
+| M5 | Native libs | ✅ TFLite via substitution: "Milk 220" → Grocery · Food at 0.998. ⏳ llama.cpp not yet |
+| M6 | Packaging | ✅ `aom install` → signed .app with APK icon, launches via LaunchServices, in Spotlight |
+| M7 | Lane J spike (ART) | not started |
+
+Size: runtime 21 MB framework + 124 KB host (Mac.apk: 164 MB runtime).
+
+### What we learned building it
+
+- **Snapshot hash:** Dart's snapshot version is an md5 over VM source
+  files, `dart.cc` included. Patching `dart.cc` changed the hash, and every
+  stock snapshot was then rejected ("Wrong full snapshot version"). Fix:
+  `engine/patch_make_version.py` hashes `dart.cc` as if unpatched.
+- `Platform.isAndroid` is a compile-time constant in an Android AOT
+  snapshot, so apps choose their Android plugin code by themselves.
+- Release APKs obfuscate resource names (`res/BW.xml`). The launcher icon
+  is resolved through aapt2's resource table.
+
+### Known gaps
+
+- Unanswered channels (the app copes): local_notifications,
+  receive_sharing_intent, file_picker, the app's own
+  `com.jerboahq.noteaspend/*` Java channels.
+- llama.cpp (`libllamadart`) has no substitute yet, so smart titles are off.
+- No IME or hardware key events yet: typing goes through a simple text
+  model (Latin input, arrows, backspace, Cmd-C/V/X/A).
+- Text field caret position isn't sent back for click-to-place, and there's
+  no hover or right-click.
+- The engine tree lives on the `aom` disk image
+  (`/Volumes/JQ128GB/aom.sparsebundle`). It's only needed to rebuild the
+  engine; installed apps run without it.
 
 ## Why another one
 

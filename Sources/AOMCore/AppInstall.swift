@@ -30,6 +30,7 @@ public struct ApkIdentity: Equatable {
     public let package: String
     public let label: String
     public let versionName: String?
+    public var versionCode: String? = nil
 
     public static func read(apk path: String) -> ApkIdentity {
         if let aapt = findAapt2(), let out = try? Zip.run(aapt, ["dump", "badging", path]) {
@@ -46,17 +47,18 @@ public struct ApkIdentity: Equatable {
             guard let end = rest.firstIndex(of: "'") else { return nil }
             return String(rest[..<end])
         }
-        var pkg: String?, version: String?, label: String?
+        var pkg: String?, version: String?, code: String?, label: String?
         for line in text.split(separator: "\n") {
             if line.hasPrefix("package:") {
                 pkg = attr(line, "name")
                 version = attr(line, "versionName")
+                code = attr(line, "versionCode")
             } else if line.hasPrefix("application-label:") {
                 label = line.split(separator: "'", omittingEmptySubsequences: false).dropFirst().first.map(String.init)
             }
         }
         let stem = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
-        return ApkIdentity(package: pkg ?? stem, label: label ?? pkg ?? stem, versionName: version)
+        return ApkIdentity(package: pkg ?? stem, label: label ?? pkg ?? stem, versionName: version, versionCode: code)
     }
 
     static func findAapt2() -> String? {

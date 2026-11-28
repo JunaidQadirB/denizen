@@ -35,6 +35,7 @@ swift build -c release
 ```sh
 aom probe app.apk     # lane, Flutter version, native libs, channels
 aom run app.apk       # launch it
+aom install app.apk   # make ~/Applications/<Name>.app (double-click, Spotlight, Dock)
 ```
 
 Keys: Esc is Android Back. Clicks and drags are touches.
@@ -42,6 +43,7 @@ Keys: Esc is Android Back. Clicks and drags are touches.
 ## Tests
 
 ```sh
+tests/e2e.sh app.apk "wait;28,28;wait" out.png   # scripted input + screenshot
 swift test                                    # probe (AOM_TEST_APK=app.apk adds a real-APK check)
 clang -fobjc-arc -Ihost host/AOMCodec.m host/tests/codec_test.m -framework Foundation -o /tmp/codec_test && /tmp/codec_test
 ```

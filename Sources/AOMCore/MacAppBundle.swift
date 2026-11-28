@@ -53,6 +53,9 @@ public struct MacAppBundle {
             "data": bundle.data.path,
             "native": native.path,
             "title": id.label,
+            "package": id.package,
+            "version": id.versionName ?? "",
+            "build": id.versionCode ?? "",
         ]
         let json = try JSONSerialization.data(withJSONObject: config, options: [.prettyPrinted, .sortedKeys])
         try json.write(to: resources.appendingPathComponent("aom.json"))
@@ -93,11 +96,11 @@ public struct MacAppBundle {
         func rank(_ name: String) -> Int {
             density.firstIndex { name.contains($0) } ?? density.count
         }
-        let candidates = entries.map(\.name).filter {
+        let byName = entries.map(\.name).filter {
             $0.hasPrefix("res/") && $0.hasSuffix(".png") && ($0.contains("ic_launcher") || $0.contains("launcher_icon"))
                 && !$0.contains("foreground") && !$0.contains("background") && !$0.contains("monochrome")
         }.sorted { rank($0) < rank($1) }
-        guard let best = candidates.first else { return false }
+        guard let best = iconFromResourceTable(apk: apk) ?? byName.first else { return false }
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("aom-icon-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: tmp) }
         try Zip.extract(apk, entries: [best], to: tmp)
@@ -106,5 +109,46 @@ public struct MacAppBundle {
         try Zip.run("/usr/bin/sips", ["-z", "512", "512", png.path, "--out", big.path])
         try Zip.run("/usr/bin/sips", ["-s", "format", "icns", big.path, "--out", icns.path])
         return FileManager.default.fileExists(atPath: icns.path)
+    }
+
+    /// Release APKs often obfuscate resource file names (res/BW.xml), and
+    /// the launcher icon is usually an adaptive XML. aapt2 maps it back: find
+    /// the resource that owns the badging icon file and take its
+    /// highest-density PNG.
+    static func iconFromResourceTable(apk: String) -> String? {
+        guard let aapt = ApkIdentity.findAapt2(),
+              let badging = try? Zip.run(aapt, ["dump", "badging", apk]),
+              let table = try? Zip.run(aapt, ["dump", "resources", apk]) else { return nil }
+        let iconFile = badging.split(separator: "\n")
+            .first { $0.hasPrefix("application-icon-") || $0.hasPrefix("application: ") && $0.contains("icon='") }
+            .flatMap { line -> String? in
+                guard let r = line.range(of: "'res/") else { return nil }
+                let rest = line[line.index(after: r.lowerBound)...]
+                return rest.firstIndex(of: "'").map { String(rest[..<$0]) }
+            }
+        return pickIcon(resourceTable: table, iconFile: iconFile)
+    }
+
+    static func pickIcon(resourceTable table: String, iconFile: String?) -> String? {
+        if let f = iconFile, f.hasSuffix(".png") { return f }
+        let density = ["xxxhdpi", "xxhdpi", "xhdpi", "hdpi", "mdpi"]
+        var block: [String] = []
+        var found: [String]?
+        for line in table.split(separator: "\n").map(String.init) {
+            if line.trimmingCharacters(in: .whitespaces).hasPrefix("resource ") {
+                if let f = iconFile, block.contains(where: { $0.contains(f) }) { found = block; break }
+                block = []
+            }
+            block.append(line)
+        }
+        if found == nil, let f = iconFile, block.contains(where: { $0.contains(f) }) { found = block }
+        guard let lines = found else { return nil }
+        for d in density {
+            if let l = lines.first(where: { $0.contains("(\(d))") && $0.contains(".png") }),
+               let r = l.range(of: "res/") {
+                return String(l[r.lowerBound...].prefix { $0 != " " })
+            }
+        }
+        return nil
     }
 }

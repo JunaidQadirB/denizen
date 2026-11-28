@@ -55,6 +55,9 @@ case "run":
             "--data", bundle.data.path,
             "--title", id.label,
             "--native", native.path,
+            "--package", id.package,
+            "--version", id.versionName ?? "",
+            "--build", id.versionCode ?? "",
         ]
         argv += extra
         let cargs = argv.map { strdup($0) } + [nil]

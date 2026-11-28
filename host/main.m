@@ -297,6 +297,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 
   _channels = [[AOMChannels alloc] initWithDataDir:o[@"data"]];
   _channels.window = _window;
+  _channels.appInfo = o;
   _view.channels = _channels;
 
   gHost.view = _view;

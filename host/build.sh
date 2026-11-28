@@ -22,7 +22,7 @@ clang -O2 -fobjc-arc -Wall -Werror \
   -I"$HERE" -F"$RT" \
   "$HERE/main.m" "$HERE/AOMChannels.m" "$HERE/AOMCodec.m" \
   -framework AppKit -framework Metal -framework QuartzCore -framework FlutterEmbedder \
-  -Wl,-rpath,@executable_path \
+  -Wl,-rpath,@executable_path -Wl,-headerpad_max_install_names \
   -o "$RT/aom-host"
 
 echo "runtime staged: $RT"
