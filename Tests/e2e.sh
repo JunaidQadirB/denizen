@@ -5,6 +5,8 @@
 set -euo pipefail
 APK=$1 SCRIPT=$2 OUT=$3 WAIT=${4:-4}
 HERE=$(cd "$(dirname "$0")/.." && pwd)
+# Tests get their own app folders; real installed apps keep their data.
+export AOM_APPS_DIR=${AOM_APPS_DIR:-/tmp/aom-test-apps}
 LOG=$(mktemp)
 "$HERE/.build/debug/aom" run "$APK" --test-input "$SCRIPT" >"$LOG" 2>&1 &
 PID=$!

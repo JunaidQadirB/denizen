@@ -48,6 +48,7 @@ case "run":
         let native = bundle.dir.appendingPathComponent("native")
         let arm64Libs = probe.nativeLibs.filter { $0.abi == ApkProbe.preferredABI }.map(\.name)
         let staged = try Substitutes.stage(for: arm64Libs, into: native)
+        Substitutes.patchNativeAssetsManifest(assets: bundle.assets, staged: staged)
         if !staged.isEmpty { FileHandle.standardError.write(Data("[aom] substituted: \(staged.joined(separator: ", "))\n".utf8)) }
         let host = runtime.dir.appendingPathComponent("aom-host").path
         var argv = [

@@ -19,11 +19,44 @@ public enum Substitutes {
         Rule(androidName: "libdartjni.so", macCandidates: [
             "~/Library/Application Support/apk-on-mac/substitutes/libdartjni-*.dylib",
         ]),
+        // llama.cpp via llamadart: the macOS build is one dylib with ggml,
+        // llama and mtmd inside (Metal-accelerated).
+        Rule(androidName: "libllamadart.so", macCandidates: [
+            "~/Library/Application Support/apk-on-mac/substitutes/libllamadart.dylib",
+        ]),
         Rule(androidName: "libtensorflowlite_jni.so", macCandidates: [
             "~/Library/Application Support/apk-on-mac/substitutes/libtensorflowlite_c-mac.dylib",
             "~/.pub-cache/hosted/pub.dev/tflite_flutter-*/macos/libtensorflowlite_c-mac.dylib",
         ]),
     ]
+
+    /// Android libraries that live inside another substitute on macOS
+    /// (llamadart's Android split -> its single macOS dylib).
+    public static let mergedInto: [(prefix: String, into: String)] = [
+        ("libggml", "libllamadart.so"), ("libllama-common", "libllamadart.so"),
+        ("libllama.so", "libllamadart.so"), ("libmtmd", "libllamadart.so"),
+    ]
+
+    /// Dart native assets: the engine looks up "macos_arm64" in
+    /// NativeAssetsManifest.json, but an Android build only lists
+    /// "android_arm64". Mirror those entries (renamed through `mergedInto`
+    /// when that substitute is staged) so @Native lookups find the macOS libs.
+    public static func patchNativeAssetsManifest(assets: URL, staged: [String]) {
+        let url = assets.appendingPathComponent("NativeAssetsManifest.json")
+        guard let data = try? Data(contentsOf: url),
+              var root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              var native = root["native-assets"] as? [String: Any],
+              let android = native["android_arm64"] as? [String: Any] else { return }
+        var mac: [String: Any] = [:]
+        for (asset, value) in android {
+            guard var v = value as? [Any], v.count == 2, let file = v[1] as? String else { mac[asset] = value; continue }
+            if let m = mergedInto.first(where: { file.hasPrefix($0.prefix) }), staged.contains(m.into) { v[1] = m.into }
+            mac[asset] = v
+        }
+        native["macos_arm64"] = mac
+        root["native-assets"] = native
+        if let out = try? JSONSerialization.data(withJSONObject: root) { try? out.write(to: url) }
+    }
 
     /// Links substitutes for the libs this APK ships into `dir`. Returns the
     /// Android names that were satisfied.

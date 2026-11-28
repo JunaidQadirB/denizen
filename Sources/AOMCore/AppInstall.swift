@@ -10,7 +10,15 @@ public struct AOMPaths {
     }
 
     public func runtime(revision: String) -> URL { root.appendingPathComponent("runtime/\(revision)") }
-    public func app(id: String) -> URL { root.appendingPathComponent("apps/\(id)") }
+
+    /// App folders (APK copy, unpacked bundle, data). AOM_APPS_DIR moves them,
+    /// so tests never touch the data of apps you actually use.
+    public func app(id: String) -> URL {
+        if let dir = ProcessInfo.processInfo.environment["AOM_APPS_DIR"], !dir.isEmpty {
+            return URL(fileURLWithPath: dir).appendingPathComponent(id)
+        }
+        return root.appendingPathComponent("apps/\(id)")
+    }
 
     /// The first engine revision from `candidates` that has a staged runtime.
     public func installedRuntime(for candidates: [String]) -> (revision: String, dir: URL)? {

@@ -13,7 +13,7 @@ documented plan unless there is time left.
 - [x] Quiet plugins: receive_sharing_intent etc. answer "nothing" instead of throwing
 - [x] Mouse: hover, right-click, trackpad pan/zoom, mouse back button = Android Back
 - [x] Window size/position remembered per app
-- [ ] llama.cpp substitution (llamadart) if a macOS build exists
+- [~] llama.cpp substitution (llamadart): wired (macOS dylib from the app's own desktop build + NativeAssetsManifest macos_arm64 mirror); not verified end to end (needs the 400 MB model download in-app)
 - [x] Double-click .apk installs it (APK Installer.app + file association)
 - [ ] Compatibility sweep: several real Flutter apps built from source
 - [~] Stability: logs to ~/Library/Logs/apk-on-mac, `aom upgrade`, graceful quit (crash guard pending)
@@ -33,3 +33,6 @@ documented plan unless there is time left.
 - 04:15 Menu bar, lifecycle, window frame, SIGTERM quit; file_picker (NSOpenPanel sheet verified), share sheet, quiet plugins.
 - 04:20 Mouse/trackpad (pan scroll verified on About page). FOUND+FIXED: covered windows get no CADisplayLink ticks -> frames stalled; vsync now falls back to a 20 ms timer.
 - 04:30 aom list/upgrade/setup; APK Installer.app verified end to end; menu bar verified. (Left ~/Applications/aom_counter.app from that test; removal was blocked.)
+- 04:30 Dart native assets: engine looks up macos_arm64 in NativeAssetsManifest.json; unpack now mirrors android_arm64 entries. llamadart staged.
+- 04:35 SAFETY: e2e tests were sharing the installed apps' data folders. Now isolated via AOM_APPS_DIR (/tmp/aom-test-apps).
+  NOTE FOR JQ: the installed Note A Spend data folder holds test data from tonight (a "Coffee 350" spend). Not deleted.
