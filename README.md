@@ -1,52 +1,87 @@
 # apk-on-mac
 
-Run Android APKs as native macOS processes on Apple Silicon. No VM, no
-emulator, no desktop JVM.
+Run Android Flutter apps (APKs) as native macOS apps on Apple Silicon. No
+emulator, no VM, no Java.
 
-For a Flutter app, the whole program is the Dart AOT snapshot in
-`lib/arm64-v8a/libapp.so`. `aom` loads that snapshot straight into a Flutter
-engine built for macOS (compressed pointers on, Android snapshots accepted).
-A small Objective-C host answers the platform channels the app's Android
-plugins expect. No Java runs at all. See [ARCHITECTURE.md](ARCHITECTURE.md).
+A Flutter APK's real program is the compiled Dart code in
+`lib/arm64-v8a/libapp.so`. `aom` loads that code into a Flutter engine
+built for macOS. A small native host answers what the app expects from
+Android: plugins, permissions, camera, files, keyboard, lifecycle. To you
+it's a normal Mac app with its own icon, Dock entry, menu bar and Spotlight
+entry.
+
+**Status:** Flutter apps (lane F) work, including your own Note A Spend
+release APK and real open-source apps (see [docs/COMPAT.md](docs/COMPAT.md)).
+Java/Kotlin apps (lane J) are planned in [docs/LANE_J.md](docs/LANE_J.md).
+
+## Use
+
+```sh
+aom setup             # once: APK Installer.app, then double-click any .apk
+aom install app.apk   # or from the terminal: ~/Applications/<Name>.app
+aom run app.apk       # run without installing
+aom list              # installed apps
+aom upgrade           # refresh installed apps after updating aom
+aom probe app.apk     # what's inside: lane, Flutter version, native libs, plugins
+```
+
+Logs from installed apps go to `~/Library/Logs/apk-on-mac/<package>.log`.
+App data lives in `~/Library/Application Support/apk-on-mac/apps/<package>/data`.
+
+## What works
+
+| Area | How |
+|---|---|
+| Rendering | Impeller on Metal (~120 fps on a ProMotion display), Skia fallback. App shaders are recompiled for Metal when their source can be proven byte-identical |
+| Speed | First frame ~150–300 ms. Runtime 21 MB framework + small host per app |
+| Input | Clicks and drags as touch; trackpad pan/zoom with Flutter's own physics; hover; right-click = long press; mouse Back button and Esc = Android Back |
+| Keyboard | Hardware keys to Flutter first, then the macOS input system: IMEs, accents, emoji picker, Cmd-C/V/X/A |
+| Mac app | Menu bar (Quit, Hide, Edit, Go Back, Window), Dock icon from the APK, remembered window frame, light/dark mode, Android lifecycle events, clean quit |
+| Plugins | shared_preferences, path_provider, sqflite, flutter_secure_storage, package_info, device_info, connectivity, url_launcher, share, file_picker, image_picker, camera (preview + photo), video_player, geolocator, local notifications, permission_handler |
+| Modern plugins | jnigen / pigeon "native interop" plugins that call Android Java over JNI run on **aomjni**, a fake JVM with the Java and Android classes they use |
+| Native libraries | Substituted with macOS builds by name (TFLite, llama.cpp); Dart native assets are remapped to macOS |
+| Permissions | Real macOS prompts for camera, mic, location, contacts, photos, calendar, notifications |
+
+## What doesn't (yet)
+
+- **Java/Kotlin apps.** Lane J: ART on macOS, not built.
+- **Platform views:** WebView, Google Maps and other embedded native views.
+- **Google Play Services:** Firebase Auth/Messaging, Play Billing, Maps SDK.
+- **Other Flutter versions** need their own engine build (`engine/build-for.sh <rev>`, about an hour each). `aom probe` shows the revision an APK needs. Built so far: Flutter 3.50 (`371f772`).
+- Plugins with no stand-in fail the way a missing plugin does. Most apps cope; some, like Wonderous before its display-mode plugin was added, don't.
+
+## Build from source
+
+Prerequisites: Xcode with the Metal toolchain (`xcodebuild -downloadComponent
+MetalToolchain`), `ninja` (`brew install ninja`), and a case-sensitive APFS
+volume with ~20 GB for the engine checkout.
+
+```sh
+engine/build.sh /Volumes/aom/flutter                                 # patched FlutterEmbedder.framework (once per Flutter version)
+host/build.sh /Volumes/aom/flutter/engine/src/out/mac_release_arm64_aom  # host + runtime staging
+jni/build.sh                                                         # libdartjni on aomjni (fake JVM)
+swift build -c release                                               # the aom CLI
+```
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `Sources/` | `aom` CLI (Swift): `probe`, `run` |
-| `host/` | `aom-host`: window, Metal, input, platform channels (Obj-C) |
-| `engine/build.sh` | builds the patched `FlutterEmbedder.framework` |
-
-## Build
-
-Prerequisites: Xcode with the Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`), `ninja` (`brew install ninja`), depot_tools.
-
-```sh
-# 1. Engine (once per Flutter version; ~15 GB checkout, needs a case-sensitive APFS volume)
-engine/build.sh /Volumes/aom/flutter
-# 2. Host + runtime staging
-host/build.sh /Volumes/aom/flutter/engine/src/out/mac_release_arm64_aom
-# 3. CLI
-swift build -c release
-```
-
-## Use
-
-```sh
-aom probe app.apk     # lane, Flutter version, native libs, channels
-aom run app.apk       # launch it
-aom install app.apk   # make ~/Applications/<Name>.app (double-click, Spotlight, Dock)
-aom list              # installed apps
-aom upgrade           # refresh installed apps after updating aom
-aom setup             # APK Installer.app: double-click any .apk to install it
-```
-
-Keys: Esc is Android Back. Clicks and drags are touches.
+| `Sources/` | `aom` CLI (Swift): probe, run, install, upgrade, setup; shader proving; library substitution |
+| `host/` | `aom-host` (Obj-C): window, Metal, vsync, input, keyboard/IME, lifecycle, menu, and the plugin stand-ins |
+| `jni/` | aomjni: a JavaVM/JNIEnv with no Java behind it, plus Android-ABI vararg shims |
+| `engine/` | Engine build scripts and the two Dart VM patches |
+| `tests/e2e.sh` | Launch an APK, play scripted input, screenshot (isolated test data) |
+| `docs/` | Architecture, compatibility log, benchmarks, CameraX wire spec, lane J plan, overnight log |
 
 ## Tests
 
 ```sh
-tests/e2e.sh app.apk "wait;28,28;wait" out.png   # scripted input + screenshot
-swift test                                    # probe (AOM_TEST_APK=app.apk adds a real-APK check)
+swift test
 clang -fobjc-arc -Ihost host/AOMCodec.m host/tests/codec_test.m -framework Foundation -o /tmp/codec_test && /tmp/codec_test
+tests/e2e.sh app.apk "wait;28,28;keys:Milk 220;enter" out.png   # taps, drags, keys, IME, trackpad pan
 ```
+
+Test steps for `--test-input`: `x,y` tap · `x,y>x2,y2` drag · `pan:x,y,dx,dy`
+trackpad · `rclick:x,y` · `keys:text` · `backspace` · `marked:text` (IME) ·
+`type:text` · `enter` · `esc` · `wait`.
