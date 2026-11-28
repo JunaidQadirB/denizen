@@ -14,6 +14,11 @@ public enum Substitutes {
     }
 
     public static let rules: [Rule] = [
+        // package:jni (jnigen plugins): libdartjni built for macOS on aomjni,
+        // the fake JVM (jni/build.sh).
+        Rule(androidName: "libdartjni.so", macCandidates: [
+            "~/Library/Application Support/apk-on-mac/substitutes/libdartjni-*.dylib",
+        ]),
         Rule(androidName: "libtensorflowlite_jni.so", macCandidates: [
             "~/Library/Application Support/apk-on-mac/substitutes/libtensorflowlite_c-mac.dylib",
             "~/.pub-cache/hosted/pub.dev/tflite_flutter-*/macos/libtensorflowlite_c-mac.dylib",
@@ -51,7 +56,7 @@ public enum Substitutes {
             .filter { $0.hasPrefix(prefix) }
             .sorted { $0.compare($1, options: .numeric) == .orderedDescending }
         for e in entries {
-            let p = "\(parent)/\(e)/\(rest)"
+            let p = rest.isEmpty ? "\(parent)/\(e)" : "\(parent)/\(e)/\(rest)"
             if fm.fileExists(atPath: p) { return p }
         }
         return nil

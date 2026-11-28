@@ -2,6 +2,9 @@
 #import "AOMCodec.h"
 #import "AOMPermissions.h"
 #import "AOMCameraX.h"
+#import "AOMPlugin.h"
+
+void AOMChannelsRegisterForJNI(AOMChannels* channels);
 
 static NSString* const kPigeon = @"dev.flutter.pigeon.";
 
@@ -10,6 +13,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   NSMutableDictionary* _prefs;
   NSMutableSet<NSString*>* _warned;
   AOMCameraX* _cameraX;
+  NSMutableDictionary<NSString*, id<AOMMethodPlugin>>* _plugins;
 }
 
 - (instancetype)initWithDataDir:(NSString*)dataDir {
@@ -26,8 +30,24 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
     _warned = [NSMutableSet set];
     _textInput = [AOMTextInput new];
     _textInput.channels = self;
+    [self loadPlugins];
+    AOMChannelsRegisterForJNI(self);
   }
   return self;
+}
+
+#pragma mark - plugins
+
+// Plugin classes are looked up by name so each lives in its own file.
+- (void)loadPlugins {
+  _plugins = [NSMutableDictionary dictionary];
+  for (NSString* name in @[ @"AOMNotifications", @"AOMFilePicker", @"AOMShare", @"AOMQuietPlugins" ]) {
+    Class cls = NSClassFromString(name);
+    if (!cls) continue;
+    id<AOMMethodPlugin> p = [cls new];
+    if ([p respondsToSelector:@selector(setHost:)]) p.host = self;
+    for (NSString* ch in p.channels) _plugins[ch] = p;
+  }
 }
 
 #pragma mark - plumbing
@@ -58,6 +78,24 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   NSString* channel = @(m->channel);
   NSData* data = [NSData dataWithBytes:m->message length:m->message_size];
 
+  id<AOMMethodPlugin> plugin = _plugins[channel];
+  if (plugin) {
+    const FlutterPlatformMessageResponseHandle* handle = m->response_handle;
+    AOMMethodCall* call = [AOMMethodCodec decodeStandardCall:data];
+    if (!call) {
+      [self reply:m data:nil];
+      return;
+    }
+    __block BOOL replied = NO;
+    [plugin handle:call
+           channel:channel
+             reply:^(NSData* out) {
+               if (replied || !handle) return;
+               replied = YES;
+               FlutterEngineSendPlatformMessageResponse(self.engine, handle, out.bytes, out.length);
+             }];
+    return;
+  }
   if ([AOMCameraX handles:channel]) {
     if (!_cameraX) _cameraX = [[AOMCameraX alloc] initWithChannels:self];
     [_cameraX handle:channel data:data reply:m->response_handle];
@@ -162,6 +200,10 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
   return [AOMStandardCodec encode:@[ code, msg ?: [NSNull null], [NSNull null] ]];
 }
 
+- (NSData*)pigeonReplyFor:(NSString*)channel data:(NSData*)data {
+  return [self handlePigeon:channel data:data];
+}
+
 - (NSData*)handlePigeon:(NSString*)channel data:(NSData*)data {
   // dev.flutter.pigeon.<package>.<Api>.<method>[.<suffix>]
   NSArray* parts = [[channel substringFromIndex:kPigeon.length] componentsSeparatedByString:@"."];
@@ -173,6 +215,7 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
 
   if ([api isEqualToString:@"path_provider_android.PathProviderApi"]) return [self pathProvider:method];
   if ([api isEqualToString:@"shared_preferences_android.SharedPreferencesApi"]) return [self prefs:method args:args];
+  if ([api isEqualToString:@"url_launcher_android.UrlLauncherApi"]) return [self urlLauncher:method args:args];
   if ([api isEqualToString:@"local_auth_android.LocalAuthApi"]) {
     if ([method isEqualToString:@"authenticate"]) return pigeonError(@"NotAvailable", @"No biometrics on this Mac host yet");
     if ([method isEqualToString:@"getEnrolledBiometrics"]) return pigeonOK(@[]);
@@ -180,6 +223,20 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
   }
   [self warnOnce:channel];
   return nil;
+}
+
+// url_launcher: links open in the default browser (or the app that owns the
+// scheme: mailto:, tel:, maps…). There are no in-app web views or custom tabs.
+- (NSData*)urlLauncher:(NSString*)method args:(NSArray*)args {
+  NSURL* url = args.count && [args[0] isKindOfClass:[NSString class]] ? [NSURL URLWithString:args[0]] : nil;
+  if ([method isEqualToString:@"canLaunchUrl"]) {
+    return pigeonOK((url && [NSWorkspace.sharedWorkspace URLForApplicationToOpenURL:url]) ? @YES : @NO);
+  }
+  if ([method isEqualToString:@"launchUrl"] || [method isEqualToString:@"openUrlInApp"]) {
+    return pigeonOK((url && [NSWorkspace.sharedWorkspace openURL:url]) ? @YES : @NO);
+  }
+  if ([method isEqualToString:@"supportsCustomTabs"]) return pigeonOK(@NO);
+  return pigeonOK(nil);  // closeWebView
 }
 
 - (NSData*)pathProvider:(NSString*)method {
@@ -527,3 +584,50 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
                             }];
 }
 @end
+
+#pragma mark - pigeon over JNI
+
+// aomjni (the fake JVM in libdartjni) answers pigeon "native interop" calls
+// by calling this with the channel name the message-channel API would use.
+// Returns the result (+1), or sets *errorCode/*errorMessage (+1).
+static __weak AOMChannels* gJNIChannels;
+
+void AOMChannelsRegisterForJNI(AOMChannels* channels) { gJNIChannels = channels; }
+
+__attribute__((used, visibility("default"))) CFTypeRef aom_pigeon_invoke(CFStringRef channel, CFArrayRef args,
+                                                                         CFStringRef* errorCode, CFStringRef* errorMessage) {
+  AOMChannels* ch = gJNIChannels;
+  if (!ch) {
+    *errorCode = CFBridgingRetain(@"no-host");
+    *errorMessage = CFBridgingRetain(@"apk-on-mac host not ready");
+    return NULL;
+  }
+  NSData* request = [AOMStandardCodec encode:(__bridge NSArray*)args];
+  NSData* reply;
+  @synchronized(ch) {
+    reply = [ch pigeonReplyFor:(__bridge NSString*)channel data:request];
+  }
+  id decoded = reply ? [AOMStandardCodec decode:reply] : nil;
+  if (![decoded isKindOfClass:[NSArray class]]) {
+    *errorCode = CFBridgingRetain(@"channel-error");
+    *errorMessage = CFBridgingRetain([NSString stringWithFormat:@"No handler for %@", (__bridge NSString*)channel]);
+    return NULL;
+  }
+  NSArray* list = decoded;
+  if (list.count > 1) {
+    *errorCode = CFBridgingRetain([list[0] description]);
+    *errorMessage = CFBridgingRetain(list[1] == [NSNull null] ? @"" : [list[1] description]);
+    return NULL;
+  }
+  id value = list.count ? list[0] : [NSNull null];
+  return value == [NSNull null] ? NULL : CFBridgingRetain(value);
+}
+
+// Standard message codec for aomjni (pigeon native interop byte[] buffers).
+__attribute__((used, visibility("default"))) CFDataRef aom_standard_encode(CFTypeRef value) {
+  return CFBridgingRetain([AOMStandardCodec encode:(__bridge id)value]);
+}
+__attribute__((used, visibility("default"))) CFTypeRef aom_standard_decode(CFDataRef data) {
+  id v = [AOMStandardCodec decode:(__bridge NSData*)data];
+  return v ? CFBridgingRetain(v) : NULL;
+}

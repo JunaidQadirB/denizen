@@ -22,6 +22,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)handleMessage:(const FlutterPlatformMessage*)message;
 /// Sends a message to Dart with no reply expected.
 - (void)send:(NSString*)channel data:(NSData*)data;
+/// The pigeon channel handlers, callable directly (pigeon over JNI).
+- (nullable NSData*)pigeonReplyFor:(NSString*)channel data:(NSData*)data;
 @end
 
 @class AOMMethodCall;

@@ -600,6 +600,10 @@ int main(int argc, const char* argv[]) {
     NSMutableDictionary* o = [parseOptions(argc, argv) mutableCopy];
     if (!o[@"aot"]) [o addEntriesFromDictionary:bundleOptions() ?: @{}];
 
+    // aomjni (fake JVM for jnigen plugins) reads these.
+    if (o[@"data"]) setenv("AOM_DATA_DIR", [o[@"data"] fileSystemRepresentation], 1);
+    if (o[@"package"]) setenv("AOM_PACKAGE", [o[@"package"] UTF8String], 1);
+
     // Native-library substitutes are found by dyld through
     // DYLD_LIBRARY_PATH, which only takes effect at process start: set it
     // and re-exec ourselves once.
