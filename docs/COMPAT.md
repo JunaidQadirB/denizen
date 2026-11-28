@@ -11,7 +11,7 @@ run with `aom` on an M-series MacBook Pro. ✅ = runs and is usable.
 | Wonderous | gskinnerTeam/flutter-wonderous-app | ✅ | Intro swipes, main screen art; uses libdartjni (fake JVM). Needed flutter_displaymode answered |
 | Counter | flutter create | ✅ | |
 | aom_camera (camera plugin) | test app | ✅ | Live preview + photo capture (CameraX stand-in) |
-| aom_plugins | test app | ✅ | package_info, shared_preferences (JNI), path_provider (JNI), permissions, url_launcher, notifications, file_picker, share, sqflite, flutter_secure_storage (Keychain), connectivity_plus, device_info_plus |
+| aom_plugins | test app | ✅ | package_info, shared_preferences (JNI), path_provider (JNI), permissions, url_launcher, notifications, file_picker, share, sqflite, flutter_secure_storage (Keychain), connectivity_plus, device_info_plus, geolocator, image_picker (camera + gallery) |
 | aom_bench | test app | ✅ | ~120 fps render test on Impeller |
 
 Building the samples needed a fresh `android/` (`flutter create .`) because

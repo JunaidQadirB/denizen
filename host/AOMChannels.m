@@ -3,6 +3,8 @@
 #import "AOMPermissions.h"
 #import "AOMCameraX.h"
 #import "AOMPlugin.h"
+#import "AOMCamera.h"
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 void AOMChannelsRegisterForJNI(AOMChannels* channels);
 
@@ -41,7 +43,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
 // Plugin classes are looked up by name so each lives in its own file.
 - (void)loadPlugins {
   _plugins = [NSMutableDictionary dictionary];
-  for (NSString* name in @[ @"AOMNotifications", @"AOMFilePicker", @"AOMShare", @"AOMQuietPlugins", @"AOMSqflite", @"AOMSecureStorage", @"AOMDeviceBits" ]) {
+  for (NSString* name in @[ @"AOMNotifications", @"AOMFilePicker", @"AOMShare", @"AOMQuietPlugins", @"AOMSqflite", @"AOMSecureStorage", @"AOMDeviceBits", @"AOMLocation" ]) {
     Class cls = NSClassFromString(name);
     if (!cls) continue;
     id<AOMMethodPlugin> p = [cls new];
@@ -99,6 +101,10 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   if ([AOMCameraX handles:channel]) {
     if (!_cameraX) _cameraX = [[AOMCameraX alloc] initWithChannels:self];
     [_cameraX handle:channel data:data reply:m->response_handle];
+    return;
+  }
+  if ([channel hasPrefix:@"dev.flutter.pigeon.image_picker_android.ImagePickerApi."]) {
+    [self imagePicker:channel data:data handle:m->response_handle];
     return;
   }
   if ([channel hasPrefix:kPigeon]) {
@@ -191,6 +197,75 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   }
   // SystemChrome.*, HapticFeedback.*: accepted, nothing to do on a Mac.
   return [AOMMethodCodec encodeJSONSuccess:nil];
+}
+
+#pragma mark - image_picker
+
+// pickImages/pickVideos/pickMedia(source, options, generalOptions) -> paths.
+// Gallery: an open panel; picks are copied into the app cache like Android.
+// Camera: a still from the Mac camera.
+- (void)imagePicker:(NSString*)channel data:(NSData*)data handle:(const FlutterPlatformMessageResponseHandle*)h {
+  NSArray* parts = [channel componentsSeparatedByString:@"."];  // dev.flutter.pigeon.<pkg>.<Api>.<method>[.<suffix>]
+  NSString* method = parts.count > 5 ? parts[5] : @"";
+  id decoded = [AOMStandardCodec decode:data];
+  NSArray* args = [decoded isKindOfClass:[NSArray class]] ? decoded : @[];
+  void (^done)(NSArray*) = ^(NSArray* paths) {
+    NSData* out = [AOMStandardCodec encode:@[ paths ?: @[] ]];
+    if (h) FlutterEngineSendPlatformMessageResponse(self.engine, h, out.bytes, out.length);
+  };
+  if ([method isEqualToString:@"retrieveLostResults"]) {
+    NSData* out = [AOMStandardCodec encode:@[ [NSNull null] ]];
+    if (h) FlutterEngineSendPlatformMessageResponse(self.engine, h, out.bytes, out.length);
+    return;
+  }
+  // source = SourceSpecification(tag 136) -> [SourceType(tag 130, index), camera]
+  BOOL camera = NO;
+  if ([method isEqualToString:@"pickImages"] && args.count) {
+    AOMCustomValue* spec = [args[0] isKindOfClass:[AOMCustomValue class]] ? args[0] : nil;
+    NSArray* fields = [spec.value isKindOfClass:[NSArray class]] ? spec.value : @[];
+    AOMCustomValue* type = fields.count && [fields[0] isKindOfClass:[AOMCustomValue class]] ? fields[0] : nil;
+    camera = type && [type.value integerValue] == 0;
+  }
+  NSString* cache = [_dataDir stringByAppendingPathComponent:@"cache/image_picker"];
+  [NSFileManager.defaultManager createDirectoryAtPath:cache withIntermediateDirectories:YES attributes:nil error:nil];
+  if (camera) {
+    AOMCamera* cam = AOMCamera.shared;
+    BOOL wasRunning = cam.running;
+    if (!wasRunning) [cam startDevice:nil];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+      [cam writeJPEGInto:cache done:^(NSString* path) {
+        if (!wasRunning) [cam stop];
+        done(path ? @[ path ] : @[]);
+      }];
+    });
+    return;
+  }
+  BOOL multiple = NO;
+  for (id a in args) {
+    AOMCustomValue* cv = [a isKindOfClass:[AOMCustomValue class]] ? a : nil;
+    if (cv.tag == 132 && [cv.value isKindOfClass:[NSArray class]] && [cv.value count]) multiple = [cv.value[0] boolValue];
+  }
+  NSOpenPanel* p = [NSOpenPanel openPanel];
+  p.canChooseFiles = YES;
+  p.canChooseDirectories = NO;
+  p.allowsMultipleSelection = multiple;
+  if ([method isEqualToString:@"pickImages"]) p.allowedContentTypes = @[ UTTypeImage ];
+  else if ([method isEqualToString:@"pickVideos"]) p.allowedContentTypes = @[ UTTypeMovie ];
+  else p.allowedContentTypes = @[ UTTypeImage, UTTypeMovie ];
+  [p beginSheetModalForWindow:self.window
+            completionHandler:^(NSModalResponse r) {
+              if (r != NSModalResponseOK) {
+                done(@[]);
+                return;
+              }
+              NSMutableArray* paths = [NSMutableArray array];
+              for (NSURL* u in p.URLs) {
+                NSString* dst = [cache stringByAppendingPathComponent:
+                                           [NSString stringWithFormat:@"%@-%@", NSUUID.UUID.UUIDString, u.lastPathComponent]];
+                if ([NSFileManager.defaultManager copyItemAtPath:u.path toPath:dst error:nil]) [paths addObject:dst];
+              }
+              done(paths);
+            }];
 }
 
 #pragma mark - pigeon (Android plugins)
