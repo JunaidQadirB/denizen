@@ -1,0 +1,376 @@
+// aom-host: runs a Flutter APK's Dart AOT snapshot (libapp.so) on macOS
+// through the bare Flutter embedder API. No Java, no Android framework.
+//
+//   aom-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat>
+//            --data <app data dir> [--title <name>] [--quit-after-first-frame]
+#import <AppKit/AppKit.h>
+#import <Metal/Metal.h>
+#import <QuartzCore/QuartzCore.h>
+
+#import "AOMChannels.h"
+#import "AOMCodec.h"
+#import <FlutterEmbedder/FlutterEmbedder.h>
+
+static CFTimeInterval gStart;
+static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000.0; }
+
+#pragma mark - view
+
+@interface AOMHostView : NSView
+@property(nonatomic) FLUTTER_API_SYMBOL(FlutterEngine) engine;
+@property(nonatomic, weak) AOMChannels* channels;
+@property(nonatomic, readonly) CAMetalLayer* metalLayer;
+- (void)sendMetrics;
+@end
+
+@implementation AOMHostView {
+  BOOL _touchDown;
+}
+
+- (instancetype)initWithFrame:(NSRect)frame device:(id<MTLDevice>)device {
+  if ((self = [super initWithFrame:frame])) {
+    self.wantsLayer = YES;
+    _metalLayer = [CAMetalLayer layer];
+    _metalLayer.device = device;
+    _metalLayer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+    _metalLayer.framebufferOnly = NO;
+    _metalLayer.contentsGravity = kCAGravityTopLeft;
+    _metalLayer.needsDisplayOnBoundsChange = YES;
+    self.layer = _metalLayer;
+    self.layerContentsRedrawPolicy = NSViewLayerContentsRedrawDuringViewResize;
+  }
+  return self;
+}
+
+- (BOOL)acceptsFirstResponder { return YES; }
+- (BOOL)isFlipped { return YES; }
+
+- (double)scale { return self.window.backingScaleFactor ?: 2.0; }
+
+- (void)sendMetrics {
+  if (!_engine) return;
+  double s = [self scale];
+  NSSize size = self.bounds.size;
+  _metalLayer.contentsScale = s;
+  _metalLayer.drawableSize = CGSizeMake(size.width * s, size.height * s);
+  FlutterWindowMetricsEvent e = {
+      .struct_size = sizeof(FlutterWindowMetricsEvent),
+      .width = (size_t)(size.width * s),
+      .height = (size_t)(size.height * s),
+      .pixel_ratio = s,
+  };
+  FlutterEngineSendWindowMetricsEvent(_engine, &e);
+}
+
+- (void)setFrameSize:(NSSize)newSize {
+  [super setFrameSize:newSize];
+  [self sendMetrics];
+}
+
+- (void)viewDidChangeBackingProperties {
+  [super viewDidChangeBackingProperties];
+  [self sendMetrics];
+}
+
+// Android apps expect fingers: clicks and drags are touches, so lists
+// drag-scroll and drawers swipe like on a phone.
+- (void)sendTouch:(FlutterPointerPhase)phase event:(NSEvent*)event {
+  if (!_engine) return;
+  NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+  double s = [self scale];
+  FlutterPointerEvent e = {
+      .struct_size = sizeof(FlutterPointerEvent),
+      .phase = phase,
+      .timestamp = (size_t)(FlutterEngineGetCurrentTime() / 1000),
+      .x = p.x * s,
+      .y = p.y * s,
+      .device = 1,
+      .device_kind = kFlutterPointerDeviceKindTouch,
+  };
+  FlutterEngineSendPointerEvent(_engine, &e, 1);
+}
+
+- (void)mouseDown:(NSEvent*)event {
+  [self.window makeFirstResponder:self];
+  _touchDown = YES;
+  [self sendTouch:kDown event:event];
+}
+
+- (void)mouseDragged:(NSEvent*)event {
+  if (_touchDown) [self sendTouch:kMove event:event];
+}
+
+- (void)mouseUp:(NSEvent*)event {
+  if (!_touchDown) return;
+  _touchDown = NO;
+  [self sendTouch:kUp event:event];
+}
+
+- (void)scrollWheel:(NSEvent*)event {
+  if (!_engine) return;
+  NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+  double s = [self scale];
+  double k = event.hasPreciseScrollingDeltas ? s : 40.0 * s;
+  FlutterPointerEvent e = {
+      .struct_size = sizeof(FlutterPointerEvent),
+      .phase = kHover,
+      .timestamp = (size_t)(FlutterEngineGetCurrentTime() / 1000),
+      .x = p.x * s,
+      .y = p.y * s,
+      .device = 2,
+      .signal_kind = kFlutterPointerSignalKindScroll,
+      .scroll_delta_x = -event.scrollingDeltaX * k,
+      .scroll_delta_y = -event.scrollingDeltaY * k,
+      .device_kind = kFlutterPointerDeviceKindMouse,
+  };
+  FlutterEngineSendPointerEvent(_engine, &e, 1);
+}
+
+- (void)keyDown:(NSEvent*)event {
+  if ([_channels.textInput handleKeyDown:event]) return;
+  if (event.keyCode == 53) {  // Escape = Android back
+    [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+    return;
+  }
+  [super keyDown:event];
+}
+@end
+
+#pragma mark - engine glue (C callbacks)
+
+typedef struct {
+  __unsafe_unretained AOMHostView* view;
+  __unsafe_unretained AOMChannels* channels;
+  id<MTLCommandQueue> __unsafe_unretained queue;
+  BOOL quitAfterFirstFrame;
+  BOOL firstFramePresented;
+} HostState;
+
+static HostState gHost;
+static FLUTTER_API_SYMBOL(FlutterEngine) gEngine;
+
+static void releaseDrawable(void* ud) { CFBridgingRelease(ud); }
+
+static FlutterMetalTexture getNextDrawable(void* user_data, const FlutterFrameInfo* info) {
+  FlutterMetalTexture t = {.struct_size = sizeof(FlutterMetalTexture)};
+  CAMetalLayer* layer = gHost.view.metalLayer;
+  if (info && (layer.drawableSize.width != info->size.width || layer.drawableSize.height != info->size.height)) {
+    layer.drawableSize = CGSizeMake(info->size.width, info->size.height);
+  }
+  id<CAMetalDrawable> drawable = [layer nextDrawable];
+  if (!drawable) return t;
+  t.texture_id = (int64_t)(uintptr_t)(__bridge void*)drawable;
+  t.texture = (__bridge FlutterMetalTextureHandle)drawable.texture;
+  t.user_data = (__bridge_retained void*)drawable;
+  t.destruction_callback = releaseDrawable;
+  return t;
+}
+
+static bool presentDrawable(void* user_data, const FlutterMetalTexture* texture) {
+  id<CAMetalDrawable> drawable = (__bridge id<CAMetalDrawable>)texture->user_data;
+  id<MTLCommandBuffer> cb = [gHost.queue commandBuffer];
+  [cb presentDrawable:drawable];
+  [cb commit];
+  if (!gHost.firstFramePresented) {
+    gHost.firstFramePresented = YES;
+    double ms = sinceStartMs();
+    fprintf(stderr, "[aom] first frame presented at %.0f ms\n", ms);
+    if (gHost.quitAfterFirstFrame) {
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        exit(0);
+      });
+    }
+  }
+  return true;
+}
+
+static bool runsOnMain(void* user_data) { return NSThread.isMainThread; }
+
+static void postToMain(FlutterTask task, uint64_t target_nanos, void* user_data) {
+  uint64_t now = FlutterEngineGetCurrentTime();
+  int64_t delay = target_nanos > now ? (int64_t)(target_nanos - now) : 0;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay), dispatch_get_main_queue(), ^{
+    FlutterEngineRunTask(gEngine, &task);
+  });
+}
+
+static void onPlatformMessage(const FlutterPlatformMessage* message, void* user_data) {
+  [gHost.channels handleMessage:message];
+}
+
+static void onLog(const char* tag, const char* message, void* user_data) {
+  fprintf(stderr, "[%s] %s\n", tag, message);
+}
+
+#pragma mark - app
+
+@interface AOMAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
+@property(nonatomic, strong) NSDictionary<NSString*, NSString*>* options;
+@property(nonatomic, strong) NSWindow* window;
+@property(nonatomic, strong) AOMHostView* view;
+@property(nonatomic, strong) AOMChannels* channels;
+@property(nonatomic, strong) id<MTLDevice> device;
+@property(nonatomic, strong) id<MTLCommandQueue> queue;
+@end
+
+@implementation AOMAppDelegate
+
+- (void)applicationDidFinishLaunching:(NSNotification*)note {
+  NSDictionary* o = self.options;
+  _device = MTLCreateSystemDefaultDevice();
+  _queue = [_device newCommandQueue];
+
+  NSRect frame = NSMakeRect(0, 0, 412, 860);
+  _window = [[NSWindow alloc] initWithContentRect:frame
+                                        styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
+                                                  NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
+                                          backing:NSBackingStoreBuffered
+                                            defer:NO];
+  _window.title = o[@"title"] ?: @"aom";
+  _window.delegate = self;
+  _window.minSize = NSMakeSize(320, 480);
+  [_window center];
+  _view = [[AOMHostView alloc] initWithFrame:frame device:_device];
+  _window.contentView = _view;
+
+  _channels = [[AOMChannels alloc] initWithDataDir:o[@"data"]];
+  _channels.window = _window;
+  _view.channels = _channels;
+
+  gHost.view = _view;
+  gHost.channels = _channels;
+  gHost.queue = _queue;
+  gHost.quitAfterFirstFrame = o[@"quit-after-first-frame"] != nil;
+
+  if (![self startEngine]) {
+    [NSApp terminate:nil];
+    return;
+  }
+  [_window makeKeyAndOrderFront:nil];
+  [_window makeFirstResponder:_view];
+  [NSApp activateIgnoringOtherApps:YES];
+}
+
+- (BOOL)startEngine {
+  NSDictionary* o = self.options;
+  FlutterEngineAOTDataSource source = {.type = kFlutterEngineAOTDataSourceTypeElfPath, .elf_path = [o[@"aot"] UTF8String]};
+  FlutterEngineAOTData aot = NULL;
+  FlutterEngineResult r = FlutterEngineCreateAOTData(&source, &aot);
+  if (r != kSuccess) {
+    fprintf(stderr, "[aom] could not load the Dart snapshot %s (error %d)\n", source.elf_path, r);
+    return NO;
+  }
+  fprintf(stderr, "[aom] snapshot loaded at %.0f ms\n", sinceStartMs());
+
+  FlutterRendererConfig renderer = {.type = kMetal};
+  renderer.metal.struct_size = sizeof(FlutterMetalRendererConfig);
+  renderer.metal.device = (__bridge FlutterMetalDeviceHandle)_device;
+  renderer.metal.present_command_queue = (__bridge FlutterMetalCommandQueueHandle)_queue;
+  renderer.metal.get_next_drawable_callback = getNextDrawable;
+  renderer.metal.present_drawable_callback = presentDrawable;
+
+  static FlutterTaskRunnerDescription platformRunner;
+  platformRunner = (FlutterTaskRunnerDescription){
+      .struct_size = sizeof(FlutterTaskRunnerDescription),
+      .runs_task_on_current_thread_callback = runsOnMain,
+      .post_task_callback = postToMain,
+      .identifier = 1,
+  };
+  static FlutterCustomTaskRunners runners;
+  runners = (FlutterCustomTaskRunners){
+      .struct_size = sizeof(FlutterCustomTaskRunners),
+      .platform_task_runner = &platformRunner,
+  };
+
+  static const char* argv[] = {"aom-host"};
+  FlutterProjectArgs args = {
+      .struct_size = sizeof(FlutterProjectArgs),
+      .assets_path = [o[@"assets"] UTF8String],
+      .icu_data_path = [o[@"icu"] UTF8String],
+      .command_line_argc = 1,
+      .command_line_argv = argv,
+      .platform_message_callback = onPlatformMessage,
+      .custom_task_runners = &runners,
+      .aot_data = aot,
+      .log_message_callback = onLog,
+      .log_tag = "flutter",
+  };
+
+  r = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &gEngine);
+  if (r != kSuccess) {
+    fprintf(stderr, "[aom] FlutterEngineRun failed (error %d)\n", r);
+    return NO;
+  }
+  fprintf(stderr, "[aom] engine running at %.0f ms\n", sinceStartMs());
+  _view.engine = gEngine;
+  _channels.engine = gEngine;
+  [self sendLocale];
+  [self sendSettings];
+  [_view sendMetrics];
+  return YES;
+}
+
+- (void)sendLocale {
+  NSLocale* loc = NSLocale.currentLocale;
+  FlutterLocale l = {
+      .struct_size = sizeof(FlutterLocale),
+      .language_code = loc.languageCode.UTF8String ?: "en",
+      .country_code = loc.countryCode.UTF8String,
+  };
+  const FlutterLocale* list[] = {&l};
+  FlutterEngineUpdateLocales(gEngine, list, 1);
+}
+
+- (void)sendSettings {
+  BOOL dark = [[NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[
+    NSAppearanceNameAqua, NSAppearanceNameDarkAqua
+  ]] isEqualToString:NSAppearanceNameDarkAqua];
+  NSDictionary* s = @{
+    @"textScaleFactor" : @1.0,
+    @"alwaysUse24HourFormat" : @NO,
+    @"platformBrightness" : dark ? @"dark" : @"light",
+  };
+  [_channels send:@"flutter/settings" data:[NSJSONSerialization dataWithJSONObject:s options:0 error:nil]];
+}
+
+- (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app { return YES; }
+
+- (void)applicationWillTerminate:(NSNotification*)note {
+  if (gEngine) FlutterEngineShutdown(gEngine);
+}
+@end
+
+static NSDictionary* parseOptions(int argc, const char* argv[]) {
+  NSMutableDictionary* o = [NSMutableDictionary dictionary];
+  for (int i = 1; i < argc; i++) {
+    NSString* a = @(argv[i]);
+    if (![a hasPrefix:@"--"]) continue;
+    NSString* key = [a substringFromIndex:2];
+    if (i + 1 < argc && ![@(argv[i + 1]) hasPrefix:@"--"]) {
+      o[key] = @(argv[++i]);
+    } else {
+      o[key] = @"1";
+    }
+  }
+  return o;
+}
+
+int main(int argc, const char* argv[]) {
+  gStart = CACurrentMediaTime();
+  @autoreleasepool {
+    NSDictionary* o = parseOptions(argc, argv);
+    for (NSString* k in @[ @"aot", @"assets", @"icu", @"data" ]) {
+      if (!o[k]) {
+        fprintf(stderr, "usage: aom-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat> --data <dir> [--title <name>]\n");
+        return 2;
+      }
+    }
+    NSApplication* app = NSApplication.sharedApplication;
+    app.activationPolicy = NSApplicationActivationPolicyRegular;
+    AOMAppDelegate* delegate = [AOMAppDelegate new];
+    delegate.options = o;
+    app.delegate = delegate;
+    [app run];
+  }
+  return 0;
+}

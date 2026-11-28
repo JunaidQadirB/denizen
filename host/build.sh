@@ -1,0 +1,28 @@
+#!/bin/bash
+# Build aom-host against our engine and stage a runtime directory:
+#
+#   host/build.sh <engine-out-dir> [runtime-dir]
+#
+# runtime-dir defaults to ~/Library/Application Support/apk-on-mac/runtime/<rev>
+# where <rev> is the engine revision recorded in the out dir (or "dev").
+set -euo pipefail
+
+OUT=${1:?usage: host/build.sh <engine-out-dir> [runtime-dir]}
+HERE=$(cd "$(dirname "$0")" && pwd)
+REV=$(cat "$OUT/aom-engine-revision" 2>/dev/null || echo dev)
+RT=${2:-"$HOME/Library/Application Support/apk-on-mac/runtime/$REV"}
+
+[ -d "$OUT/FlutterEmbedder.framework" ] || { echo "no FlutterEmbedder.framework in $OUT" >&2; exit 1; }
+mkdir -p "$RT"
+rm -rf "$RT/FlutterEmbedder.framework"
+cp -R "$OUT/FlutterEmbedder.framework" "$RT/"
+cp "$OUT/icudtl.dat" "$RT/"
+
+clang -O2 -fobjc-arc -Wall -Werror \
+  -I"$HERE" -F"$RT" \
+  "$HERE/main.m" "$HERE/AOMChannels.m" "$HERE/AOMCodec.m" \
+  -framework AppKit -framework Metal -framework QuartzCore -framework FlutterEmbedder \
+  -Wl,-rpath,@executable_path \
+  -o "$RT/aom-host"
+
+echo "runtime staged: $RT"

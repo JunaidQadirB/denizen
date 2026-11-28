@@ -6,6 +6,7 @@ aom — run Android APKs on macOS
 
 usage:
   aom probe <app.apk> [--json]   what the APK is made of and which lane runs it
+  aom run <app.apk>              unpack (first time) and launch a Flutter APK
 """
 
 func fail(_ msg: String) -> Never {
@@ -26,8 +27,40 @@ case "probe":
     } catch {
         fail("probe failed: \(error)")
     }
+
+case "run":
+    guard args.count >= 2 else { fail(usage) }
+    let apk = args[1]
+    let extra = Array(args.dropFirst(2))
+    do {
+        let paths = AOMPaths()
+        let probe = try ApkProbe(apk: apk, workDir: FileManager.default.temporaryDirectory)
+        guard probe.lane == .flutter else { throw RunError.notFlutter }
+        guard let runtime = paths.installedRuntime(for: probe.engineRevisions) else {
+            throw RunError.noRuntime(probe.engineRevisions)
+        }
+        let id = ApkIdentity.read(apk: apk)
+        let bundle = try FlutterAppBundle.prepare(apk: apk, into: paths.app(id: id.package))
+        let host = runtime.dir.appendingPathComponent("aom-host").path
+        var argv = [
+            host,
+            "--aot", bundle.libapp.path,
+            "--assets", bundle.assets.path,
+            "--icu", runtime.dir.appendingPathComponent("icudtl.dat").path,
+            "--data", bundle.data.path,
+            "--title", id.label,
+        ]
+        argv += extra
+        let cargs = argv.map { strdup($0) } + [nil]
+        execv(host, cargs)
+        fail("could not start \(host): \(String(cString: strerror(errno)))")
+    } catch {
+        fail("run failed: \(error)")
+    }
+
 case "-h", "--help", "help":
     print(usage)
+
 default:
     fail("unknown command \(cmd)\n\n\(usage)")
 }
