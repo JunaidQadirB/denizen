@@ -163,7 +163,7 @@ libart; the seam for a future ELF loader), `backtrace_stub.cc`,
 - **mterp** (the arm64 assembly interpreter): not ported; `mterp_stub_darwin.S` traps if reached.
 - **Boot image**: none; every start initialises classes from dex.
 - **Jars**: only core-oj and core-libart. No Conscrypt/wolfSSL (TLS), Bouncy Castle, OkHttp, Apache HTTP/XML, JUnit.
-- **libbacktrace/libunwind, libcutils, libutils, libandroidfw, adbd**: not built (libandroidfw is needed for J2).
+- **libbacktrace/libunwind, libcutils, adbd**: not built. libandroidfw (with the libutils pieces it needs) is built since J2; patch 0003 adds two calls to its C API, `ResXMLParser_getText` and `AssetManager_openNonAssetCookie` (J3: open a file in the APK a resource value came from).
 
 ## Known broken or limited
 
@@ -223,6 +223,8 @@ carry AOSP's Apache-2.0 terms. If code is copied from AIM later, keep their
 copyright headers and add it to a NOTICE.
 
 ## Next steps toward J2 (an Activity drawing through our framework)
+
+Done in J2 and J3; see [LANE_J.md](LANE_J.md). The plan as written before J2:
 
 1. **Embed ART in the aom host.** Call `JNI_CreateJavaVM` from the host process instead of `dalvikvm64`, with the APK's `classes*.dex` on the class path (ART reads dex from the APK zip directly).
 2. **Build libandroidfw** (also in art_standalone) for macOS, to read `resources.arsc`, binary XML layouts and the manifest.
