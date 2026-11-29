@@ -21,7 +21,7 @@ cp "$OUT/icudtl.dat" "$RT/"
 OBJ=$(mktemp -d)
 trap 'rm -rf "$OBJ"' EXIT
 CFLAGS=(-O2 -fobjc-arc -Wall -Werror -I"$HERE" -F"$RT")
-for src in main.m DZChannels.m DZCodec.m DZCamera.m DZPermissions.m DZCameraX.m DZNotifications.m DZSystemPlugins.m DZDataPlugins.m DZLocation.m DZVideo.m DZLocalAuth.m; do
+for src in main.m DZChannels.m DZCodec.m DZCamera.m DZPermissions.m DZCameraX.m DZNotifications.m DZSystemPlugins.m DZDataPlugins.m DZLocation.m DZVideo.m DZLocalAuth.m DZRecorder.m; do
   clang "${CFLAGS[@]}" -c "$HERE/$src" -o "$OBJ/${src%.*}.o"
 done
 for src in DZKeys.mm third_party/flutter_keymap/KeyCodeMap.g.mm; do
@@ -32,7 +32,7 @@ clang++ "$OBJ"/*.o \
   -F"$RT" \
   -framework AppKit -framework Metal -framework QuartzCore -framework FlutterEmbedder \
   -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework CoreImage -framework ImageIO -framework UniformTypeIdentifiers \
-  -lsqlite3 -framework Security -framework CoreLocation -framework Contacts -framework EventKit -framework Photos -framework UserNotifications -framework LocalAuthentication \
+  -lsqlite3 -framework Security -framework CoreLocation -framework Contacts -framework EventKit -framework Photos -framework UserNotifications -framework LocalAuthentication -framework CoreText \
   -Wl,-sectcreate,__TEXT,__info_plist,"$HERE/Info.plist" \
   -Wl,-rpath,@executable_path -Wl,-headerpad_max_install_names \
   -o "$RT/denizen-host"

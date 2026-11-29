@@ -1,0 +1,232 @@
+#import "DZRecorder.h"
+
+#import <AVFoundation/AVFoundation.h>
+#import <CoreText/CoreText.h>
+#import <CoreVideo/CoreVideo.h>
+#include <sys/stat.h>
+
+@implementation DZRecorder {
+  id<MTLDevice> _device;
+  CVMetalTextureCacheRef _cache;
+  dispatch_queue_t _queue;  // writer state lives here
+  AVAssetWriter* _writer;
+  AVAssetWriterInput* _input;
+  AVAssetWriterInputPixelBufferAdaptor* _adaptor;
+  NSString* _path;
+  CFTimeInterval _start;
+  CMTime _lastTime;
+  CVPixelBufferRef _lastFrame;  // repeated at stop, so a still ending keeps its length
+  BOOL _recording;
+}
+
+- (instancetype)initWithDevice:(id<MTLDevice>)device {
+  if ((self = [super init])) {
+    _device = device;
+    _queue = dispatch_queue_create("denizen.recorder", DISPATCH_QUEUE_SERIAL);
+    CVMetalTextureCacheCreate(NULL, NULL, device, NULL, &_cache);
+    _pixelRatio = 2.625;
+  }
+  return self;
+}
+
+#pragma mark - control
+
+- (void)listenOnControlFile:(NSString*)path {
+  struct stat st;
+  if (stat(path.fileSystemRepresentation, &st) != 0) mkfifo(path.fileSystemRepresentation, 0600);
+  [NSThread detachNewThreadWithBlock:^{
+    for (;;) {  // reopen after each writer closes its end
+      FILE* f = fopen(path.fileSystemRepresentation, "r");
+      if (!f) return;
+      char line[4096];
+      while (fgets(line, sizeof line, f)) {
+        NSString* cmd = [[NSString stringWithUTF8String:line]
+            stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if ([cmd hasPrefix:@"start "]) {
+          [self startTo:[cmd substringFromIndex:6]];
+        } else if ([cmd isEqualToString:@"stop"]) {
+          [self stop];
+        }
+      }
+      fclose(f);
+    }
+  }];
+}
+
+- (void)startTo:(NSString*)path {
+  dispatch_sync(_queue, ^{
+    [self finishLocked];
+    self->_path = path;
+    self->_recording = YES;  // the writer opens on the first frame, which knows the size
+    self->_start = 0;
+  });
+  if (self.requestFrame) dispatch_async(dispatch_get_main_queue(), self.requestFrame);
+}
+
+- (void)stop {
+  dispatch_sync(_queue, ^{ [self finishLocked]; });
+}
+
+#pragma mark - frames
+
+- (void)captureTexture:(id<MTLTexture>)texture commandBuffer:(id<MTLCommandBuffer>)cb {
+  __block BOOL recording = NO;
+  dispatch_sync(_queue, ^{ recording = self->_recording; });
+  if (!recording) return;
+
+  size_t w = texture.width, h = texture.height;
+  NSDictionary* attrs = @{
+    (id)kCVPixelBufferMetalCompatibilityKey : @YES,
+    (id)kCVPixelBufferIOSurfacePropertiesKey : @{},
+  };
+  CVPixelBufferRef pb = NULL;
+  if (CVPixelBufferCreate(NULL, w, h, kCVPixelFormatType_32BGRA, (__bridge CFDictionaryRef)attrs, &pb) != kCVReturnSuccess) return;
+  CVMetalTextureRef mt = NULL;
+  CVMetalTextureCacheCreateTextureFromImage(NULL, _cache, pb, NULL, MTLPixelFormatBGRA8Unorm, w, h, 0, &mt);
+  id<MTLTexture> dst = mt ? CVMetalTextureGetTexture(mt) : nil;
+  if (!dst) {
+    if (mt) CFRelease(mt);
+    CVPixelBufferRelease(pb);
+    return;
+  }
+  id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
+  [blit copyFromTexture:texture
+            sourceSlice:0
+            sourceLevel:0
+           sourceOrigin:MTLOriginMake(0, 0, 0)
+             sourceSize:MTLSizeMake(w, h, 1)
+              toTexture:dst
+       destinationSlice:0
+       destinationLevel:0
+      destinationOrigin:MTLOriginMake(0, 0, 0)];
+  [blit endEncoding];
+  CFTimeInterval presented = CACurrentMediaTime();
+  [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
+    if (mt) CFRelease(mt);
+    [self paintStatusBar:pb];
+    dispatch_async(self->_queue, ^{
+      [self appendLocked:pb at:presented];
+      CVPixelBufferRelease(pb);
+    });
+  }];
+}
+
+- (void)appendLocked:(CVPixelBufferRef)pb at:(CFTimeInterval)t {
+  if (!_recording) return;
+  if (!_writer && ![self openLockedWidth:CVPixelBufferGetWidth(pb) height:CVPixelBufferGetHeight(pb)]) {
+    _recording = NO;
+    return;
+  }
+  if (_start == 0) _start = t;
+  CMTime time = CMTimeMakeWithSeconds(t - _start, 600);
+  if (CMTIME_COMPARE_INLINE(time, <=, _lastTime) && CMTIME_IS_VALID(_lastTime)) return;
+  if (!_input.readyForMoreMediaData) return;  // drop rather than block the GPU
+  if ([_adaptor appendPixelBuffer:pb withPresentationTime:time]) {
+    _lastTime = time;
+    if (_lastFrame) CVPixelBufferRelease(_lastFrame);
+    _lastFrame = CVPixelBufferRetain(pb);
+  }
+}
+
+- (BOOL)openLockedWidth:(size_t)w height:(size_t)h {
+  NSURL* url = [NSURL fileURLWithPath:_path];
+  [NSFileManager.defaultManager removeItemAtURL:url error:nil];
+  NSError* err = nil;
+  _writer = [AVAssetWriter assetWriterWithURL:url fileType:AVFileTypeMPEG4 error:&err];
+  if (!_writer) {
+    NSLog(@"[denizen] recorder: %@", err);
+    return NO;
+  }
+  NSDictionary* settings = @{
+    AVVideoCodecKey : AVVideoCodecTypeH264,
+    AVVideoWidthKey : @(w),
+    AVVideoHeightKey : @(h),
+    AVVideoCompressionPropertiesKey : @{AVVideoAverageBitRateKey : @(20000000)},  // as `screenrecord --bit-rate 20000000`
+  };
+  _input = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeVideo outputSettings:settings];
+  _input.expectsMediaDataInRealTime = YES;
+  _adaptor = [AVAssetWriterInputPixelBufferAdaptor assetWriterInputPixelBufferAdaptorWithAssetWriterInput:_input
+                                                                              sourcePixelBufferAttributes:nil];
+  [_writer addInput:_input];
+  [_writer startWriting];
+  [_writer startSessionAtSourceTime:kCMTimeZero];
+  _lastTime = kCMTimeInvalid;
+  return YES;
+}
+
+- (void)finishLocked {
+  if (!_recording) return;
+  _recording = NO;
+  if (!_writer) {
+    fprintf(stderr, "[denizen] recording failed %s: no frames were presented\n", _path.UTF8String);
+    return;
+  }
+  // Repeat the last frame at the stop time: a take that ends on a still screen keeps its length.
+  CMTime end = CMTimeMakeWithSeconds(CACurrentMediaTime() - _start, 600);
+  if (_lastFrame && _input.readyForMoreMediaData && CMTIME_COMPARE_INLINE(end, >, _lastTime)) {
+    [_adaptor appendPixelBuffer:_lastFrame withPresentationTime:end];
+  }
+  [_input markAsFinished];
+  // The video ends at the stop, not one frame-gap later.
+  if (CMTIME_COMPARE_INLINE(end, >, kCMTimeZero)) [_writer endSessionAtSourceTime:end];
+  dispatch_semaphore_t done = dispatch_semaphore_create(0);
+  NSString* path = _path;
+  AVAssetWriter* writer = _writer;
+  [writer finishWritingWithCompletionHandler:^{ dispatch_semaphore_signal(done); }];
+  dispatch_semaphore_wait(done, DISPATCH_TIME_FOREVER);
+  if (writer.status == AVAssetWriterStatusCompleted) {
+    fprintf(stderr, "[denizen] recorded %s\n", path.UTF8String);
+  } else {
+    fprintf(stderr, "[denizen] recording failed %s: %s\n", path.UTF8String, writer.error.description.UTF8String);
+  }
+  if (_lastFrame) CVPixelBufferRelease(_lastFrame);
+  _lastFrame = NULL;
+  _writer = nil;
+  _input = nil;
+  _adaptor = nil;
+}
+
+#pragma mark - status bar
+
+// Android's demo-mode status bar: the clock at the left, a full battery at the right,
+// drawn over the app's own colour in its top padding (the bar is transparent edge to edge).
+- (void)paintStatusBar:(CVPixelBufferRef)pb {
+  if (_statusBarHeight <= 0) return;
+  CVPixelBufferLockBaseAddress(pb, 0);
+  size_t w = CVPixelBufferGetWidth(pb), h = CVPixelBufferGetHeight(pb);
+  CGColorSpaceRef cs = CGColorSpaceCreateDeviceRGB();
+  CGContextRef ctx = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(pb), w, h, 8, CVPixelBufferGetBytesPerRow(pb), cs,
+                                           kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  CGColorSpaceRelease(cs);
+  if (ctx) {
+    double dp = _pixelRatio, bar = _statusBarHeight;
+    CGFloat ink = self.lightStatusIcons ? 1.0 : 0.11;
+    CGContextSetRGBFillColor(ctx, ink, ink, ink, 1);
+    double mid = h - bar / 2;  // CG's origin is the bottom left
+    // Clock.
+    CTFontRef font = CTFontCreateUIFontForLanguage(kCTFontUIFontSystem, 14 * dp, NULL);
+    CGColorRef color = CGColorCreateGenericRGB(ink, ink, ink, 1);
+    NSAttributedString* text = [[NSAttributedString alloc]
+        initWithString:@"9:41"
+            attributes:@{(id)kCTFontAttributeName : (__bridge id)font, (id)kCTForegroundColorAttributeName : (__bridge id)color}];
+    CTLineRef line = CTLineCreateWithAttributedString((CFAttributedStringRef)text);
+    CGRect b = CTLineGetImageBounds(line, ctx);
+    CGContextSetTextPosition(ctx, 16 * dp, mid - b.size.height / 2 - b.origin.y);
+    CTLineDraw(line, ctx);
+    CFRelease(line);
+    CGColorRelease(color);
+    CFRelease(font);
+    // Battery: a full cell with its cap on top.
+    double bw = 7.5 * dp, bh = 13 * dp, capW = 3.2 * dp, capH = 1.4 * dp;
+    double bx = w - 16 * dp - bw, by = mid - bh / 2 - capH / 2;
+    CGPathRef cell = CGPathCreateWithRoundedRect(CGRectMake(bx, by, bw, bh), 1.4 * dp, 1.4 * dp, NULL);
+    CGContextAddPath(ctx, cell);
+    CGContextFillPath(ctx);
+    CGPathRelease(cell);
+    CGContextFillRect(ctx, CGRectMake(bx + (bw - capW) / 2, by + bh, capW, capH));
+    CGContextRelease(ctx);
+  }
+  CVPixelBufferUnlockBaseAddress(pb, 0);
+}
+
+@end

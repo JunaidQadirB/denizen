@@ -219,6 +219,12 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
     if (label.length) self.window.title = label;
     return [DZMethodCodec encodeJSONSuccess:nil];
   }
+  if ([m isEqualToString:@"SystemChrome.setSystemUIOverlayStyle"] && [call.arguments isKindOfClass:[NSDictionary class]]) {
+    // Only recordings draw a status bar; they follow the icon brightness the app picks.
+    NSString* icons = call.arguments[@"statusBarIconBrightness"];
+    if (self.onStatusBarIcons && [icons isKindOfClass:[NSString class]]) self.onStatusBarIcons([icons isEqualToString:@"Brightness.light"]);
+    return [DZMethodCodec encodeJSONSuccess:nil];
+  }
   // SystemChrome.*, HapticFeedback.*: accepted, nothing to do on a Mac.
   return [DZMethodCodec encodeJSONSuccess:nil];
 }

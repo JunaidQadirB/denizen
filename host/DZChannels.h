@@ -15,6 +15,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSDictionary<NSString*, NSString*>* appInfo;
 /// The unpacked flutter_assets folder.
 @property(nonatomic, copy, nullable) NSString* assetsDir;
+/// Called with YES when the app asks for light status bar icons (SystemChrome.setSystemUIOverlayStyle).
+@property(nonatomic, copy, nullable) void (^onStatusBarIcons)(BOOL light);
 /// Android's /data/data/<pkg> for this app.
 @property(nonatomic, readonly) NSString* dataDir;
 

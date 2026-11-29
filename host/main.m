@@ -11,6 +11,7 @@
 #import "DZCamera.h"
 #import "DZVideo.h"
 #import "DZChannels.h"
+#import "DZRecorder.h"
 #import "DZCodec.h"
 #import "DZKeys.h"
 #import <FlutterEmbedder/FlutterEmbedder.h>
@@ -24,6 +25,10 @@ static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000
 @property(nonatomic) FLUTTER_API_SYMBOL(FlutterEngine) engine;
 @property(nonatomic, weak) DZChannels* channels;
 @property(nonatomic, readonly) CAMetalLayer* metalLayer;
+/// --surface WxH@ratio (pixels): fixed metrics instead of the window's; 0 = follow the window.
+@property(nonatomic) double surfaceWidth, surfaceHeight, surfaceRatio;
+/// --insets top,bottom (pixels): system-bar padding for a --surface.
+@property(nonatomic) double insetTop, insetBottom;
 - (void)sendMetrics;
 - (void)keyNotHandled:(NSEvent*)event;
 @end
@@ -59,6 +64,21 @@ static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000
   double s = [self scale];
   NSSize size = self.bounds.size;
   _metalLayer.contentsScale = s;
+  if (_surfaceWidth > 0) {
+    // --surface: a fixed phone-sized surface, whatever the window, so the app lays out
+    // exactly as on that phone (recordings). Insets arrive as system-bar padding.
+    _metalLayer.drawableSize = CGSizeMake(_surfaceWidth, _surfaceHeight);
+    FlutterWindowMetricsEvent e = {
+        .struct_size = sizeof(FlutterWindowMetricsEvent),
+        .width = (size_t)_surfaceWidth,
+        .height = (size_t)_surfaceHeight,
+        .pixel_ratio = _surfaceRatio,
+        .physical_view_inset_top = _insetTop,
+        .physical_view_inset_bottom = _insetBottom,
+    };
+    FlutterEngineSendWindowMetricsEvent(_engine, &e);
+    return;
+  }
   _metalLayer.drawableSize = CGSizeMake(size.width * s, size.height * s);
   FlutterWindowMetricsEvent e = {
       .struct_size = sizeof(FlutterWindowMetricsEvent),
@@ -346,6 +366,7 @@ typedef struct {
 static HostState gHost;
 static FLUTTER_API_SYMBOL(FlutterEngine) gEngine;
 static NSString* gTestScript;  // --test-input, see runTestInput()
+static DZRecorder* gRecorder;   // --record-control, see DZRecorder.h
 
 // Vsync: the engine asks for a frame (onVsync), we hold its baton and
 // release it on the display's next refresh (CADisplayLink, up to 120 Hz).
@@ -511,6 +532,7 @@ static FlutterMetalTexture getNextDrawable(void* user_data, const FlutterFrameIn
 static bool presentDrawable(void* user_data, const FlutterMetalTexture* texture) {
   id<CAMetalDrawable> drawable = (__bridge id<CAMetalDrawable>)texture->user_data;
   id<MTLCommandBuffer> cb = [gHost.queue commandBuffer];
+  [gRecorder captureTexture:drawable.texture commandBuffer:cb];
   [cb presentDrawable:drawable];
   [cb commit];
   if (!gHost.firstFramePresented) {
@@ -602,6 +624,21 @@ static BOOL Headless(void) {
   [self buildMenu];
   _view = [[DZHostView alloc] initWithFrame:frame device:_device];
   _window.contentView = _view;
+  // --surface 1080x2424@2.625 --insets 141,63: lay out as that phone does (recordings).
+  NSArray* surface = [o[@"surface"] componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"x@"]];
+  if (surface.count == 3 && [surface[0] doubleValue] > 0 && [surface[1] doubleValue] > 0 && [surface[2] doubleValue] > 0) {
+    _view.surfaceWidth = [surface[0] doubleValue];
+    _view.surfaceHeight = [surface[1] doubleValue];
+    _view.surfaceRatio = [surface[2] doubleValue];
+    NSArray* insets = [o[@"insets"] componentsSeparatedByString:@","];
+    if (insets.count == 2) {
+      _view.insetTop = [insets[0] doubleValue];
+      _view.insetBottom = [insets[1] doubleValue];
+    }
+    // The window shows the surface at its own size in points.
+    double sc = _window.backingScaleFactor ?: 2.0;
+    [_window setContentSize:NSMakeSize(_view.surfaceWidth / sc, _view.surfaceHeight / sc)];
+  }
 
   _channels = [[DZChannels alloc] initWithDataDir:o[@"data"]];
   _channels.window = _window;
@@ -613,6 +650,14 @@ static BOOL Headless(void) {
   gHost.channels = _channels;
   gHost.queue = _queue;
   gHost.quitAfterFirstFrame = o[@"quit-after-first-frame"] != nil;
+  if (o[@"record-control"]) {
+    gRecorder = [[DZRecorder alloc] initWithDevice:_device];
+    gRecorder.statusBarHeight = _view.insetTop;
+    gRecorder.pixelRatio = _view.surfaceRatio ?: (_window.backingScaleFactor ?: 2.0);
+    _channels.onStatusBarIcons = ^(BOOL light) { gRecorder.lightStatusIcons = light; };
+    gRecorder.requestFrame = ^{ if (gEngine) FlutterEngineScheduleFrame(gEngine); };
+    [gRecorder listenOnControlFile:o[@"record-control"]];
+  }
   gTestScript = o[@"test-input"];
 
   if (![self startEngine]) {
