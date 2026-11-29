@@ -1,6 +1,6 @@
 # Lane J: Java/Kotlin APKs (plan)
 
-Status: not started. Lane F (Flutter) is what runs today.
+Status: J1 done: ART runs dex natively on macOS arm64 ([ART_PORT.md](ART_PORT.md), `art/build-macos.sh`). No Android framework yet. Lane F (Flutter) is what runs apps today.
 
 ## What tonight changed about the plan
 

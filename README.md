@@ -44,7 +44,7 @@ App data lives in `~/Library/Application Support/apk-on-mac/apps/<package>/data`
 
 ## What doesn't (yet)
 
-- **Java/Kotlin apps.** Lane J: ART on macOS, not built.
+- **Java/Kotlin apps.** Lane J: ART itself now runs dex on macOS ([docs/ART_PORT.md](docs/ART_PORT.md)); the Android framework layer that apps need is not built yet.
 - **Platform views:** WebView, Google Maps and other embedded native views.
 - **Google Play Services:** Firebase Auth/Messaging, Play Billing, Maps SDK.
 - **Other Flutter versions** need their own engine build (`engine/build-for.sh <rev>`, about an hour each). `aom probe` shows the revision an APK needs. Built so far: Flutter 3.50 (`371f772`).
