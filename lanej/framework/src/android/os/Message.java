@@ -7,6 +7,7 @@ public final class Message implements Parcelable {
     public int arg2;
     public Object obj;
     public int sendingUid = -1;
+    public Messenger replyTo;
 
     Handler target;
     Runnable callback;
@@ -71,6 +72,7 @@ public final class Message implements Parcelable {
         arg2 = o.arg2;
         obj = o.obj;
         sendingUid = o.sendingUid;
+        replyTo = o.replyTo;
         data = o.data == null ? null : new Bundle(o.data);
     }
 

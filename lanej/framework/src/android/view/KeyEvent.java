@@ -1,7 +1,7 @@
 package android.view;
 
 /** A key press from the Mac keyboard, with Android key codes. */
-public class KeyEvent {
+public class KeyEvent extends InputEvent {
     public static final int ACTION_DOWN = 0;
     public static final int ACTION_UP = 1;
 
@@ -70,7 +70,7 @@ public class KeyEvent {
     public int getUnicodeChar() { return unicodeChar; }
     public int getUnicodeChar(int metaState) { return unicodeChar; }
     public final long getDownTime() { return downTime; }
-    public final long getEventTime() { return eventTime; }
+    @Override public final long getEventTime() { return eventTime; }
     public final int getRepeatCount() { return 0; }
     public final boolean isShiftPressed() { return (metaState & META_SHIFT_ON) != 0; }
     public final boolean isCtrlPressed() { return (metaState & META_CTRL_ON) != 0; }
@@ -114,8 +114,8 @@ public class KeyEvent {
         public void handleUpEvent(KeyEvent event) {}
     }
 
-    public final int getDeviceId() { return KeyCharacterMap.VIRTUAL_KEYBOARD; }
-    public final int getSource() { return InputDevice.SOURCE_KEYBOARD; }
+    @Override public final int getDeviceId() { return KeyCharacterMap.VIRTUAL_KEYBOARD; }
+    @Override public final int getSource() { return InputDevice.SOURCE_KEYBOARD; }
     public final int getFlags() { return 0; }
     public final int getScanCode() { return 0; }
     public final boolean isSystem() { return keyCode == KEYCODE_BACK || keyCode == KEYCODE_HOME || keyCode == KEYCODE_MENU; }

@@ -265,6 +265,9 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 
     public boolean isAttachedToWindow() { return mAttached; }
 
+    /** The UI thread's handler while attached, else null (as on Android). */
+    public Handler getHandler() { return mAttached ? handler() : null; }
+
     /** @hide Called by ViewGroup and ViewRootImpl when the tree joins or leaves a window. */
     void dispatchAttachedToWindow(boolean attached) {
         if (mAttached == attached) return;
@@ -1409,7 +1412,9 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public ViewOutlineProvider getOutlineProvider() { return mOutlineProvider; }
     public void invalidateOutline() { invalidate(); }  // the shadow follows the outline
     private ViewOutlineProvider mOutlineProvider = ViewOutlineProvider.BACKGROUND;
-    public void setClipToOutline(boolean clipToOutline) {}
+    public void setClipToOutline(boolean clipToOutline) { mClipToOutline = clipToOutline; }
+    public boolean getClipToOutline() { return mClipToOutline; }
+    private boolean mClipToOutline;
     public void setClipBounds(Rect clipBounds) { mClipBounds = clipBounds == null ? null : new Rect(clipBounds); invalidate(); }
     public Rect getClipBounds() { return mClipBounds == null ? null : new Rect(mClipBounds); }
     private Rect mClipBounds;
@@ -1570,8 +1575,11 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public void setFilterTouchesWhenObscured(boolean enabled) {}
     public android.view.inputmethod.InputConnection onCreateInputConnection(android.view.inputmethod.EditorInfo outAttrs) { return null; }
     public void computeScroll() {}
-    public void requestRectangleOnScreen(Rect rectangle) {}
-    public boolean requestRectangleOnScreen(Rect rectangle, boolean immediate) { return false; }
+    public boolean requestRectangleOnScreen(Rect rectangle) { return requestRectangleOnScreen(rectangle, false); }
+    /** Asks the parents to scroll rectangle (this view's coordinates) into view, as on Android. */
+    public boolean requestRectangleOnScreen(Rect rectangle, boolean immediate) {
+        return mParent != null && mParent.requestChildRectangleOnScreen(this, new Rect(rectangle), immediate);
+    }
     public void setContextClickable(boolean contextClickable) {}
     public void setPointerIcon(PointerIcon pointerIcon) { mPointerIcon = pointerIcon; }
     public PointerIcon getPointerIcon() { return mPointerIcon; }
@@ -1672,7 +1680,12 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public boolean isAccessibilityHeading() { return false; }
     public boolean isScreenReaderFocusable() { return false; }
     public ViewParent getParentForAccessibility() { return getParent(); }
-    public android.view.autofill.AutofillId getAutofillId() { return mAutofillId; }
+    /** A stable id per view (an autofill session would know views by it; none runs here). */
+    public android.view.autofill.AutofillId getAutofillId() {
+        if (mAutofillId == null) mAutofillId = new android.view.autofill.AutofillId(sNextAutofillId.incrementAndGet());
+        return mAutofillId;
+    }
+    private static final java.util.concurrent.atomic.AtomicInteger sNextAutofillId = new java.util.concurrent.atomic.AtomicInteger();
     public void setAutofillId(android.view.autofill.AutofillId id) { mAutofillId = id; }
     private android.view.autofill.AutofillId mAutofillId;
     public int getImportantForAutofill() { return 0; }
@@ -1744,4 +1757,117 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
         if (o.isEmpty() || o.getAlpha() <= 0f) return;
         canvas.drawShadow(o.mRect.left, o.mRect.top, o.mRect.right, o.mRect.bottom, o.getRadius(), z, o.getAlpha());
     }
+
+    // ---------------------------------------------------------------- Compose and AndroidX additions
+
+    /** Drag and drop: the listener is kept; the Mac does not start drags into an app yet. */
+    public interface OnDragListener {
+        boolean onDrag(View v, DragEvent event);
+    }
+
+    private OnDragListener mOnDragListener;
+
+    /** Told about a key no view handled (API 28): listeners are kept; dispatch reaches the focused view first. */
+    public interface OnUnhandledKeyEventListener {
+        boolean onUnhandledKeyEvent(View v, KeyEvent event);
+    }
+
+    private java.util.List<OnUnhandledKeyEventListener> mUnhandledKeyListeners;
+
+    public void addOnUnhandledKeyEventListener(OnUnhandledKeyEventListener listener) {
+        if (mUnhandledKeyListeners == null) mUnhandledKeyListeners = new java.util.ArrayList<>();
+        mUnhandledKeyListeners.add(listener);
+    }
+
+    public void removeOnUnhandledKeyEventListener(OnUnhandledKeyEventListener listener) {
+        if (mUnhandledKeyListeners != null) mUnhandledKeyListeners.remove(listener);
+    }
+
+    public void setOnDragListener(OnDragListener l) { mOnDragListener = l; }
+
+    /** What a drag shows under the pointer: this view's drawing, by default. */
+    public static class DragShadowBuilder {
+        private final java.lang.ref.WeakReference<View> mView;
+
+        public DragShadowBuilder(View view) { mView = new java.lang.ref.WeakReference<>(view); }
+        public DragShadowBuilder() { mView = new java.lang.ref.WeakReference<>(null); }
+
+        public final View getView() { return mView.get(); }
+
+        public void onProvideShadowMetrics(android.graphics.Point outShadowSize, android.graphics.Point outShadowTouchPoint) {
+            View v = mView.get();
+            if (v == null) return;
+            outShadowSize.set(v.getWidth(), v.getHeight());
+            outShadowTouchPoint.set(v.getWidth() / 2, v.getHeight() / 2);
+        }
+
+        public void onDrawShadow(Canvas canvas) {
+            View v = mView.get();
+            if (v != null) v.draw(canvas);
+        }
+    }
+
+    /** The focused area: the whole view, in its scrolled coordinates. */
+    public void getFocusedRect(Rect r) { getDrawingRect(r); }
+
+    public final boolean requestFocusFromTouch() { return requestFocus(); }
+
+    /** FOCUSABLE, NOT_FOCUSABLE or FOCUSABLE_AUTO (focusable when clickable, as Android decides it). */
+    public void setFocusable(int focusable) {
+        setFocusable(focusable == FOCUSABLE || (focusable == FOCUSABLE_AUTO && isClickable()));
+    }
+
+    public int getFocusable() { return isFocusable() ? FOCUSABLE : NOT_FOCUSABLE; }
+
+    protected void onConfigurationChanged(android.content.res.Configuration newConfig) {}
+
+    public void dispatchConfigurationChanged(android.content.res.Configuration newConfig) {
+        onConfigurationChanged(newConfig);
+    }
+
+    private float mCameraDistance = 1280;
+
+    public float getCameraDistance() { return mCameraDistance; }
+
+    public ActionMode startActionMode(ActionMode.Callback callback, int type) { return null; }
+
+    /** Maps this view's coordinates to the window's: the offsets and translations of its ancestors. */
+    public void transformMatrixToGlobal(android.graphics.Matrix matrix) {
+        View v = this;
+        while (v != null) {
+            matrix.postTranslate(v.mLeft + v.mTranslationX, v.mTop + v.mTranslationY);
+            ViewParent p = v.mParent;
+            if (!(p instanceof View)) break;
+            View parent = (View) p;
+            matrix.postTranslate(-parent.mScrollX, -parent.mScrollY);
+            v = parent;
+        }
+    }
+
+    /** The inverse: window coordinates to this view's. */
+    public void transformMatrixToLocal(android.graphics.Matrix matrix) {
+        android.graphics.Matrix global = new android.graphics.Matrix();
+        transformMatrixToGlobal(global);
+        android.graphics.Matrix inverse = new android.graphics.Matrix();
+        if (global.invert(inverse)) matrix.postConcat(inverse);
+    }
+
+    private int mOutlineAmbientShadowColor = 0xff000000;
+    private int mOutlineSpotShadowColor = 0xff000000;
+
+    public void setOutlineAmbientShadowColor(int color) { mOutlineAmbientShadowColor = color; }
+    public int getOutlineAmbientShadowColor() { return mOutlineAmbientShadowColor; }
+    public void setOutlineSpotShadowColor(int color) { mOutlineSpotShadowColor = color; }
+    public int getOutlineSpotShadowColor() { return mOutlineSpotShadowColor; }
+    public boolean isShowingLayoutBounds() { return false; }
+    public long getUniqueDrawingId() { return System.identityHashCode(this); }
+    public void setForceDarkAllowed(boolean allow) {}
+    public boolean isForceDarkAllowed() { return false; }
+    public void setImportantForContentCapture(int mode) {}
+    public void setRequestedFrameRate(float frameRate) {}
+    public void setSystemGestureExclusionRects(java.util.List<Rect> rects) {}
+
+    /** The pointer shape over this view: the arrow, unless a pointer icon was set. */
+    public PointerIcon onResolvePointerIcon(MotionEvent event, int pointerIndex) { return mPointerIcon; }
+    public java.util.List<Rect> getSystemGestureExclusionRects() { return java.util.Collections.emptyList(); }
 }

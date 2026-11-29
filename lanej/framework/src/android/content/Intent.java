@@ -67,6 +67,18 @@ public class Intent implements Cloneable, android.os.Parcelable {
     @Override
     public Object clone() { return new Intent(this); }
 
+    /** As on Android: same action, data, type, package, component and categories (extras ignored). */
+    public boolean filterEquals(Intent other) {
+        return other != null && java.util.Objects.equals(action, other.action) && java.util.Objects.equals(data, other.data)
+                && java.util.Objects.equals(type, other.type) && java.util.Objects.equals(mPackage, other.mPackage)
+                && java.util.Objects.equals(component, other.component)
+                && java.util.Objects.equals(mCategories, other.mCategories);
+    }
+
+    public int filterHashCode() {
+        return java.util.Objects.hash(action, data, type, mPackage, component, mCategories);
+    }
+
     public String getAction() { return action; }
     public Intent setAction(String action) { this.action = action; return this; }
     public Uri getData() { return data; }

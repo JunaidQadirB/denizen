@@ -54,6 +54,9 @@ final class ContextImpl extends Context {
     private ContentResolver contentResolver;
     private NotificationManager notifications;
     private android.os.Vibrator vibrator;
+    private AlarmManager alarms;
+    private android.os.PowerManager power;
+    private android.view.autofill.AutofillManager autofill;
     private final Map<String, SharedPreferencesImpl> preferences = new HashMap<>();
 
     ContextImpl(Resources resources, String packageName, ClassLoader classLoader, File dataDir,
@@ -196,6 +199,15 @@ final class ContextImpl extends Context {
             case NOTIFICATION_SERVICE:
                 if (notifications == null) notifications = new NotificationManager();
                 return notifications;
+            case AUTOFILL_SERVICE:
+                if (autofill == null) autofill = new android.view.autofill.AutofillManager();
+                return autofill;
+            case POWER_SERVICE:
+                if (power == null) power = new android.os.PowerManager();
+                return power;
+            case ALARM_SERVICE:
+                if (alarms == null) alarms = new AlarmManager();
+                return alarms;
             case VIBRATOR_SERVICE:
                 if (vibrator == null) vibrator = new android.os.Vibrator.None();
                 return vibrator;

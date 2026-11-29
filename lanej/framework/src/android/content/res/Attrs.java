@@ -11,6 +11,11 @@ public final class Attrs {
     public static final int icon = 0x01010002;
     public static final int name = 0x01010003;
     public static final int enabled = 0x0101000e;
+    public static final int exported = 0x01010010;
+    public static final int multiprocess = 0x01010013;
+    public static final int authorities = 0x01010018;
+    public static final int initOrder = 0x0101001a;
+    public static final int grantUriPermissions = 0x0101001b;
     public static final int launchMode = 0x0101001d;
     public static final int screenOrientation = 0x0101001e;
     public static final int configChanges = 0x0101001f;
@@ -191,6 +196,7 @@ public final class Attrs {
     public static final int scaleWidth = 0x010101fc;
     public static final int scaleHeight = 0x010101fd;
     public static final int scaleGravity = 0x010101fe;
+    public static final int targetActivity = 0x01010202;
     public static final int textAppearanceButton = 0x01010207;
     public static final int clipOrientation = 0x0101020a;
     public static final int centerColor = 0x0101020b;

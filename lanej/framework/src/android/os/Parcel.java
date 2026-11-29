@@ -28,6 +28,27 @@ public final class Parcel {
     }
 
     public void writeInt(int v) { put(v); }
+
+    /** AIDL framing: the interface name first, as a Proxy writes it and a Stub checks it. */
+    public void writeInterfaceToken(String interfaceName) { put(interfaceName); }
+
+    public void enforceInterface(String interfaceName) {
+        Object token = next();
+        if (interfaceName == null ? token != null : !interfaceName.equals(token)) {
+            throw new SecurityException("Binder invocation to an incorrect interface: " + token + " != " + interfaceName);
+        }
+    }
+
+    /** A reply's status: 0 for success, or the exception the call threw. */
+    public void writeNoException() { put(0); }
+
+    public void writeException(Exception e) { put(e); }
+
+    public void readException() {
+        Object v = next();
+        if (v instanceof RuntimeException) throw (RuntimeException) v;
+        if (v instanceof Exception) throw new RuntimeException((Exception) v);
+    }
     public void writeLong(long v) { put(v); }
     public void writeFloat(float v) { put(v); }
     public void writeDouble(double v) { put(v); }

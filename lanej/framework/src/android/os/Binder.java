@@ -25,4 +25,21 @@ public class Binder implements IBinder {
     @Override public boolean isBinderAlive() { return true; }
     @Override public boolean pingBinder() { return true; }
     @Override public String getInterfaceDescriptor() { return mDescriptor; }
+
+    /** A direct call: the data is read from its start, as the other process would read it. */
+    @Override
+    public final boolean transact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+        if (data != null) data.setDataPosition(0);
+        boolean handled = onTransact(code, data, reply, flags);
+        if (reply != null) reply.setDataPosition(0);
+        return handled;
+    }
+
+    protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
+        if (code == INTERFACE_TRANSACTION && reply != null) {
+            reply.writeString(mDescriptor);
+            return true;
+        }
+        return false;
+    }
 }

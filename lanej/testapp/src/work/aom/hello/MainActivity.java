@@ -21,6 +21,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.main);
         SelfTest.run(this);
+        crashIfAsked();
         TextView status = findViewById(R.id.status);
         status.setText("Running on ART, drawn by Core Text on macOS");
         name = findViewById(R.id.name);
@@ -56,5 +57,17 @@ public class MainActivity extends Activity {
         String text = getString(R.string.greeting, who.isEmpty() ? "world" : who);
         greeting.setText(text);
         Log.i(TAG, "greet: " + text);
+    }
+
+    /** Test hook (-Daom.test.crash=main|thread): an uncaught exception the user must be told about. */
+    private void crashIfAsked() {
+        String where = System.getProperty("aom.test.crash");
+        if ("main".equals(where)) {
+            throw new IllegalStateException("test crash on the main thread");
+        } else if ("thread".equals(where)) {
+            new Thread(() -> {
+                throw new IllegalStateException("test crash on a background thread");
+            }, "crasher").start();
+        }
     }
 }

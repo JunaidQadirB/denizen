@@ -27,15 +27,17 @@ public final class PendingIntent {
     private final Context mContext;
     private final Intent mIntent;
     private final int mKind;  // 0 activity, 1 broadcast, 2 service
+    private final int mRequestCode;
 
-    private PendingIntent(Context context, Intent intent, int kind) {
+    private PendingIntent(Context context, Intent intent, int kind, int requestCode) {
+        mRequestCode = requestCode;
         mContext = context;
         mIntent = new Intent(intent);
         mKind = kind;
     }
 
     public static PendingIntent getActivity(Context context, int requestCode, Intent intent, int flags) {
-        return new PendingIntent(context, intent, 0);
+        return new PendingIntent(context, intent, 0, requestCode);
     }
 
     public static PendingIntent getActivity(Context context, int requestCode, Intent intent, int flags, Bundle options) {
@@ -43,11 +45,11 @@ public final class PendingIntent {
     }
 
     public static PendingIntent getBroadcast(Context context, int requestCode, Intent intent, int flags) {
-        return new PendingIntent(context, intent, 1);
+        return new PendingIntent(context, intent, 1, requestCode);
     }
 
     public static PendingIntent getService(Context context, int requestCode, Intent intent, int flags) {
-        return new PendingIntent(context, intent, 2);
+        return new PendingIntent(context, intent, 2, requestCode);
     }
 
     public static PendingIntent getForegroundService(Context context, int requestCode, Intent intent, int flags) {
@@ -64,4 +66,17 @@ public final class PendingIntent {
 
     public void cancel() {}
     public String getCreatorPackage() { return mContext.getPackageName(); }
+
+    /** As on Android: the same kind, request code and intent (by filterEquals) is the same PendingIntent. */
+    @Override
+    public boolean equals(Object o) {
+        if (!(o instanceof PendingIntent)) return false;
+        PendingIntent p = (PendingIntent) o;
+        return p.mKind == mKind && p.mRequestCode == mRequestCode && p.mIntent.filterEquals(mIntent);
+    }
+
+    @Override
+    public int hashCode() {
+        return (mKind * 31 + mRequestCode) * 31 + mIntent.filterHashCode();
+    }
 }

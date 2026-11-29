@@ -50,10 +50,13 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
     private static final int[] MANIFEST_ATTRS = View.sorted(Attrs.versionCode, Attrs.versionName);
     private static final int[] APP_ATTRS = View.sorted(Attrs.theme, Attrs.label, Attrs.icon, Attrs.name);
     private static final int[] ACTIVITY_ATTRS = View.sorted(Attrs.theme, Attrs.label, Attrs.icon, Attrs.name,
-            Attrs.launchMode, Attrs.screenOrientation, Attrs.configChanges, Attrs.parentActivityName);
+            Attrs.launchMode, Attrs.screenOrientation, Attrs.configChanges, Attrs.parentActivityName,
+            Attrs.enabled, Attrs.targetActivity);
     private static final int[] SDK_ATTRS = View.sorted(Attrs.minSdkVersion, Attrs.targetSdkVersion);
     private static final int[] META_ATTRS = View.sorted(Attrs.name, Attrs.value, Attrs.resource);
     private static final int[] NAME_ATTRS = {Attrs.name};
+    private static final int[] PROVIDER_ATTRS = View.sorted(Attrs.name, Attrs.authorities, Attrs.exported,
+            Attrs.enabled, Attrs.initOrder, Attrs.grantUriPermissions, Attrs.multiprocess);
 
     /** What the manifest says this process should run. */
     static final class Manifest {
@@ -61,7 +64,17 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         final ApplicationInfo app = new ApplicationInfo();
         final Map<String, ActivityInfo> activities = new LinkedHashMap<>();
         final Map<String, android.content.pm.ServiceInfo> services = new LinkedHashMap<>();
+        final Map<String, android.content.pm.ProviderInfo> providers = new LinkedHashMap<>();
+        final Map<String, ActivityInfo> receivers = new LinkedHashMap<>();
+        /** activity-alias name -> the activity it starts (android:targetActivity). */
+        final Map<String, String> aliases = new LinkedHashMap<>();
         String launcherActivity;
+
+        /** The activity a component name starts: itself, or an alias's target. */
+        ActivityInfo activity(String className) {
+            String target = aliases.get(className);
+            return activities.get(target != null ? target : className);
+        }
     }
 
     private static ActivityThread sCurrent;
@@ -111,6 +124,20 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
             throw new IllegalArgumentException("usage: ActivityThread <apk> <data-dir> <framework-res.apk>");
         }
         Looper.prepareMainLooper();
+        // An uncaught exception on a background thread stops the app, as on Android, and says
+        // why: the trace to stderr (the log, when started from Finder), the reason in an alert.
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            System.err.println("aom-art: uncaught exception in thread \"" + t.getName() + "\"");
+            e.printStackTrace();
+            nativeStopApp(describe(e));
+            while (true) {
+                try {
+                    Thread.sleep(Long.MAX_VALUE);  // the main thread exits the process
+                } catch (InterruptedException ignored) {
+                    // keep waiting: this thread must not carry on after its exception
+                }
+            }
+        });
 
         float scale = ViewRootImpl.screenBackingScale();
         DisplayMetrics metrics = new DisplayMetrics();
@@ -127,6 +154,8 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         Resources resources = new Resources(assets, metrics);
         resources.getConfiguration().setTo(configuration(metrics));
         Manifest manifest = readManifest(resources);
+        CharSequence label = manifest.app.nonLocalizedLabel;
+        nativeSetAppName(label != null && label.length() > 0 ? label.toString() : manifest.pkg.packageName);
         if (manifest.launcherActivity == null) {
             throw new IllegalStateException("No MAIN/LAUNCHER activity in " + args[0]);
         }
@@ -152,9 +181,29 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         thread.mApp = app;
         base.setApplicationContext(app);
         app.attach(base);
+        installProviders(manifest, loader, app);
         app.onCreate();
         thread.run();
         app.onTerminate();
+    }
+
+    /**
+     * As Android's installContentProviders: every enabled manifest provider, highest initOrder
+     * first, created and attached (its onCreate runs) after Application.attach and before
+     * Application.onCreate; then reachable through ContentResolver by its authorities. AndroidX
+     * Startup's InitializationProvider runs its initializers here.
+     */
+    private static void installProviders(Manifest manifest, ClassLoader loader, Application app)
+            throws ReflectiveOperationException {
+        List<android.content.pm.ProviderInfo> providers = new ArrayList<>(manifest.providers.values());
+        providers.sort((a, b) -> Integer.compare(b.initOrder, a.initOrder));
+        for (android.content.pm.ProviderInfo info : providers) {
+            if (!info.enabled) continue;
+            android.content.ContentProvider provider =
+                    (android.content.ContentProvider) loader.loadClass(info.name).newInstance();
+            provider.attachInfo(app, info);
+            android.content.ContentResolver.installProvider(info.authority, provider);
+        }
     }
 
     /** The configuration AssetManager was given, as Resources.getConfiguration reports it. */
@@ -276,7 +325,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
             }
             throw new ActivityNotFoundException("No Activity found to handle " + intent);
         }
-        final ActivityInfo info = mManifest.activities.get(cn.getClassName());
+        final ActivityInfo info = mManifest.activity(cn.getClassName());
         if (info == null || !mManifest.pkg.packageName.equals(cn.getPackageName())) {
             throw new ActivityNotFoundException("Unable to find explicit activity class "
                     + cn.flattenToString() + "; have you declared this activity in your AndroidManifest.xml?");
@@ -313,7 +362,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
     /** The parent activity's class name for component, from the manifest, or null. */
     String parentActivityOf(ComponentName component) {
         if (component == null) return null;
-        ActivityInfo info = mManifest.activities.get(component.getClassName());
+        ActivityInfo info = mManifest.activity(component.getClassName());
         return info == null ? null : info.parentActivityName;
     }
 
@@ -420,9 +469,26 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         }
     }
 
-    /** Delivers to every matching receiver of this process, after the caller returns. */
+    /**
+     * Delivers to every matching registered receiver of this process, after the caller returns;
+     * an explicit broadcast (a component set) to a manifest receiver creates it and calls it, as
+     * Android does for each delivery.
+     */
     void sendBroadcast(Intent intent) {
         final Intent copy = new Intent(intent);
+        ComponentName cn = copy.getComponent();
+        ActivityInfo receiver = cn == null ? null : mManifest.receivers.get(cn.getClassName());
+        if (receiver != null && receiver.enabled) {
+            mHandler.post(() -> {
+                try {
+                    BroadcastReceiver r = (BroadcastReceiver) mBase.getClassLoader().loadClass(receiver.name).newInstance();
+                    r.onReceive(mApp, copy);
+                } catch (ReflectiveOperationException e) {
+                    throw new RuntimeException("Unable to instantiate receiver " + receiver.name, e);
+                }
+            });
+            return;
+        }
         mHandler.post(() -> {
             for (Map.Entry<BroadcastReceiver, Object[]> e : new ArrayList<>(mReceivers.entrySet())) {
                 IntentFilter f = (IntentFilter) e.getValue()[1];
@@ -541,7 +607,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         @Override
         public ActivityInfo getActivityInfo(ComponentName component, int flags) throws NameNotFoundException {
             check(component.getPackageName());
-            ActivityInfo a = mManifest.activities.get(component.getClassName());
+            ActivityInfo a = mManifest.activity(component.getClassName());
             if (a == null) throw new NameNotFoundException(component.flattenToString());
             return a;
         }
@@ -555,6 +621,33 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         }
 
         @Override
+        public android.content.pm.ProviderInfo getProviderInfo(ComponentName component, int flags)
+                throws NameNotFoundException {
+            check(component.getPackageName());
+            android.content.pm.ProviderInfo p = mManifest.providers.get(component.getClassName());
+            if (p == null) throw new NameNotFoundException(component.flattenToString());
+            return p;
+        }
+
+        @Override
+        public android.content.pm.ProviderInfo resolveContentProvider(String authority, int flags) {
+            for (android.content.pm.ProviderInfo p : mManifest.providers.values()) {
+                if (p.authority != null && java.util.Arrays.asList(p.authority.split(";")).contains(authority)) {
+                    return p;
+                }
+            }
+            return null;
+        }
+
+        @Override
+        public ActivityInfo getReceiverInfo(ComponentName component, int flags) throws NameNotFoundException {
+            check(component.getPackageName());
+            ActivityInfo r = mManifest.receivers.get(component.getClassName());
+            if (r == null) throw new NameNotFoundException(component.flattenToString());
+            return r;
+        }
+
+        @Override
         public List<ResolveInfo> queryIntentActivities(Intent intent, int flags) {
             List<ResolveInfo> out = new ArrayList<>();
             ResolveInfo r = resolveActivity(intent, flags);
@@ -565,7 +658,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         @Override
         public ResolveInfo resolveActivity(Intent intent, int flags) {
             ComponentName cn = intent.getComponent();
-            ActivityInfo a = cn == null ? null : mManifest.activities.get(cn.getClassName());
+            ActivityInfo a = cn == null ? null : mManifest.activity(cn.getClassName());
             if (a == null && Intent.ACTION_MAIN.equals(intent.getAction())) {
                 a = mManifest.activities.get(mManifest.launcherActivity);
             }
@@ -606,10 +699,12 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         Manifest m = new Manifest();
         try (XmlResourceParser p = res.getAssets().openXmlResourceParser("AndroidManifest.xml")) {
             ActivityInfo current = null;
+            android.content.pm.ComponentInfo component = null;  // the service, provider or receiver being read
             boolean inApplication = false;
             boolean inFilter = false;
             boolean hasMain = false;
             boolean hasLauncher = false;
+            List<ActivityInfo> launchers = new ArrayList<>();  // MAIN/LAUNCHER activities and aliases, in order
             int type;
             while ((type = p.next()) != XmlPullParser.END_DOCUMENT) {
                 if (type == XmlPullParser.START_TAG) {
@@ -649,8 +744,12 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         current.screenOrientation = a.getIntAttr(Attrs.screenOrientation, -1);
                         current.configChanges = a.getIntAttr(Attrs.configChanges, 0);
                         current.parentActivityName = className(m.pkg.packageName, a.getStringAttr(Attrs.parentActivityName));
+                        current.enabled = a.getBooleanAttr(Attrs.enabled, true);
+                        current.targetActivity = className(m.pkg.packageName, a.getStringAttr(Attrs.targetActivity));
                         a.recycle();
-                        if ("activity".equals(tag) && current.name != null) {
+                        if ("activity-alias".equals(tag) && current.name != null && current.targetActivity != null) {
+                            m.aliases.put(current.name, current.targetActivity);
+                        } else if ("activity".equals(tag) && current.name != null) {
                             m.activities.put(current.name, current);
                         }
                     } else if ("service".equals(tag)) {
@@ -661,13 +760,42 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         s.name = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
                         a.recycle();
                         if (s.name != null) m.services.put(s.name, s);
+                        component = s;
+                    } else if ("provider".equals(tag)) {
+                        TypedArray a = res.obtainAttributes(p, PROVIDER_ATTRS);
+                        android.content.pm.ProviderInfo pi = new android.content.pm.ProviderInfo();
+                        pi.packageName = m.pkg.packageName;
+                        pi.applicationInfo = m.app;
+                        pi.name = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
+                        pi.authority = a.getStringAttr(Attrs.authorities);
+                        pi.exported = a.getBooleanAttr(Attrs.exported, false);
+                        pi.enabled = a.getBooleanAttr(Attrs.enabled, true);
+                        pi.initOrder = a.getIntAttr(Attrs.initOrder, 0);
+                        pi.grantUriPermissions = a.getBooleanAttr(Attrs.grantUriPermissions, false);
+                        pi.multiprocess = a.getBooleanAttr(Attrs.multiprocess, false);
+                        a.recycle();
+                        if (pi.name != null) m.providers.put(pi.name, pi);
+                        component = pi;
+                    } else if ("receiver".equals(tag)) {
+                        TypedArray a = res.obtainAttributes(p, PROVIDER_ATTRS);
+                        ActivityInfo r = new ActivityInfo();
+                        r.packageName = m.pkg.packageName;
+                        r.applicationInfo = m.app;
+                        r.name = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
+                        r.exported = a.getBooleanAttr(Attrs.exported, false);
+                        r.enabled = a.getBooleanAttr(Attrs.enabled, true);
+                        a.recycle();
+                        if (r.name != null) m.receivers.put(r.name, r);
+                        component = r;
                     } else if ("meta-data".equals(tag)) {
                         TypedArray a = res.obtainAttributes(p, META_ATTRS);
                         String name = a.getStringAttr(Attrs.name);
+                        // A component's own meta-data, else the application's.
+                        android.content.pm.PackageItemInfo owner = current != null ? current : component;
                         Bundle target;
-                        if (current != null) {
-                            if (current.metaData == null) current.metaData = new Bundle();
-                            target = current.metaData;
+                        if (owner != null) {
+                            if (owner.metaData == null) owner.metaData = new Bundle();
+                            target = owner.metaData;
                         } else if (inApplication) {
                             if (m.app.metaData == null) m.app.metaData = new Bundle();
                             target = m.app.metaData;
@@ -695,17 +823,19 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                     String tag = p.getName();
                     if ("intent-filter".equals(tag)) {
                         inFilter = false;
-                        if (hasMain && hasLauncher && m.launcherActivity == null && current != null
-                                && m.activities.containsKey(current.name)) {
-                            m.launcherActivity = current.name;
+                        if (hasMain && hasLauncher && current != null) {
+                            launchers.add(current);
                         }
                     } else if ("activity".equals(tag) || "activity-alias".equals(tag)) {
                         current = null;
+                    } else if ("service".equals(tag) || "provider".equals(tag) || "receiver".equals(tag)) {
+                        component = null;
                     } else if ("application".equals(tag)) {
                         inApplication = false;
                     }
                 }
             }
+            m.launcherActivity = launcherActivity(m, launchers);
         }
         if (m.pkg.packageName == null) {
             throw new IllegalStateException("AndroidManifest.xml has no package");
@@ -717,6 +847,23 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
             }
         }
         return m;
+    }
+
+    /**
+     * The activity the app starts with: the first enabled MAIN/LAUNCHER activity or
+     * activity-alias (an alias starts its android:targetActivity). When every one is disabled
+     * (apps that switch launcher icons at run time ship their aliases disabled and enable one
+     * from code), the first one, as the launcher's default entry would start it.
+     */
+    private static String launcherActivity(Manifest m, List<ActivityInfo> launchers) {
+        String fallback = null;
+        for (ActivityInfo info : launchers) {
+            String target = m.aliases.containsKey(info.name) ? m.aliases.get(info.name) : info.name;
+            if (!m.activities.containsKey(target)) continue;
+            if (info.enabled) return target;
+            if (fallback == null) fallback = target;
+        }
+        return fallback;
     }
 
     /** A meta-data android:value: string, int, boolean or float, as PackageParser stores them. */
@@ -745,5 +892,16 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         return name.indexOf('.') < 0 ? pkg + "." + name : name;
     }
 
+    /** "Outer: message", plus the innermost cause when there is one (as the native side does). */
+    private static String describe(Throwable e) {
+        Throwable root = e;
+        for (int depth = 0; depth < 16 && root.getCause() != null && root.getCause() != root; depth++) {
+            root = root.getCause();
+        }
+        return root == e ? e.toString() : e + "\nCaused by: " + root;
+    }
+
     private static native void nativeOpenUrl(String url);
+    private static native void nativeSetAppName(String name);
+    private static native void nativeStopApp(String reason);
 }

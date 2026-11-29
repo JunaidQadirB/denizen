@@ -21,6 +21,7 @@ public abstract class Context {
     public static final String AUDIO_SERVICE = "audio";
     public static final String UI_MODE_SERVICE = "uimode";
     public static final String ACCESSIBILITY_SERVICE = "accessibility";
+    public static final String AUTOFILL_SERVICE = "autofill";
     public static final String POWER_SERVICE = "power";
     public static final String VIBRATOR_SERVICE = "vibrator";
     public static final String CONNECTIVITY_SERVICE = "connectivity";
@@ -112,6 +113,9 @@ public abstract class Context {
             case "android.app.UiModeManager": return UI_MODE_SERVICE;
             case "android.view.accessibility.AccessibilityManager": return ACCESSIBILITY_SERVICE;
             case "android.os.Vibrator": return VIBRATOR_SERVICE;
+            case "android.app.AlarmManager": return ALARM_SERVICE;
+            case "android.os.PowerManager": return POWER_SERVICE;
+            case "android.view.autofill.AutofillManager": return AUTOFILL_SERVICE;
             case "android.app.NotificationManager": return NOTIFICATION_SERVICE;
             default: return null;
         }

@@ -8,6 +8,7 @@ import android.os.Bundle;
 /** A notification. Built and kept; showing it on the Mac is not wired yet. */
 public class Notification {
     public static final int FLAG_ONGOING_EVENT = 0x00000002;
+    public static final int FLAG_NO_CLEAR = 0x00000020;
     public static final int FLAG_AUTO_CANCEL = 0x00000010;
     public static final int FLAG_FOREGROUND_SERVICE = 0x00000040;
     public static final int PRIORITY_DEFAULT = 0;

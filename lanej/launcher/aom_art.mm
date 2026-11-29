@@ -56,6 +56,7 @@
 #include <malloc/malloc.h>
 
 #include <algorithm>
+#include <fcntl.h>
 #include <map>
 #include <string>
 #include <tuple>
@@ -137,19 +138,90 @@ void LogMemory(const char* where) {
   fprintf(stderr, "\n");
 }
 
-[[noreturn]] void Die(const char* what) {
-  fprintf(stderr, "aom-art: %s\n", what);
+std::string gAppName;  // the app's label, once ActivityThread has read the manifest
+std::string gLogPath;  // where stderr goes when the app was not started from a terminal
+
+// The app cannot go on. Someone who double-clicked it must see why: an alert with the
+// reason, pointing at the log, which has the whole trace. Automated runs (AOM_SCRIPT,
+// AOM_QUIT_AFTER_MS) print the alert's text instead of waiting for a click.
+[[noreturn]] void StopApp(const std::string& reason) {
+  fflush(stderr);
+  std::string title = (gAppName.empty() ? std::string("The app") : gAppName) + " stopped";
+  std::string body = reason;
+  if (!gLogPath.empty()) body += "\n\nThe full report is in " + gLogPath;
+  if (getenv("AOM_SCRIPT") != nullptr || getenv("AOM_QUIT_AFTER_MS") != nullptr) {
+    fprintf(stderr, "aom-art: alert: %s: %s\n", title.c_str(), reason.c_str());
+    exit(1);
+  }
+  fprintf(stderr, "aom-art: %s: %s\n", title.c_str(), reason.c_str());
+  fflush(stderr);
+  [NSApplication sharedApplication];
+  [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+  // Before [NSApp run] (an exception in onCreate) the app has not finished launching, and
+  // the alert would stay off screen.
+  if (!NSApp.isRunning) [NSApp finishLaunching];
+  [NSApp activateIgnoringOtherApps:YES];
+  NSAlert* alert = [[NSAlert alloc] init];
+  alert.alertStyle = NSAlertStyleCritical;
+  alert.messageText = [NSString stringWithUTF8String:title.c_str()];
+  alert.informativeText = [NSString stringWithUTF8String:body.c_str()] ?: @"";
+  [alert addButtonWithTitle:@"Quit"];
+  if (!gLogPath.empty()) [alert addButtonWithTitle:@"Show Log"];
+  if ([alert runModal] == NSAlertSecondButtonReturn) {
+    NSURL* log = [NSURL fileURLWithPath:[NSString stringWithUTF8String:gLogPath.c_str()]];
+    [[NSWorkspace sharedWorkspace] activateFileViewerSelectingURLs:@[ log ]];
+  }
   exit(1);
 }
 
-// A Java exception from a callback into Java: print it and stop the app, as
-// an uncaught exception on Android's main thread does.
-void CheckJava(JNIEnv* env, const char* where) {
-  if (env->ExceptionCheck()) {
-    fprintf(stderr, "aom-art: uncaught exception in %s\n", where);
-    env->ExceptionDescribe();
-    exit(1);
+[[noreturn]] void Die(const char* what) {
+  fprintf(stderr, "aom-art: %s\n", what);
+  StopApp(what);
+}
+
+std::string JavaToString(JNIEnv* env, jobject o) {
+  jclass object = env->FindClass("java/lang/Object");
+  jstring s = static_cast<jstring>(
+      env->CallObjectMethod(o, env->GetMethodID(object, "toString", "()Ljava/lang/String;")));
+  if (env->ExceptionCheck() || s == nullptr) {
+    env->ExceptionClear();
+    return "(no description)";
   }
+  const char* chars = env->GetStringUTFChars(s, nullptr);
+  std::string out = chars;
+  env->ReleaseStringUTFChars(s, chars);
+  return out;
+}
+
+// "Outer: message", plus the innermost cause when there is one (wrappers such as
+// InvocationTargetException say little; the cause says what went wrong).
+std::string DescribeThrowable(JNIEnv* env, jthrowable t) {
+  jmethodID getCause = env->GetMethodID(env->FindClass("java/lang/Throwable"), "getCause",
+                                        "()Ljava/lang/Throwable;");
+  std::string out = JavaToString(env, t);
+  jthrowable root = t;
+  for (int depth = 0; depth < 16; depth++) {
+    jthrowable cause = static_cast<jthrowable>(env->CallObjectMethod(root, getCause));
+    if (env->ExceptionCheck()) {
+      env->ExceptionClear();
+      break;
+    }
+    if (cause == nullptr || env->IsSameObject(cause, root)) break;
+    root = cause;
+  }
+  if (!env->IsSameObject(root, t)) out += "\nCaused by: " + JavaToString(env, root);
+  return out;
+}
+
+// A Java exception from a callback into Java: print its trace (to the log when started from
+// Finder) and stop the app, as an uncaught exception on Android's main thread does.
+void CheckJava(JNIEnv* env, const char* where) {
+  if (!env->ExceptionCheck()) return;
+  jthrowable t = env->ExceptionOccurred();
+  fprintf(stderr, "aom-art: uncaught exception in %s\n", where);
+  env->ExceptionDescribe();  // prints the trace
+  env->ExceptionClear();     // ART leaves it pending
+  StopApp(DescribeThrowable(env, t));
 }
 
 NSString* ToNSString(JNIEnv* env, jstring s) {
@@ -988,6 +1060,24 @@ void Clipboard_setText(JNIEnv* env, jclass, jstring text) {
   [pb setString:ToNSString(env, text) forType:NSPasteboardTypeString];
 }
 
+void Thread_setAppName(JNIEnv* env, jclass, jstring name) {
+  const char* chars = env->GetStringUTFChars(name, nullptr);
+  gAppName = chars;
+  env->ReleaseStringUTFChars(name, chars);
+}
+
+// An uncaught exception on any thread (ActivityThread's default handler, which has printed the
+// trace): stop the app on the main thread, with the alert.
+void Thread_stopApp(JNIEnv* env, jclass, jstring reason) {
+  const char* chars = env->GetStringUTFChars(reason, nullptr);
+  std::string text = chars;
+  env->ReleaseStringUTFChars(reason, chars);
+  if ([NSThread isMainThread]) StopApp(text);
+  dispatch_async(dispatch_get_main_queue(), ^{
+    StopApp(text);
+  });
+}
+
 void Thread_openUrl(JNIEnv* env, jclass, jstring url) {
   NSURL* u = [NSURL URLWithString:ToNSString(env, url)];
   if (u == nil) return;
@@ -1372,10 +1462,19 @@ CGContextRef SurfaceContext(IOSurfaceRef s) {
   }
   [self sendKey:action code:AndroidKeyCode(event.keyCode) unicode:unicode meta:meta];
 }
+// A scripted run (AOM_SCRIPT) takes only the keys its script posts: its window is frontmost, and
+// keys typed meanwhile by someone at the Mac would otherwise land in the app under test.
+bool gPostingScriptKey = false;
+bool IgnoresRealKeys() {
+  static const bool scripted = getenv("AOM_SCRIPT") != nullptr;
+  return scripted && !gPostingScriptKey;
+}
 - (void)keyDown:(NSEvent*)event {
+  if (IgnoresRealKeys()) return;
   [self sendKeyEvent:event action:0];
 }
 - (void)keyUp:(NSEvent*)event {
+  if (IgnoresRealKeys()) return;
   [self sendKeyEvent:event action:1];
 }
 // Edit menu items: the text field acts on Cmd-X/C/V as key events.
@@ -1541,7 +1640,9 @@ CGContextRef SurfaceContext(IOSurfaceRef s) {
                charactersIgnoringModifiers:chars
                                  isARepeat:NO
                                    keyCode:code];
+    gPostingScriptKey = true;
     [self.window sendEvent:e];
+    gPostingScriptKey = false;
   }
 }
 // Mac key code for a typed character (letters, digits, space); 0xFFFF when there is none.
@@ -1866,6 +1967,8 @@ void RegisterNatives(JNIEnv* env) {
   };
   static const JNINativeMethod thread[] = {
       NM("nativeOpenUrl", "(Ljava/lang/String;)V", Thread_openUrl),
+      NM("nativeSetAppName", "(Ljava/lang/String;)V", Thread_setAppName),
+      NM("nativeStopApp", "(Ljava/lang/String;)V", Thread_stopApp),
   };
   static const JNINativeMethod looper[] = {
       NM("nativeScheduleWake", "(J)V", Looper_scheduleWake),
@@ -1929,6 +2032,32 @@ int main(int argc, char** argv) {
     if (realpath(argv[1], apk) == nullptr) {
       perror(argv[1]);
       return 2;
+    }
+    // Started from Finder or the Dock (the .app's script exec'd us, so launchd is the parent, and
+    // there is no terminal): stderr, ART's log and every trace go to
+    // ~/Library/Logs/apk-on-mac/<package>.log, the previous run kept as .log.1, as lane F does.
+    // An installed app's APK is <apps>/<package>/app.apk.
+    // AOM_LOG_DIR (tests) logs there instead, from anywhere.
+    if ((getppid() == 1 && !isatty(STDERR_FILENO)) || getenv("AOM_LOG_DIR") != nullptr) {
+      NSString* path = [NSString stringWithUTF8String:apk];
+      NSString* package = [path.lastPathComponent isEqualToString:@"app.apk"]
+                              ? path.stringByDeletingLastPathComponent.lastPathComponent
+                              : path.lastPathComponent.stringByDeletingPathExtension;
+      NSString* dir = getenv("AOM_LOG_DIR") != nullptr
+                          ? [NSString stringWithUTF8String:getenv("AOM_LOG_DIR")]
+                          : [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/apk-on-mac"];
+      [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+      NSString* log = [dir stringByAppendingPathComponent:[package stringByAppendingPathExtension:@"log"]];
+      NSString* old = [log stringByAppendingString:@".1"];
+      [NSFileManager.defaultManager removeItemAtPath:old error:nil];
+      [NSFileManager.defaultManager moveItemAtPath:log toPath:old error:nil];
+      // Onto fd 2 itself: Java's System.err and ART's logging write there, not to stdio's stderr.
+      int fd = open(log.fileSystemRepresentation, O_WRONLY | O_CREAT | O_APPEND, 0644);
+      if (fd >= 0 && dup2(fd, STDERR_FILENO) >= 0) {
+        close(fd);
+        setvbuf(stderr, nullptr, _IOLBF, 0);
+        gLogPath = log.UTF8String;
+      }
     }
     std::string root = InstallRoot();
     std::string jars = root + "/lib/java/dex/art/";
@@ -2000,10 +2129,9 @@ int main(int argc, char** argv) {
     gEnv->SetObjectArrayElement(jargs, 1, gEnv->NewStringUTF(apps.c_str()));
     gEnv->SetObjectArrayElement(jargs, 2, gEnv->NewStringUTF(frameworkRes.c_str()));
     gEnv->CallStaticVoidMethod(thread, mainMethod, jargs);
-    if (gEnv->ExceptionCheck()) {
-      gEnv->ExceptionDescribe();
-      return 1;
-    }
+    // An exception out of main: thrown before the first frame (Application.onCreate, the
+    // launcher activity) or by the app while closing.
+    CheckJava(gEnv, "ActivityThread.main");
     gVm->DestroyJavaVM();
     return 0;
   }

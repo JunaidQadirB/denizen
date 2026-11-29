@@ -1,7 +1,11 @@
 package android.view;
 
-/** A pointer event (the mouse acts as one finger). Coordinates are in pixels. */
-public final class MotionEvent {
+/**
+ * A pointer event. The Mac's mouse or trackpad acts as one pointer (index 0, id 0); there is
+ * no batched history, so getHistorySize is 0 and addBatch moves the event to the new sample.
+ * Coordinates are in pixels.
+ */
+public final class MotionEvent extends InputEvent {
     public static final int ACTION_MASK = 0xff;
     public static final int ACTION_DOWN = 0;
     public static final int ACTION_UP = 1;
@@ -21,23 +25,155 @@ public final class MotionEvent {
     public static final int BUTTON_PRIMARY = 1;
     public static final int BUTTON_SECONDARY = 2;
     public static final int BUTTON_TERTIARY = 4;
+    public static final int BUTTON_BACK = 8;
+    public static final int BUTTON_FORWARD = 16;
+    public static final int BUTTON_STYLUS_PRIMARY = 32;
+    public static final int BUTTON_STYLUS_SECONDARY = 64;
     public static final int TOOL_TYPE_UNKNOWN = 0;
     public static final int TOOL_TYPE_FINGER = 1;
     public static final int TOOL_TYPE_STYLUS = 2;
     public static final int TOOL_TYPE_MOUSE = 3;
+    public static final int TOOL_TYPE_ERASER = 4;
     public static final int AXIS_X = 0;
     public static final int AXIS_Y = 1;
+    public static final int AXIS_PRESSURE = 2;
+    public static final int AXIS_SIZE = 3;
+    public static final int AXIS_TOUCH_MAJOR = 4;
+    public static final int AXIS_TOUCH_MINOR = 5;
+    public static final int AXIS_TOOL_MAJOR = 6;
+    public static final int AXIS_TOOL_MINOR = 7;
+    public static final int AXIS_ORIENTATION = 8;
     public static final int AXIS_VSCROLL = 9;
     public static final int AXIS_HSCROLL = 10;
+    public static final int AXIS_RELATIVE_X = 27;
+    public static final int AXIS_RELATIVE_Y = 28;
+    public static final int AXIS_SCROLL = 26;
+    public static final int EDGE_TOP = 0x00000001;
+    public static final int EDGE_BOTTOM = 0x00000002;
+    public static final int EDGE_LEFT = 0x00000004;
+    public static final int EDGE_RIGHT = 0x00000008;
+    public static final int FLAG_WINDOW_IS_OBSCURED = 0x1;
+    public static final int FLAG_WINDOW_IS_PARTIALLY_OBSCURED = 0x2;
+    public static final int FLAG_CANCELED = 0x20;
+    public static final int CLASSIFICATION_NONE = 0;
+    public static final int INVALID_POINTER_ID = -1;
+
+    /** One pointer's position and contact shape. */
+    public static final class PointerCoords {
+        public float x;
+        public float y;
+        public float pressure;
+        public float size;
+        public float touchMajor;
+        public float touchMinor;
+        public float toolMajor;
+        public float toolMinor;
+        public float orientation;
+        private float mVscroll;
+        private float mHscroll;
+
+        public PointerCoords() {}
+
+        public PointerCoords(PointerCoords other) {
+            copyFrom(other);
+        }
+
+        public void clear() {
+            x = y = pressure = size = touchMajor = touchMinor = toolMajor = toolMinor = orientation = 0;
+            mVscroll = mHscroll = 0;
+        }
+
+        public void copyFrom(PointerCoords o) {
+            x = o.x;
+            y = o.y;
+            pressure = o.pressure;
+            size = o.size;
+            touchMajor = o.touchMajor;
+            touchMinor = o.touchMinor;
+            toolMajor = o.toolMajor;
+            toolMinor = o.toolMinor;
+            orientation = o.orientation;
+            mVscroll = o.mVscroll;
+            mHscroll = o.mHscroll;
+        }
+
+        public float getAxisValue(int axis) {
+            switch (axis) {
+                case AXIS_X: return x;
+                case AXIS_Y: return y;
+                case AXIS_PRESSURE: return pressure;
+                case AXIS_SIZE: return size;
+                case AXIS_TOUCH_MAJOR: return touchMajor;
+                case AXIS_TOUCH_MINOR: return touchMinor;
+                case AXIS_TOOL_MAJOR: return toolMajor;
+                case AXIS_TOOL_MINOR: return toolMinor;
+                case AXIS_ORIENTATION: return orientation;
+                case AXIS_VSCROLL: return mVscroll;
+                case AXIS_HSCROLL: return mHscroll;
+                default: return 0;
+            }
+        }
+
+        public void setAxisValue(int axis, float value) {
+            switch (axis) {
+                case AXIS_X: x = value; break;
+                case AXIS_Y: y = value; break;
+                case AXIS_PRESSURE: pressure = value; break;
+                case AXIS_SIZE: size = value; break;
+                case AXIS_TOUCH_MAJOR: touchMajor = value; break;
+                case AXIS_TOUCH_MINOR: touchMinor = value; break;
+                case AXIS_TOOL_MAJOR: toolMajor = value; break;
+                case AXIS_TOOL_MINOR: toolMinor = value; break;
+                case AXIS_ORIENTATION: orientation = value; break;
+                case AXIS_VSCROLL: mVscroll = value; break;
+                case AXIS_HSCROLL: mHscroll = value; break;
+                default: break;  // axes a mouse has no value for
+            }
+        }
+    }
+
+    /** One pointer's identity and tool. */
+    public static final class PointerProperties {
+        public int id;
+        public int toolType;
+
+        public PointerProperties() {
+            clear();
+        }
+
+        public PointerProperties(PointerProperties other) {
+            copyFrom(other);
+        }
+
+        public void clear() {
+            id = INVALID_POINTER_ID;
+            toolType = TOOL_TYPE_UNKNOWN;
+        }
+
+        public void copyFrom(PointerProperties o) {
+            id = o.id;
+            toolType = o.toolType;
+        }
+    }
 
     private int action;
     private float x;
     private float y;
-    private final float rawX;
-    private final float rawY;
+    private float rawX;
+    private float rawY;
     private final long downTime;
-    private final long eventTime;
+    private long eventTime;
     private final int metaState;
+    private int buttonState;
+    private int source = InputDevice.SOURCE_MOUSE;
+    private int flags;
+    private int edgeFlags;
+    private int pointerId;
+    private int toolType = TOOL_TYPE_MOUSE;
+    private float pressure = 1f;
+    private float size;
+    private float vscroll;
+    private float hscroll;
 
     private MotionEvent(long downTime, long eventTime, int action, float x, float y, int metaState) {
         this.downTime = downTime;
@@ -55,15 +191,68 @@ public final class MotionEvent {
         return new MotionEvent(downTime, eventTime, action, x, y, metaState);
     }
 
+    public static MotionEvent obtain(long downTime, long eventTime, int action, float x, float y,
+            float pressure, float size, int metaState, float xPrecision, float yPrecision, int deviceId,
+            int edgeFlags) {
+        MotionEvent e = new MotionEvent(downTime, eventTime, action, x, y, metaState);
+        e.pressure = pressure;
+        e.size = size;
+        e.edgeFlags = edgeFlags;
+        return e;
+    }
+
+    /** The multi-pointer form; this platform has one pointer, so only the first is kept. */
+    public static MotionEvent obtain(long downTime, long eventTime, int action, int pointerCount,
+            PointerProperties[] pointerProperties, PointerCoords[] pointerCoords, int metaState, int buttonState,
+            float xPrecision, float yPrecision, int deviceId, int edgeFlags, int source, int flags) {
+        PointerCoords c = pointerCoords[0];
+        MotionEvent e = new MotionEvent(downTime, eventTime, action, c.x, c.y, metaState);
+        e.pressure = c.pressure;
+        e.size = c.size;
+        e.vscroll = c.mVscroll;
+        e.hscroll = c.mHscroll;
+        e.pointerId = pointerProperties[0].id;
+        e.toolType = pointerProperties[0].toolType;
+        e.buttonState = buttonState;
+        e.edgeFlags = edgeFlags;
+        e.source = source;
+        e.flags = flags;
+        return e;
+    }
+
     public static MotionEvent obtain(MotionEvent other) {
-        MotionEvent e = new MotionEvent(other.downTime, other.eventTime, other.action, other.x,
-                other.y, other.metaState);
+        MotionEvent e = new MotionEvent(other.downTime, other.eventTime, other.action, other.x, other.y,
+                other.metaState);
+        e.rawX = other.rawX;
+        e.rawY = other.rawY;
+        e.buttonState = other.buttonState;
+        e.source = other.source;
+        e.flags = other.flags;
+        e.edgeFlags = other.edgeFlags;
+        e.pointerId = other.pointerId;
+        e.toolType = other.toolType;
+        e.pressure = other.pressure;
+        e.size = other.size;
+        e.vscroll = other.vscroll;
+        e.hscroll = other.hscroll;
+        return e;
+    }
+
+    public static MotionEvent obtainNoHistory(MotionEvent other) {
+        return obtain(other);
+    }
+
+    /** @hide A wheel or trackpad scroll at (x, y); values in getVerticalScrollFactor units. */
+    public static MotionEvent obtainScroll(long time, float x, float y, float hscroll, float vscroll) {
+        MotionEvent e = new MotionEvent(time, time, ACTION_SCROLL, x, y, 0);
+        e.hscroll = hscroll;
+        e.vscroll = vscroll;
         return e;
     }
 
     public int getAction() { return action; }
     public int getActionMasked() { return action & ACTION_MASK; }
-    public int getActionIndex() { return 0; }
+    public int getActionIndex() { return (action & ACTION_POINTER_INDEX_MASK) >> ACTION_POINTER_INDEX_SHIFT; }
     public void setAction(int action) { this.action = action; }
     public float getX() { return x; }
     public float getY() { return y; }
@@ -71,13 +260,85 @@ public final class MotionEvent {
     public float getY(int pointerIndex) { return y; }
     public float getRawX() { return rawX; }
     public float getRawY() { return rawY; }
+    public float getRawX(int pointerIndex) { return rawX; }
+    public float getRawY(int pointerIndex) { return rawY; }
     public int getPointerCount() { return 1; }
-    public int getPointerId(int pointerIndex) { return 0; }
-    public final int findPointerIndex(int pointerId) { return pointerId == 0 ? 0 : -1; }
+    public int getPointerId(int pointerIndex) { return pointerId; }
+    public final int findPointerIndex(int id) { return id == pointerId ? 0 : -1; }
     public long getDownTime() { return downTime; }
-    public long getEventTime() { return eventTime; }
+    @Override public long getEventTime() { return eventTime; }
+    /** The Mac's pointing device, as one virtual device. */
+    @Override public int getDeviceId() { return 0; }
+    @Override public int getSource() { return source; }
+    public void setSource(int source) { this.source = source; }
     public int getMetaState() { return metaState; }
-    public float getPressure() { return 1f; }
+    public int getButtonState() { return buttonState; }
+    public boolean isButtonPressed(int button) { return button != 0 && (buttonState & button) == button; }
+    public int getActionButton() { return 0; }
+    public int getFlags() { return flags; }
+    public int getEdgeFlags() { return edgeFlags; }
+    public void setEdgeFlags(int flags) { edgeFlags = flags; }
+    public int getClassification() { return CLASSIFICATION_NONE; }
+    public float getPressure() { return pressure; }
+    public float getPressure(int pointerIndex) { return pressure; }
+    public float getSize() { return size; }
+    public float getSize(int pointerIndex) { return size; }
+    public float getTouchMajor() { return 0; }
+    public float getTouchMinor() { return 0; }
+    public float getOrientation() { return 0; }
+    public float getXPrecision() { return 1f; }
+    public float getYPrecision() { return 1f; }
+    public int getToolType(int pointerIndex) { return toolType; }
+    public int getHistorySize() { return 0; }
+    public long getHistoricalEventTime(int pos) { return eventTime; }
+    public float getHistoricalX(int pos) { return x; }
+    public float getHistoricalY(int pos) { return y; }
+    public float getHistoricalX(int pointerIndex, int pos) { return x; }
+    public float getHistoricalY(int pointerIndex, int pos) { return y; }
+    public float getHistoricalAxisValue(int axis, int pos) { return getAxisValue(axis); }
+    public float getHistoricalAxisValue(int axis, int pointerIndex, int pos) { return getAxisValue(axis); }
+
+    public float getAxisValue(int axis) {
+        switch (axis) {
+            case AXIS_X: return x;
+            case AXIS_Y: return y;
+            case AXIS_PRESSURE: return pressure;
+            case AXIS_SIZE: return size;
+            case AXIS_VSCROLL: return vscroll;
+            case AXIS_HSCROLL: return hscroll;
+            default: return 0;
+        }
+    }
+
+    public float getAxisValue(int axis, int pointerIndex) { return getAxisValue(axis); }
+
+    public void getPointerCoords(int pointerIndex, PointerCoords out) {
+        out.clear();
+        out.x = x;
+        out.y = y;
+        out.pressure = pressure;
+        out.size = size;
+        out.mVscroll = vscroll;
+        out.mHscroll = hscroll;
+    }
+
+    public void getPointerProperties(int pointerIndex, PointerProperties out) {
+        out.id = pointerId;
+        out.toolType = toolType;
+    }
+
+    /** No history is kept: the event becomes the new sample. */
+    public void addBatch(long eventTime, float x, float y, float pressure, float size, int metaState) {
+        offsetLocation(x - this.x, y - this.y);
+        this.eventTime = eventTime;
+        this.pressure = pressure;
+        this.size = size;
+    }
+
+    public void addBatch(long eventTime, PointerCoords[] pointerCoords, int metaState) {
+        addBatch(eventTime, pointerCoords[0].x, pointerCoords[0].y, pointerCoords[0].pressure,
+                pointerCoords[0].size, metaState);
+    }
 
     public void offsetLocation(float deltaX, float deltaY) {
         x += deltaX;
@@ -89,28 +350,13 @@ public final class MotionEvent {
         this.y = y;
     }
 
-    private float vscroll;
-    private float hscroll;
-
-    /** @hide A wheel or trackpad scroll at (x, y); values in getVerticalScrollFactor units. */
-    public static MotionEvent obtainScroll(long time, float x, float y, float hscroll, float vscroll) {
-        MotionEvent e = new MotionEvent(time, time, ACTION_SCROLL, x, y, 0);
-        e.hscroll = hscroll;
-        e.vscroll = vscroll;
-        return e;
+    /** Applies matrix to the position (raw coordinates are screen-relative and stay). */
+    public void transform(android.graphics.Matrix matrix) {
+        float[] p = {x, y};
+        matrix.mapPoints(p);
+        x = p[0];
+        y = p[1];
     }
-
-    public float getAxisValue(int axis) {
-        switch (axis) {
-            case AXIS_VSCROLL: return vscroll;
-            case AXIS_HSCROLL: return hscroll;
-            default: return 0;
-        }
-    }
-
-    public int getSource() { return 0x00002002; }  // SOURCE_MOUSE
-    public int getButtonState() { return 0; }
-    public int getToolType(int pointerIndex) { return 3; }  // TOOL_TYPE_MOUSE
 
     public void recycle() {}
 

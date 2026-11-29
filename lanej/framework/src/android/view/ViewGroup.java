@@ -736,6 +736,29 @@ public abstract class ViewGroup extends View implements ViewParent {
 
     protected void dispatchThawSelfOnly(android.util.SparseArray<android.os.Parcelable> container) {}
 
+
+    /** The child under the pointer chooses, else this group. */
+    @Override
+    public PointerIcon onResolvePointerIcon(MotionEvent event, int pointerIndex) {
+        float x = event.getX(pointerIndex) + mScrollX;
+        float y = event.getY(pointerIndex) + mScrollY;
+        for (int i = mChildren.size() - 1; i >= 0; i--) {
+            View child = mChildren.get(i);
+            if (child.getVisibility() != VISIBLE || x < child.mLeft || x >= child.mRight || y < child.mTop
+                    || y >= child.mBottom) {
+                continue;
+            }
+            MotionEvent local = MotionEvent.obtain(event);
+            local.offsetLocation(mScrollX - child.mLeft, mScrollY - child.mTop);
+            PointerIcon icon = child.onResolvePointerIcon(local, pointerIndex);
+            if (icon != null) return icon;
+        }
+        return super.onResolvePointerIcon(event, pointerIndex);
+    }
+
+    /** Whether pressing a child waits a moment in case the touch turns into a scroll. */
+    public boolean shouldDelayChildPressedState() { return true; }
+
     // ---------------------------------------------------------------- lookup
 
     @Override

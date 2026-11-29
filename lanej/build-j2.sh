@@ -287,6 +287,24 @@ click:310,232;wait:300;click:240,449;wait:300;quit"
   idle_check "$apk" "hello.apk"
   expect_ahead_of_time "$apk" "hello.apk"
 
+  step "test: hello.apk throws (on the main thread, then on a background thread): the user is told why"
+  # hello.apk starts through a disabled activity-alias (every launcher disabled: the first one),
+  # as DuckDuckGo does. -Daom.test.crash makes its MainActivity throw. A launch from Finder would
+  # show an alert; automated runs print its text. Either way the trace goes to the log file.
+  for where in main thread; do
+    logs="$work/crash-logs-$where"
+    rm -rf "$logs"
+    if AOM_LOG_DIR="$logs" AOM_ART_OPTS="-Daom.test.crash=$where" AOM_QUIT_AFTER_MS=1500 run_app "$apk" \
+        > /dev/null 2>&1; then
+      die "hello.apk exited 0 after throwing on the $where thread"
+    fi
+    grep -q "aom-art: alert: Hello ART stopped: java.lang.IllegalStateException: test crash on" "$logs/hello.log" \
+      || { cat "$logs/hello.log"; die "no alert for an exception on the $where thread"; }
+    grep -q "at work.aom.hello.MainActivity" "$logs/hello.log" \
+      || { cat "$logs/hello.log"; die "the log has no trace for an exception on the $where thread"; }
+    echo "    $where thread: $(grep -o 'Hello ART stopped: .*' "$logs/hello.log"); trace in the log"
+  done
+
   step "test: DadosD (unmodified F-Droid APK): onClick, Toast, Intent, Back"
   dadosd="${AOM_DADOSD_APK:-$lane_root/fdroid/apks/com.tmendes.dadosd_4.apk}"
   if [[ ! -f "$dadosd" ]]; then

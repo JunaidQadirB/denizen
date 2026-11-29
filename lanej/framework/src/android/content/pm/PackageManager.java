@@ -50,6 +50,17 @@ public abstract class PackageManager {
         throw new NameNotFoundException(component.flattenToString());
     }
 
+    public ProviderInfo resolveContentProvider(String authority, int flags) { return null; }
+
+    public static final int SIGNATURE_MATCH = 0;
+    public static final int SIGNATURE_NO_MATCH = -3;
+    public static final int SIGNATURE_UNKNOWN_PACKAGE = -4;
+
+    /** Only this app is installed here: it matches itself; any other package is unknown. */
+    public int checkSignatures(String packageName1, String packageName2) {
+        return packageName1 != null && packageName1.equals(packageName2) ? SIGNATURE_MATCH : SIGNATURE_UNKNOWN_PACKAGE;
+    }
+
     public ProviderInfo getProviderInfo(ComponentName component, int flags) throws NameNotFoundException {
         throw new NameNotFoundException(component.flattenToString());
     }

@@ -57,6 +57,7 @@ textAppearanceListItemSmall listChoiceIndicatorSingle listChoiceIndicatorMultipl
 inflatedId layout listViewStyle divider dividerHeight listSelector choiceMode entries checkMark checkMarkTint
 drawSelectorOnTop checkedTextViewStyle stretchColumns shrinkColumns collapseColumns layout_column layout_span
 firstDayOfWeek minDate maxDate popupWindowStyle spinnerStyle spinnerMode dropDownWidth prompt dropDownSelector paddingMode start end
+targetActivity authorities exported initOrder grantUriPermissions multiprocess
 """.split()
 
 STYLES = """
