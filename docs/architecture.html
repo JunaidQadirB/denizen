@@ -1,0 +1,82 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>apk-on-mac architecture</title>
+<style>
+@page { size: A4 landscape; margin: 12mm; }
+body { font-family: -apple-system, "Helvetica Neue", sans-serif; color: #1d1d1f; margin: 0; }
+h1 { font-size: 22px; margin: 0 0 2px; }
+.sub { color: #6e6e73; font-size: 12px; margin-bottom: 10px; }
+.foot { color: #6e6e73; font-size: 12px; margin-top: 6px; }
+svg text { font-family: -apple-system, "Helvetica Neue", sans-serif; }
+</style></head><body>
+<h1>apk-on-mac: how it works</h1>
+<div class="sub">Android apps run as native macOS apps on Apple Silicon. The app's own code runs unchanged; everything beneath it is replaced with Mac-native parts. No VM, no emulator, no Android system processes.</div>
+<svg viewBox="0 0 1000 540" width="100%">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#86868b"/></marker>
+  </defs>
+  <!-- APK -->
+  <rect x="400" y="6" width="200" height="44" rx="10" fill="#f5f5f7" stroke="#1d1d1f"/>
+  <text x="500" y="26" text-anchor="middle" font-size="15" font-weight="600">your .apk file</text>
+  <text x="500" y="42" text-anchor="middle" font-size="11" fill="#6e6e73">unmodified, e.g. from F-Droid</text>
+  <line x1="500" y1="50" x2="500" y2="74" stroke="#86868b" stroke-width="1.5" marker-end="url(#a)"/>
+  <!-- aom -->
+  <rect x="270" y="76" width="460" height="50" rx="10" fill="#fff" stroke="#1d1d1f"/>
+  <text x="500" y="97" text-anchor="middle" font-size="14" font-weight="600">aom install / aom run</text>
+  <text x="500" y="114" text-anchor="middle" font-size="11" fill="#6e6e73">reads the APK, picks a lane, builds a Mac .app (icon, Dock, menu bar)</text>
+  <path d="M420,126 L250,160" stroke="#86868b" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+  <path d="M580,126 L750,160" stroke="#86868b" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+  <text x="250" y="148" text-anchor="end" font-size="12" fill="#0b6bcb" font-weight="600">Flutter app</text>
+  <text x="750" y="148" text-anchor="start" font-size="12" fill="#b4500a" font-weight="600">Java / Kotlin app</text>
+
+  <!-- Lane F -->
+  <rect x="20" y="162" width="460" height="270" rx="14" fill="#eef5fd" stroke="#0b6bcb"/>
+  <text x="40" y="186" font-size="15" font-weight="700" fill="#0b6bcb">LANE F</text>
+  <text x="108" y="186" font-size="12" fill="#0b6bcb">one Mac process per app</text>
+  <rect x="40" y="198" width="420" height="44" rx="8" fill="#fff" stroke="#0b6bcb"/>
+  <text x="250" y="217" text-anchor="middle" font-size="13" font-weight="600">App's own compiled Dart code</text>
+  <text x="250" y="233" text-anchor="middle" font-size="11" fill="#6e6e73">libapp.so from the APK, loaded unmodified</text>
+  <rect x="40" y="250" width="420" height="44" rx="8" fill="#fff" stroke="#0b6bcb"/>
+  <text x="250" y="269" text-anchor="middle" font-size="13" font-weight="600">Flutter engine built for macOS</text>
+  <text x="250" y="285" text-anchor="middle" font-size="11" fill="#6e6e73">Impeller on Metal, ~120 fps; 2 small Dart VM patches</text>
+  <rect x="40" y="302" width="205" height="56" rx="8" fill="#fff" stroke="#0b6bcb"/>
+  <text x="142" y="322" text-anchor="middle" font-size="12.5" font-weight="600">aom-host</text>
+  <text x="142" y="337" text-anchor="middle" font-size="11.5" fill="#6e6e73">plugin stand-ins: camera, files,</text>
+  <text x="142" y="350" text-anchor="middle" font-size="11.5" fill="#6e6e73">sqlite, keychain, location…</text>
+  <rect x="255" y="302" width="205" height="56" rx="8" fill="#fff" stroke="#0b6bcb"/>
+  <text x="357" y="322" text-anchor="middle" font-size="12.5" font-weight="600">aomjni</text>
+  <text x="357" y="337" text-anchor="middle" font-size="11.5" fill="#6e6e73">a fake Java (JNIEnv) with</text>
+  <text x="357" y="350" text-anchor="middle" font-size="11.5" fill="#6e6e73">no JVM behind it</text>
+  <rect x="40" y="366" width="420" height="44" rx="8" fill="#fff" stroke="#0b6bcb"/>
+  <text x="250" y="385" text-anchor="middle" font-size="13" font-weight="600">Mac builds of native libraries</text>
+  <text x="250" y="401" text-anchor="middle" font-size="11" fill="#6e6e73">TFLite, llama.cpp swapped in by name</text>
+  <text x="250" y="425" text-anchor="middle" font-size="11.5" fill="#0b6bcb">Runs: Note A Spend, Material 3 demo, Wonderous</text>
+
+  <!-- Lane J -->
+  <rect x="520" y="162" width="460" height="270" rx="14" fill="#fdf3ea" stroke="#b4500a"/>
+  <text x="540" y="186" font-size="15" font-weight="700" fill="#b4500a">LANE J</text>
+  <text x="606" y="186" font-size="12" fill="#b4500a">one Mac process per app</text>
+  <rect x="540" y="198" width="420" height="44" rx="8" fill="#fff" stroke="#b4500a"/>
+  <text x="750" y="217" text-anchor="middle" font-size="13" font-weight="600">App's own dex bytecode</text>
+  <text x="750" y="233" text-anchor="middle" font-size="11" fill="#6e6e73">classes.dex, incl. AndroidX AppCompat / Fragments / RecyclerView</text>
+  <rect x="540" y="250" width="420" height="56" rx="8" fill="#fff" stroke="#b4500a"/>
+  <text x="750" y="269" text-anchor="middle" font-size="13" font-weight="600">Google's ART runtime, built for macOS</text>
+  <text x="750" y="285" text-anchor="middle" font-size="11" fill="#6e6e73">startup image + code checked once at install</text>
+  <text x="750" y="299" text-anchor="middle" font-size="11" fill="#6e6e73">→ first frame in 137–166 ms</text>
+  <rect x="540" y="314" width="420" height="56" rx="8" fill="#fff" stroke="#b4500a"/>
+  <text x="750" y="333" text-anchor="middle" font-size="13" font-weight="600">Our own android.* framework</text>
+  <text x="750" y="349" text-anchor="middle" font-size="11" fill="#6e6e73">Activity, View, layouts, themes, drawables, input, Intents</text>
+  <text x="750" y="363" text-anchor="middle" font-size="11" fill="#6e6e73">drawn with Core Graphics + Core Text</text>
+  <rect x="540" y="378" width="420" height="32" rx="8" fill="#fff" stroke="#b4500a"/>
+  <text x="750" y="398" text-anchor="middle" font-size="11.5">libandroidfw: resources and layouts read straight from the APK</text>
+  <text x="750" y="425" text-anchor="middle" font-size="11.5" fill="#b4500a">Runs: DadosD, Mindful Scale, BmiCalc, Clean Timer (F-Droid)</text>
+
+  <line x1="250" y1="432" x2="250" y2="458" stroke="#86868b" stroke-width="1.5" marker-end="url(#a)"/>
+  <line x1="750" y1="432" x2="750" y2="458" stroke="#86868b" stroke-width="1.5" marker-end="url(#a)"/>
+  <!-- macOS -->
+  <rect x="20" y="460" width="960" height="74" rx="14" fill="#1d1d1f"/>
+  <text x="500" y="486" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">macOS, directly</text>
+  <text x="500" y="506" text-anchor="middle" font-size="12" fill="#d2d2d7">Metal · AppKit windows · Core Text · AVFoundation camera &amp; video · CoreLocation · Keychain</text>
+  <text x="500" y="523" text-anchor="middle" font-size="12" fill="#d2d2d7">real permission prompts · Dock · menu bar · Spotlight</text>
+</svg>
+<div class="foot">Measured on an M4 Pro vs the Android Emulator: 25–35× less memory per app (tens of MB vs ~2.8 GB), ~10× less idle CPU, 31 MB runtime vs 17 GB on disk, no 10 s boot. Lane J apps: one process, &lt;60 MB footprint, 0% idle CPU. Details: docs/BENCHMARKS.md, docs/LANE_J.md.</div>
+</body></html>
