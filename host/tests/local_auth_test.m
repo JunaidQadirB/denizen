@@ -28,6 +28,16 @@ int main(void) {
     CHECK(DZAuthCodeForLAError(LAErrorAuthenticationFailed) == DZAuthUnknownError);
     CHECK(DZAuthSuccess == 0 && DZAuthUnknownError == 16);
 
+    // Yes/no answers must be codec booleans ([true] or [false]); an integer makes Dart's
+    // `as bool` throw and the app decides biometrics are unavailable.
+    DZLocalAuth* la = [DZLocalAuth new];
+    for (NSString* method in @[ @"isDeviceSupported", @"deviceCanSupportBiometrics", @"stopAuthentication" ]) {
+      __block NSString* got = nil;
+      [la handle:method args:@[] reply:^(NSData* out) { got = hex(out); }];
+      CHECK([got isEqualToString:@"0c0101"] || [got isEqualToString:@"0c0102"]);
+      if (!([got isEqualToString:@"0c0101"] || [got isEqualToString:@"0c0102"])) fprintf(stderr, "  %s -> %s\n", method.UTF8String, got.UTF8String);
+    }
+
     // The pigeon reply: [AuthResult(132)[ AuthResultCode(129) 0, null ]].
     CHECK([hex(DZAuthResultReply(DZAuthSuccess, nil)) isEqualToString:@"0c01840c0281030000000000"]);
     // With a message, the second field is that string.

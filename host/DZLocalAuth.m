@@ -51,7 +51,8 @@ static BOOL CanEvaluate(LAPolicy policy) {
   } else if ([method isEqualToString:@"deviceCanSupportBiometrics"]) {
     LAContext* c = [LAContext new];
     [c canEvaluatePolicy:LAPolicyDeviceOwnerAuthenticationWithBiometrics error:nil];
-    reply(OK(@(c.biometryType != LABiometryTypeNone)));
+    // A comparison is an int in C; box it as a BOOL so the codec writes true/false.
+    reply(OK(@((BOOL)(c.biometryType != LABiometryTypeNone))));
   } else if ([method isEqualToString:@"getEnrolledBiometrics"]) {
     // Touch ID counts as Android's "strong" class.
     BOOL enrolled = CanEvaluate(LAPolicyDeviceOwnerAuthenticationWithBiometrics);
