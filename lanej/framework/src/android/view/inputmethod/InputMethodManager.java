@@ -13,7 +13,8 @@ public final class InputMethodManager {
     public InputMethodManager() {}
 
     public boolean showSoftInput(View view, int flags) { return true; }
-    public boolean hideSoftInputFromWindow(Object windowToken, int flags) { return true; }
+    public boolean hideSoftInputFromWindow(android.os.IBinder windowToken, int flags) { return true; }
+    public boolean hideSoftInputFromWindow(android.os.IBinder windowToken, int flags, android.os.ResultReceiver resultReceiver) { return true; }
     public void toggleSoftInput(int showFlags, int hideFlags) {}
     public boolean isActive(View view) { return view.isFocused(); }
     public boolean isActive() { return true; }

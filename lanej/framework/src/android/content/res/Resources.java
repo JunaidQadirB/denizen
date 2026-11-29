@@ -76,11 +76,28 @@ public class Resources {
     private final AssetManager assets;
     private final DisplayMetrics metrics;
     private final Map<Long, Drawable.ConstantState> drawableCache = new HashMap<>();
+    private final Configuration configuration = new Configuration();
+
+    public Configuration getConfiguration() { return configuration; }
+
+    /** Configuration and metrics are fixed while an app runs here; the new values are recorded. */
+    @Deprecated
+    public void updateConfiguration(Configuration config, DisplayMetrics metrics) {
+        if (config != null) configuration.setTo(config);
+        if (metrics != null && metrics != this.metrics) this.metrics.setTo(metrics);
+    }
+
+    public static Resources getSystem() {
+        return sSystem;
+    }
+
+    private static Resources sSystem;
 
     /** @hide */
     public Resources(AssetManager assets, DisplayMetrics metrics) {
         this.assets = assets;
         this.metrics = metrics;
+        if (sSystem == null) sSystem = this;
     }
 
     public final AssetManager getAssets() { return assets; }
@@ -156,6 +173,25 @@ public class Resources {
             out[i] = text[i] == null ? null : text[i].toString();
         }
         return out;
+    }
+
+    /** An array resource as a TypedArray (one entry per item, each already resolved). */
+    public TypedArray obtainTypedArray(int id) {
+        TypedValue[] values = assets.getArrayValues(id);
+        if (values == null) {
+            throw new NotFoundException("Array resource ID #0x" + Integer.toHexString(id));
+        }
+        int[] attrs = new int[values.length];
+        int[] data = new int[values.length * TypedArray.STYLE_NUM_ENTRIES];
+        for (int i = 0; i < values.length; i++) {
+            attrs[i] = i;
+            int o = i * TypedArray.STYLE_NUM_ENTRIES;
+            data[o] = values[i].type;
+            data[o + 1] = values[i].data;
+            data[o + 2] = values[i].assetCookie;
+            data[o + 3] = values[i].resourceId;
+        }
+        return new TypedArray(this, null, attrs, data, null);
     }
 
     public int[] getIntArray(int id) {

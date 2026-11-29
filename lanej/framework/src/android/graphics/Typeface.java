@@ -63,6 +63,20 @@ public class Typeface {
     }
 
     /** Android's font family names: sans-serif[-light|-medium|-black|-condensed], serif, monospace. */
+    /**
+     * A font file. Custom font files are not loaded yet: an existing file
+     * gives the default face (with a warning), a missing one throws as on Android.
+     */
+    public static Typeface createFromFile(String path) {
+        if (path == null || !new java.io.File(path).isFile()) throw new RuntimeException("Font not found " + path);
+        android.util.Log.w("Typeface", "custom font " + path + " is drawn in the default face");
+        return DEFAULT;
+    }
+
+    public static Typeface createFromFile(java.io.File file) {
+        return createFromFile(file == null ? null : file.getPath());
+    }
+
     public static Typeface create(String familyName, int style) {
         return create(familyFor(familyName), style);
     }

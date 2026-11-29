@@ -15,6 +15,12 @@ import android.text.InputType;
 import android.text.SpannableStringBuilder;
 import android.text.TextPaint;
 import android.text.TextWatcher;
+import android.text.InputFilter;
+import android.text.TextUtils;
+import android.text.method.KeyListener;
+import android.text.method.TransformationMethod;
+import android.graphics.drawable.Drawable;
+import android.view.ActionMode;
 import android.text.method.MovementMethod;
 import android.util.AttributeSet;
 import android.util.TypedValue;
@@ -50,7 +56,9 @@ public class TextView extends View {
             Attrs.typeface, Attrs.textStyle, Attrs.textColor, Attrs.textColorHint,
             Attrs.textColorLink, Attrs.gravity, Attrs.text, Attrs.hint, Attrs.maxLines,
             Attrs.lines, Attrs.singleLine, Attrs.inputType, Attrs.imeOptions, Attrs.textAllCaps,
-            Attrs.fontFamily, Attrs.maxLength, Attrs.editable, Attrs.cursorVisible);
+            Attrs.fontFamily, Attrs.maxLength, Attrs.editable, Attrs.cursorVisible, Attrs.drawableLeft,
+            Attrs.drawableTop, Attrs.drawableRight, Attrs.drawableBottom, Attrs.drawableStart, Attrs.drawableEnd,
+            Attrs.drawablePadding, Attrs.ellipsize, Attrs.lineSpacingExtra, Attrs.lineSpacingMultiplier, Attrs.minLines);
     private static final int[] APPEARANCE_ATTRS = sorted(Attrs.textSize, Attrs.typeface,
             Attrs.textStyle, Attrs.textColor, Attrs.textColorHint, Attrs.textColorLink,
             Attrs.textAllCaps, Attrs.fontFamily);
@@ -135,6 +143,17 @@ public class TextView extends View {
         mImeOptions = a.getIntAttr(Attrs.imeOptions, 0);
         mMaxLength = a.getIntAttr(Attrs.maxLength, -1);
         mCursorVisible = a.getBooleanAttr(Attrs.cursorVisible, true);
+        mDrawablePadding = a.getDimensionPixelSizeAttr(Attrs.drawablePadding, 0);
+        setCompoundDrawablesWithIntrinsicBounds(
+                a.hasAttr(Attrs.drawableStart) ? a.getDrawableAttr(Attrs.drawableStart) : a.getDrawableAttr(Attrs.drawableLeft),
+                a.getDrawableAttr(Attrs.drawableTop),
+                a.hasAttr(Attrs.drawableEnd) ? a.getDrawableAttr(Attrs.drawableEnd) : a.getDrawableAttr(Attrs.drawableRight),
+                a.getDrawableAttr(Attrs.drawableBottom));
+        int ell = a.getIntAttr(Attrs.ellipsize, 0);
+        if (ell > 0 && ell <= 4) mEllipsize = TextUtils.TruncateAt.values()[ell - 1];
+        mSpacingAdd = a.getDimensionAttr(Attrs.lineSpacingExtra, 0);
+        mSpacingMult = a.getFloatAttr(Attrs.lineSpacingMultiplier, 1f);
+        mMinLines = a.getIntAttr(Attrs.minLines, mMinLines);
         CharSequence text = a.getTextAttr(Attrs.text);
         a.recycle();
 
@@ -208,12 +227,14 @@ public class TextView extends View {
         CharSequence old = mText;
         sendBeforeTextChanged(0, old.length(), value.length());
         if (mEditable || type == BufferType.EDITABLE) {
-            mText = new SpannableStringBuilder(value);
+            mText = mEditableFactory.newEditable(value);
+            ((Editable) mText).setFilters(mFilters);
         } else {
             mText = value;
         }
         mCursor = mText.length();
         sendOnTextChanged(0, old.length(), value.length());
+        onTextChanged(mText, 0, old.length(), value.length());
         textChanged();
     }
 
@@ -292,6 +313,7 @@ public class TextView extends View {
         e.replace(start, end, with);
         mCursor = start + with.length();
         sendOnTextChanged(start, end - start, with.length());
+        onTextChanged(mText, start, end - start, with.length());
         textChanged();
     }
 
@@ -373,6 +395,8 @@ public class TextView extends View {
     protected void drawableStateChanged() {
         super.drawableStateChanged();
         if (mTextColor != null) updateTextColors();
+        int[] state = getDrawableState();
+        for (Drawable d : mCompound) if (d != null && d.isStateful() && d.setState(state)) invalidate();
     }
 
     public void setTypeface(Typeface tf) {
@@ -420,7 +444,6 @@ public class TextView extends View {
         textChanged();
     }
 
-    public void setEllipsize(Object where) {}
     public void setHorizontallyScrolling(boolean whether) {}
     public void setTextIsSelectable(boolean selectable) {}
     public void setLinksClickable(boolean whether) {}
@@ -464,6 +487,228 @@ public class TextView extends View {
         return Math.max(1, mLines.size());
     }
 
+    // ---------------------------------------------------------------- compound drawables, transformation, filters
+
+    private final Drawable[] mCompound = new Drawable[4];  // left, top, right, bottom
+    private int mDrawablePadding;
+    private ColorStateList mCompoundTint;
+    private TransformationMethod mTransformation;
+    private InputFilter[] mFilters = new InputFilter[0];
+    private TextUtils.TruncateAt mEllipsize;
+    private KeyListener mKeyListener;
+    private Editable.Factory mEditableFactory = Editable.Factory.getInstance();
+    private ActionMode.Callback mSelectionCallback;
+    private int mBatchEdit;
+
+    /** Space a subclass draws at the start, before the text (CompoundButton's button). */
+    int extraLeftPadding() { return 0; }
+
+    private int cpl() { return mPaddingLeft + extraLeftPadding() + (mCompound[0] != null ? mCompound[0].getBounds().width() + mDrawablePadding : 0); }
+    /** Space a subclass draws at the end, after the text (CheckedTextView's check mark). */
+    int extraRightPadding() { return 0; }
+
+    private int cpr() { return mPaddingRight + extraRightPadding() + (mCompound[2] != null ? mCompound[2].getBounds().width() + mDrawablePadding : 0); }
+    private int cpt() { return mPaddingTop + (mCompound[1] != null ? mCompound[1].getBounds().height() + mDrawablePadding : 0); }
+    private int cpb() { return mPaddingBottom + (mCompound[3] != null ? mCompound[3].getBounds().height() + mDrawablePadding : 0); }
+    public int getCompoundPaddingLeft() { return cpl(); }
+    public int getCompoundPaddingRight() { return cpr(); }
+    public int getCompoundPaddingTop() { return cpt(); }
+    public int getCompoundPaddingBottom() { return cpb(); }
+    public int getCompoundPaddingStart() { return cpl(); }
+    public int getCompoundPaddingEnd() { return cpr(); }
+    public int getTotalPaddingLeft() { return cpl(); }
+    public int getTotalPaddingRight() { return cpr(); }
+    public int getTotalPaddingTop() { return cpt() + (mLines.isEmpty() ? 0 : textTop()); }
+    public int getTotalPaddingBottom() { return cpb(); }
+    public int getTotalPaddingStart() { return cpl(); }
+    public int getTotalPaddingEnd() { return cpr(); }
+    public int getCompoundDrawablePadding() { return mDrawablePadding; }
+    public void setCompoundDrawablePadding(int pad) { mDrawablePadding = pad; textChanged(); }
+
+    public void setCompoundDrawables(Drawable left, Drawable top, Drawable right, Drawable bottom) {
+        Drawable[] d = {left, top, right, bottom};
+        for (int i = 0; i < 4; i++) {
+            if (mCompound[i] != null) mCompound[i].setCallback(null);
+            mCompound[i] = d[i];
+            if (d[i] != null) {
+                d[i].setCallback(this);
+                if (mCompoundTint != null) d[i].setTintList(mCompoundTint);
+                if (d[i].isStateful()) d[i].setState(getDrawableState());
+            }
+        }
+        textChanged();
+    }
+
+    public void setCompoundDrawablesRelative(Drawable start, Drawable top, Drawable end, Drawable bottom) {
+        setCompoundDrawables(start, top, end, bottom);
+    }
+
+    public void setCompoundDrawablesWithIntrinsicBounds(Drawable left, Drawable top, Drawable right, Drawable bottom) {
+        for (Drawable d : new Drawable[] {left, top, right, bottom}) {
+            if (d != null) d.setBounds(0, 0, Math.max(0, d.getIntrinsicWidth()), Math.max(0, d.getIntrinsicHeight()));
+        }
+        setCompoundDrawables(left, top, right, bottom);
+    }
+
+    public void setCompoundDrawablesWithIntrinsicBounds(int left, int top, int right, int bottom) {
+        setCompoundDrawablesWithIntrinsicBounds(res(left), res(top), res(right), res(bottom));
+    }
+
+    public void setCompoundDrawablesRelativeWithIntrinsicBounds(Drawable start, Drawable top, Drawable end, Drawable bottom) {
+        setCompoundDrawablesWithIntrinsicBounds(start, top, end, bottom);
+    }
+
+    public void setCompoundDrawablesRelativeWithIntrinsicBounds(int start, int top, int end, int bottom) {
+        setCompoundDrawablesWithIntrinsicBounds(start, top, end, bottom);
+    }
+
+    private Drawable res(int id) { return id == 0 ? null : getContext().getDrawable(id); }
+    public Drawable[] getCompoundDrawables() { return mCompound.clone(); }
+    public Drawable[] getCompoundDrawablesRelative() { return mCompound.clone(); }
+
+    public void setCompoundDrawableTintList(ColorStateList tint) {
+        mCompoundTint = tint;
+        for (Drawable d : mCompound) if (d != null) d.setTintList(tint);
+        invalidate();
+    }
+
+    public ColorStateList getCompoundDrawableTintList() { return mCompoundTint; }
+    public void setCompoundDrawableTintMode(android.graphics.PorterDuff.Mode tintMode) {}
+    public android.graphics.PorterDuff.Mode getCompoundDrawableTintMode() { return null; }
+
+    private void drawCompound(Canvas canvas) {
+        int w = getWidth(), h = getHeight();
+        int vspace = h - mPaddingTop - mPaddingBottom;
+        int hspace = w - mPaddingLeft - mPaddingRight;
+        for (int i = 0; i < 4; i++) {
+            Drawable d = mCompound[i];
+            if (d == null) continue;
+            android.graphics.Rect b = d.getBounds();
+            int dx, dy;
+            switch (i) {
+                case 0: dx = mPaddingLeft; dy = mPaddingTop + (vspace - b.height()) / 2; break;
+                case 1: dx = mPaddingLeft + (hspace - b.width()) / 2; dy = mPaddingTop; break;
+                case 2: dx = w - mPaddingRight - b.width(); dy = mPaddingTop + (vspace - b.height()) / 2; break;
+                default: dx = mPaddingLeft + (hspace - b.width()) / 2; dy = h - mPaddingBottom - b.height(); break;
+            }
+            canvas.save();
+            canvas.translate(dx - b.left, dy - b.top);
+            d.draw(canvas);
+            canvas.restore();
+        }
+    }
+
+    public void setTransformationMethod(TransformationMethod method) { mTransformation = method; textChanged(); }
+    public final TransformationMethod getTransformationMethod() { return mTransformation; }
+
+    public void setFilters(InputFilter[] filters) {
+        mFilters = filters == null ? new InputFilter[0] : filters.clone();
+        if (mText instanceof Editable) ((Editable) mText).setFilters(mFilters);
+    }
+
+    public InputFilter[] getFilters() { return mFilters; }
+    public void setEllipsize(TextUtils.TruncateAt where) { mEllipsize = where; textChanged(); }
+    public TextUtils.TruncateAt getEllipsize() { return mEllipsize; }
+    public void setKeyListener(KeyListener input) { mKeyListener = input; if (input != null) mInputType = input.getInputType(); }
+    public final KeyListener getKeyListener() { return mKeyListener; }
+    public final void setEditableFactory(Editable.Factory factory) { mEditableFactory = factory; }
+    public final void setSpannableFactory(android.text.Spannable.Factory factory) {}
+    public void setRawInputType(int type) { mInputType = type; }
+    public void setCustomSelectionActionModeCallback(ActionMode.Callback actionModeCallback) { mSelectionCallback = actionModeCallback; }
+    public ActionMode.Callback getCustomSelectionActionModeCallback() { return mSelectionCallback; }
+    public void setCustomInsertionActionModeCallback(ActionMode.Callback actionModeCallback) {}
+    public void beginBatchEdit() { mBatchEdit++; }
+    public void endBatchEdit() { if (mBatchEdit > 0) mBatchEdit--; }
+    public float getLineSpacingExtra() { return mSpacingAdd; }
+    public float getLineSpacingMultiplier() { return mSpacingMult; }
+    public boolean getIncludeFontPadding() { return true; }
+    public boolean getLinksClickable() { return true; }
+    public final void setLinkTextColor(ColorStateList colors) { mLinkTextColor = colors; }
+    public int getBreakStrategy() { return android.text.Layout.BREAK_STRATEGY_SIMPLE; }
+    public void setBreakStrategy(int breakStrategy) {}
+    public int getHyphenationFrequency() { return android.text.Layout.HYPHENATION_FREQUENCY_NONE; }
+    public void setHyphenationFrequency(int hyphenationFrequency) {}
+    public int getJustificationMode() { return 0; }
+    public void setJustificationMode(int justificationMode) {}
+    public java.util.Locale getTextLocale() { return mPaint.getTextLocale(); }
+    public void setTextLocale(java.util.Locale locale) {}
+    public android.os.LocaleList getTextLocales() { return mPaint.getTextLocales(); }
+    public void setTextLocales(android.os.LocaleList locales) {}
+    public android.text.TextDirectionHeuristic getTextDirectionHeuristic() { return android.text.TextDirectionHeuristics.FIRSTSTRONG_LTR; }
+    public int getTextDirection() { return 0; }
+    public boolean isHorizontallyScrollable() { return false; }
+    public void setFirstBaselineToTopHeight(int firstBaselineToTopHeight) {}
+    public void setLastBaselineToBottomHeight(int lastBaselineToBottomHeight) {}
+    public int getFirstBaselineToTopHeight() { return getBaseline(); }
+    public int getLastBaselineToBottomHeight() { return 0; }
+    public void setLineHeight(int lineHeight) {
+        float natural = mPaint.getFontMetrics(null);
+        if (lineHeight != Math.round(natural)) setLineSpacing(lineHeight - natural, 1f);
+    }
+    public boolean setFontVariationSettings(String fontVariationSettings) { return false; }
+    public void setLetterSpacing(float letterSpacing) {}
+    public float getLetterSpacing() { return 0f; }
+    public void setTextScaleX(float size) {}
+    public float getTextScaleX() { return 1f; }
+    public void setElegantTextHeight(boolean elegant) {}
+    public void setFontFeatureSettings(String fontFeatureSettings) {}
+    public void setAutoSizeTextTypeWithDefaults(int autoSizeTextType) {}
+    public void setAutoSizeTextTypeUniformWithConfiguration(int min, int max, int step, int unit) {}
+    public void setAutoSizeTextTypeUniformWithPresetSizes(int[] presetSizes, int unit) {}
+    public int getAutoSizeTextType() { return 0; }
+    public int getAutoSizeStepGranularity() { return -1; }
+    public int getAutoSizeMinTextSize() { return -1; }
+    public int getAutoSizeMaxTextSize() { return -1; }
+    public int[] getAutoSizeTextAvailableSizes() { return new int[0]; }
+    public android.text.PrecomputedText.Params getTextMetricsParams() { return new android.text.PrecomputedText.Params(mPaint); }
+    public void setTextMetricsParams(android.text.PrecomputedText.Params params) {}
+    public android.view.textclassifier.TextClassifier getTextClassifier() { return android.view.textclassifier.TextClassifier.NO_OP; }
+    public void setTextClassifier(android.view.textclassifier.TextClassifier textClassifier) {}
+    public boolean onDragEvent(android.view.DragEvent event) { return false; }
+    public boolean isTextSelectable() { return false; }
+    public boolean isSuggestionsEnabled() { return false; }
+    public boolean didTouchFocusSelect() { return false; }
+    public void setSelectAllOnFocus(boolean selectAllOnFocus) {}
+    public void setShowSoftInputOnFocus(boolean show) {}
+    public void setHorizontallyScrolling(boolean whether, int unused) {}
+    public void setMaxEms(int maxEms) {}
+    public void setMinEms(int minEms) {}
+    public void setEms(int ems) {}
+    public void setMaxWidth(int maxPixels) { mMaxWidthPx = maxPixels; textChanged(); }
+    public int getMaxWidth() { return mMaxWidthPx; }
+    public void setMinWidth(int minPixels) { setMinimumWidth(minPixels); }
+    public void setMaxHeight(int maxPixels) {}
+    public void setMinHeight(int minPixels) { setMinimumHeight(minPixels); }
+    private int mMaxWidthPx = Integer.MAX_VALUE;
+
+    /** Called after the text changes (subclasses override; AppCompat does). */
+    protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {}
+
+    /** Cut, copy, paste and select-all from a menu (android.R.id.cut/copy/paste/selectAll). */
+    public boolean onTextContextMenuItem(int id) {
+        switch (id) {
+            case 0x01020020: return clipboardCommand(KeyEvent.KEYCODE_A + ('x' - 'a'));
+            case 0x01020021: return clipboardCommand(KeyEvent.KEYCODE_A + ('c' - 'a'));
+            case 0x01020022: return clipboardCommand(KeyEvent.KEYCODE_A + ('v' - 'a'));
+            case 0x0102001f: setCursor(mText.length()); return true;
+            default: return false;
+        }
+    }
+
+    /** The current lines as a Layout (null before the first measure). */
+    public final android.text.Layout getLayout() {
+        if (mLines.isEmpty() && mLayoutWidth < 0) return null;
+        int[][] lines = mLines.toArray(new int[0][]);
+        android.text.Layout.Alignment align;
+        switch (Gravity.getAbsoluteGravity(mGravity, 0) & Gravity.HORIZONTAL_GRAVITY_MASK) {
+            case Gravity.CENTER_HORIZONTAL: align = android.text.Layout.Alignment.ALIGN_CENTER; break;
+            case Gravity.RIGHT: align = android.text.Layout.Alignment.ALIGN_OPPOSITE; break;
+            default: align = android.text.Layout.Alignment.ALIGN_NORMAL; break;
+        }
+        return android.text.StaticLayout.ofLines(mDisplay, mPaint, Math.max(0, mLayoutWidth), align, lines,
+                mSpacingMult, mSpacingAdd);
+    }
+
     // ---------------------------------------------------------------- selection (a caret)
 
     public int getSelectionStart() { return mEditable ? mCursor : -1; }
@@ -492,6 +737,9 @@ public class TextView extends View {
 
     private String displayText(CharSequence source) {
         String s = source.toString();
+        if (mTransformation != null && source == mText) {
+            return mTransformation.getTransformation(source, this).toString();
+        }
         if (mEditable && isPassword() && source == mText) {
             char[] dots = new char[s.length()];
             java.util.Arrays.fill(dots, '•');
@@ -565,8 +813,8 @@ public class TextView extends View {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int hPad = mPaddingLeft + mPaddingRight;
-        int vPad = mPaddingTop + mPaddingBottom;
+        int hPad = cpl() + cpr();
+        int vPad = cpt() + cpb();
         int widthMode = MeasureSpec.getMode(widthMeasureSpec);
         int widthSize = MeasureSpec.getSize(widthMeasureSpec);
         int maxTextWidth = widthMode == MeasureSpec.UNSPECIFIED ? 0 : Math.max(1, widthSize - hPad);
@@ -590,20 +838,20 @@ public class TextView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        if (w - mPaddingLeft - mPaddingRight != mLayoutWidth) {
-            breakLines(mSingleLine ? 0 : Math.max(1, w - mPaddingLeft - mPaddingRight));
-            mLayoutWidth = w - mPaddingLeft - mPaddingRight;
+        if (w - cpl() - cpr() != mLayoutWidth) {
+            breakLines(mSingleLine ? 0 : Math.max(1, w - cpl() - cpr()));
+            mLayoutWidth = w - cpl() - cpr();
         }
     }
 
     @Override
     public int getBaseline() {
         Paint.FontMetrics fm = mPaint.getFontMetrics();
-        return mPaddingTop + textTop() + Math.round(-fm.ascent);
+        return cpt() + textTop() + Math.round(-fm.ascent);
     }
 
     private int textTop() {
-        int space = getHeight() - mPaddingTop - mPaddingBottom;
+        int space = getHeight() - cpt() - cpb();
         int block = (int) Math.ceil(lineHeight() * Math.max(1, mLines.size()));
         return Gravity.offsetY(mGravity, space, block);
     }
@@ -617,24 +865,25 @@ public class TextView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         if (mLayoutWidth < 0) {
-            breakLines(mSingleLine ? 0 : Math.max(1, getWidth() - mPaddingLeft - mPaddingRight));
+            breakLines(mSingleLine ? 0 : Math.max(1, getWidth() - cpl() - cpr()));
         }
+        drawCompound(canvas);
         boolean showHint = mText.length() == 0 && mHint != null;
         mPaint.setColor(showHint ? mCurHintTextColor : mCurTextColor);
         Paint.FontMetrics fm = mPaint.getFontMetrics();
         float lh = lineHeight();
-        int space = getWidth() - mPaddingLeft - mPaddingRight;
-        float baseline = mPaddingTop + textTop() - fm.ascent;
+        int space = getWidth() - cpl() - cpr();
+        float baseline = cpt() + textTop() - fm.ascent;
         boolean clip = mEditable && mSingleLine;
         if (clip) {
             canvas.save();
-            canvas.clipRect(mPaddingLeft, 0, getWidth() - mPaddingRight, getHeight());
+            canvas.clipRect(cpl(), 0, getWidth() - cpr(), getHeight());
             keepCursorVisible(space);
         }
         for (int[] line : mLines) {
             String text = mDisplay.substring(line[0], line[1]);
             float w = mPaint.measureText(text);
-            float x = mPaddingLeft + (clip ? -mScrollTextX : Gravity.offsetX(mGravity, space, (int) Math.ceil(w)));
+            float x = cpl() + (clip ? -mScrollTextX : Gravity.offsetX(mGravity, space, (int) Math.ceil(w)));
             canvas.drawText(text, x, baseline, mPaint);
             baseline += lh;
         }
@@ -683,8 +932,8 @@ public class TextView extends View {
         } else if (!clip) {
             lineLeft = Gravity.offsetX(mGravity, space, 0);
         }
-        float x = mPaddingLeft + lineLeft + cursorX() - (clip ? mScrollTextX : 0);
-        float top = mPaddingTop + textTop() + lh * lineIndex;
+        float x = cpl() + lineLeft + cursorX() - (clip ? mScrollTextX : 0);
+        float top = cpt() + textTop() + lh * lineIndex;
         Paint p = new Paint();
         p.setColor(mCursorColor != 0 ? mCursorColor : mCurTextColor);
         canvas.drawRect(x, top, x + cursorWidth(), top + (fm.descent - fm.ascent), p);
@@ -714,11 +963,11 @@ public class TextView extends View {
 
     private int offsetForPosition(float x, float y) {
         if (mText.length() == 0 || mLines.isEmpty()) return 0;
-        int line = (int) ((y - mPaddingTop - textTop()) / lineHeight());
+        int line = (int) ((y - cpt() - textTop()) / lineHeight());
         line = Math.max(0, Math.min(mLines.size() - 1, line));
         int[] l = mLines.get(line);
-        int space = getWidth() - mPaddingLeft - mPaddingRight;
-        float left = mPaddingLeft + (mEditable && mSingleLine ? -mScrollTextX
+        int space = getWidth() - cpl() - cpr();
+        float left = cpl() + (mEditable && mSingleLine ? -mScrollTextX
                 : Gravity.offsetX(mGravity, space, (int) Math.ceil(width(l[0], l[1]))));
         float tx = x - left;
         int best = l[0];

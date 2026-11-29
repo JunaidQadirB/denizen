@@ -65,6 +65,8 @@ public class KeyEvent {
     public final int getAction() { return action; }
     public final int getKeyCode() { return keyCode; }
     public final int getMetaState() { return metaState; }
+    /** The meta state without the lock and sym/function keys, as Android's getModifiers. */
+    public final int getModifiers() { return metaState & ~(META_CAPS_LOCK_ON | META_NUM_LOCK_ON | META_SCROLL_LOCK_ON | META_SYM_ON | META_FUNCTION_ON); }
     public int getUnicodeChar() { return unicodeChar; }
     public int getUnicodeChar(int metaState) { return unicodeChar; }
     public final long getDownTime() { return downTime; }
@@ -78,14 +80,73 @@ public class KeyEvent {
     public final boolean isTracking() { return false; }
     public final void startTracking() {}
 
-    /** Delivers this event to a Callback, as Android's KeyEvent.dispatch. */
-    public final boolean dispatch(Callback receiver, Object state, Object target) {
-        return action == ACTION_DOWN ? receiver.onKeyDown(keyCode, this)
-                : receiver.onKeyUp(keyCode, this);
+    public static final int FLAG_SOFT_KEYBOARD = 0x2;
+    public static final int FLAG_FROM_SYSTEM = 0x8;
+    public static final int FLAG_LONG_PRESS = 0x80;
+    public static final int FLAG_CANCELED = 0x20;
+    public static final int META_SHIFT_MASK = 0xc1;
+    public static final int META_ALT_MASK = 0x32;
+    public static final int META_CTRL_MASK = 0x7000;
+    public static final int META_META_MASK = 0x70000;
+    public static final int META_FUNCTION_ON = 0x8;
+    public static final int META_SYM_ON = 0x4;
+    public static final int META_CAPS_LOCK_ON = 0x100000;
+    public static final int META_NUM_LOCK_ON = 0x200000;
+    public static final int META_SCROLL_LOCK_ON = 0x400000;
+    public static final int KEYCODE_MENU = 82;
+    public static final int KEYCODE_SEARCH = 84;
+    public static final int KEYCODE_HOME = 3;
+    public static final int KEYCODE_DPAD_CENTER = 23;
+    public static final int KEYCODE_VOLUME_UP = 24;
+    public static final int KEYCODE_VOLUME_DOWN = 25;
+    public static final int KEYCODE_PAGE_UP = 92;
+    public static final int KEYCODE_PAGE_DOWN = 93;
+    private static final int MODIFIER_MASK = META_SHIFT_MASK | META_ALT_MASK | META_CTRL_MASK
+            | META_META_MASK | META_FUNCTION_ON | META_SYM_ON;
+
+    /** Tracks long presses across a key's down and up. */
+    public static class DispatcherState {
+        public void reset() {}
+        public void reset(Object target) {}
+        public void startTracking(KeyEvent event, Object target) {}
+        public boolean isTracking(KeyEvent event) { return false; }
+        public void performedLongPress(KeyEvent event) {}
+        public void handleUpEvent(KeyEvent event) {}
     }
 
+    public final int getDeviceId() { return KeyCharacterMap.VIRTUAL_KEYBOARD; }
+    public final int getSource() { return InputDevice.SOURCE_KEYBOARD; }
+    public final int getFlags() { return 0; }
+    public final int getScanCode() { return 0; }
+    public final boolean isSystem() { return keyCode == KEYCODE_BACK || keyCode == KEYCODE_HOME || keyCode == KEYCODE_MENU; }
+    public final boolean isLongPress() { return false; }
+    public final boolean hasNoModifiers() { return metaStateHasNoModifiers(metaState); }
+    public final boolean hasModifiers(int modifiers) { return metaStateHasModifiers(metaState, modifiers); }
+    public final KeyCharacterMap getKeyCharacterMap() { return KeyCharacterMap.load(getDeviceId()); }
+    public boolean isPrintingKey() { return unicodeChar != 0; }
+    public final boolean isCapsLockOn() { return (metaState & META_CAPS_LOCK_ON) != 0; }
+    public String getCharacters() { return null; }
+    public char getDisplayLabel() { return (char) unicodeChar; }
+    public static boolean metaStateHasNoModifiers(int metaState) { return (metaState & MODIFIER_MASK) == 0; }
+
+    public static boolean metaStateHasModifiers(int metaState, int modifiers) {
+        return (metaState & MODIFIER_MASK) == (modifiers & MODIFIER_MASK);
+    }
+
+    public static int normalizeMetaState(int metaState) { return metaState; }
+    public static boolean isModifierKey(int keyCode) { return keyCode >= 57 && keyCode <= 60 || keyCode == 113 || keyCode == 114 || keyCode == 117 || keyCode == 118; }
+    public static KeyEvent changeAction(KeyEvent event, int action) {
+        return new KeyEvent(event.downTime, event.eventTime, action, event.keyCode, 0, event.metaState, event.unicodeChar);
+    }
+
+    public final boolean dispatch(Callback receiver, DispatcherState state, Object target) {
+        return dispatch(receiver);
+    }
+
+    /** Delivers this event to a Callback, as Android's KeyEvent.dispatch. */
     public final boolean dispatch(Callback receiver) {
-        return dispatch(receiver, null, null);
+        return action == ACTION_DOWN ? receiver.onKeyDown(keyCode, this)
+                : receiver.onKeyUp(keyCode, this);
     }
 
     @Override

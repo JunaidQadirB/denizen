@@ -146,7 +146,7 @@ public class ScrollView extends FrameLayout {
                 mDragging = false;
                 return false;
             case MotionEvent.ACTION_MOVE:
-                if (!mDragging && Math.abs(ev.getY() - mDownY) > touchSlop() && scrollRange() > 0) {
+                if (!mDragging && Math.abs(ev.getY() - mDownY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop() && scrollRange() > 0) {
                     mDragging = true;
                     mLastY = ev.getY();
                 }

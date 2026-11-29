@@ -6,17 +6,19 @@ import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.util.TypedValue;
 import java.io.IOException;
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
 /**
  * A <shape>: rectangle (optionally rounded), oval or line, with a solid fill
- * (a color or color state list), a stroke, padding and a size. Gradients are
- * drawn with their start color (a solid approximation for now).
+ * (a color or color state list) or a linear or radial gradient, a stroke,
+ * padding and a size. Sweep gradients draw as linear ones.
  */
 public class GradientDrawable extends Drawable {
     public static final int RECTANGLE = 0;
@@ -35,7 +37,118 @@ public class GradientDrawable extends Drawable {
     private final Paint paint = new Paint();
     private final RectF rect = new RectF();
 
+    public static final int LINEAR_GRADIENT = 0;
+    public static final int RADIAL_GRADIENT = 1;
+    public static final int SWEEP_GRADIENT = 2;
+
+    /** The direction of a linear gradient. */
+    public enum Orientation { TOP_BOTTOM, TR_BL, RIGHT_LEFT, BR_TL, BOTTOM_TOP, BL_TR, LEFT_RIGHT, TL_BR }
+
+    private int[] gradientColors;  // null: no gradient
+    private static final int[] GRADIENT_ATTRS = gradientAttrs();
+
+    private static int[] gradientAttrs() {
+        int[] a = {Attrs.startColor, Attrs.endColor, Attrs.centerColor, Attrs.type, Attrs.angle, Attrs.centerX,
+                Attrs.centerY, Attrs.gradientRadius};
+        java.util.Arrays.sort(a);
+        return a;
+    }
+
+    private static int gat(int attr) { return java.util.Arrays.binarySearch(GRADIENT_ATTRS, attr); }
+
+    private static float fraction(TypedArray a, int index, float def) {
+        TypedValue tv = a.peekValue(index);
+        if (tv == null) return def;
+        return tv.type == TypedValue.TYPE_FRACTION ? tv.getFraction(1f, 1f) : tv.getFloat();
+    }
+    private int gradientType = LINEAR_GRADIENT;
+    private Orientation orientation = Orientation.TOP_BOTTOM;
+    private float gradientCenterX = 0.5f;
+    private float gradientCenterY = 0.5f;
+    private float gradientRadius = 0.5f;
+    private boolean gradientRadiusFraction = true;
+
+    public GradientDrawable(Orientation orientation, int[] colors) {
+        this.orientation = orientation;
+        setColors(colors);
+    }
+
+    public void setColors(int[] colors) { gradientColors = colors == null ? null : colors.clone(); invalidateSelf(); }
+    public int[] getColors() { return gradientColors == null ? null : gradientColors.clone(); }
+    public void setGradientType(int type) { gradientType = type; invalidateSelf(); }
+    public int getGradientType() { return gradientType; }
+    public void setOrientation(Orientation o) { orientation = o; invalidateSelf(); }
+    public Orientation getOrientation() { return orientation; }
+    public void setGradientCenter(float x, float y) { gradientCenterX = x; gradientCenterY = y; invalidateSelf(); }
+    public void setGradientRadius(float r) { gradientRadius = r; gradientRadiusFraction = false; invalidateSelf(); }
+    public int getShape() { return shape; }
+    public ColorStateList getColor() { return solid; }
+
+    /** Android's angle-to-orientation: 0 is left to right, counting counter-clockwise in 45 degree steps. */
+    private static Orientation orientationFor(int angle) {
+        switch (((angle % 360) + 360) % 360) {
+            case 0: return Orientation.LEFT_RIGHT;
+            case 45: return Orientation.BL_TR;
+            case 90: return Orientation.BOTTOM_TOP;
+            case 135: return Orientation.BR_TL;
+            case 180: return Orientation.RIGHT_LEFT;
+            case 225: return Orientation.TR_BL;
+            case 270: return Orientation.TOP_BOTTOM;
+            default: return Orientation.TL_BR;
+        }
+    }
+
+    private void drawGradient(Canvas canvas) {
+        Path clip = new Path();
+        if (shape == OVAL) {
+            clip.addOval(rect, Path.Direction.CW);
+        } else {
+            float r = Math.min(radius, Math.min(rect.width(), rect.height()) / 2);
+            clip.addRoundRect(rect, r, r, Path.Direction.CW);
+        }
+        int[] colors = gradientColors.clone();
+        for (int i = 0; i < colors.length; i++) colors[i] = modulateAlpha(colors[i], getAlpha());
+        canvas.save();
+        canvas.clipPath(clip);
+        RectF b = rect;
+        if (gradientType == RADIAL_GRADIENT) {
+            float rad = gradientRadiusFraction ? gradientRadius * Math.min(b.width(), b.height()) : gradientRadius;
+            canvas.drawGradient(1, b.left + b.width() * gradientCenterX, b.top + b.height() * gradientCenterY, 0, 0, rad,
+                    colors, null);
+        } else {
+            float x0, y0, x1, y1;
+            switch (orientation) {
+                case TOP_BOTTOM: x0 = b.left; y0 = b.top; x1 = x0; y1 = b.bottom; break;
+                case TR_BL: x0 = b.right; y0 = b.top; x1 = b.left; y1 = b.bottom; break;
+                case RIGHT_LEFT: x0 = b.right; y0 = b.top; x1 = b.left; y1 = y0; break;
+                case BR_TL: x0 = b.right; y0 = b.bottom; x1 = b.left; y1 = b.top; break;
+                case BOTTOM_TOP: x0 = b.left; y0 = b.bottom; x1 = x0; y1 = b.top; break;
+                case BL_TR: x0 = b.left; y0 = b.bottom; x1 = b.right; y1 = b.top; break;
+                case LEFT_RIGHT: x0 = b.left; y0 = b.top; x1 = b.right; y1 = y0; break;
+                default: x0 = b.left; y0 = b.top; x1 = b.right; y1 = b.bottom; break;
+            }
+            canvas.drawGradient(0, x0, y0, x1, y1, 0, colors, null);
+        }
+        canvas.restore();
+    }
+
     public GradientDrawable() {}
+
+    private ColorStateList tint;
+
+    @Override
+    public void setTintList(ColorStateList tint) {
+        this.tint = tint;
+        invalidateSelf();
+    }
+
+    /** SRC_IN tint: the tint color with the source alpha (Android's default tint mode). */
+    private int tinted(int color, int[] state) {
+        if (tint == null) return color;
+        int t = tint.getColorForState(state, tint.getDefaultColor());
+        int alpha = ((t >>> 24) * (color >>> 24)) / 255;
+        return (alpha << 24) | (t & 0xffffff);
+    }
 
     public void setShape(int shape) { this.shape = shape; invalidateSelf(); }
     public void setColor(int argb) { solid = ColorStateList.valueOf(argb); invalidateSelf(); }
@@ -68,7 +181,8 @@ public class GradientDrawable extends Drawable {
 
     @Override
     public boolean isStateful() {
-        return (solid != null && solid.isStateful()) || (stroke != null && stroke.isStateful());
+        return (solid != null && solid.isStateful()) || (stroke != null && stroke.isStateful())
+                || (tint != null && tint.isStateful());
     }
 
     @Override
@@ -82,15 +196,19 @@ public class GradientDrawable extends Drawable {
         float inset = strokeWidth / 2f;
         rect.set(b.left + inset, b.top + inset, b.right - inset, b.bottom - inset);
         int[] state = getState();
-        if (solid != null && shape != LINE) {
+        if (gradientColors != null && gradientColors.length >= 2 && shape != LINE && tint == null) {
+            drawGradient(canvas);
+        } else if ((solid != null || (tint != null && gradientColors != null)) && shape != LINE) {
+            // A tinted gradient draws as its tint (SRC_IN keeps only the alpha, taken from the start color).
+            int fill = solid != null ? solid.getColorForState(state, solid.getDefaultColor()) : gradientColors[0];
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(modulateAlpha(solid.getColorForState(state, solid.getDefaultColor()), getAlpha()));
+            paint.setColor(modulateAlpha(tinted(fill, state), getAlpha()));
             drawShape(canvas);
         }
         if (stroke != null && strokeWidth > 0) {
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(strokeWidth);
-            paint.setColor(modulateAlpha(stroke.getColorForState(state, stroke.getDefaultColor()), getAlpha()));
+            paint.setColor(modulateAlpha(tinted(stroke.getColorForState(state, stroke.getDefaultColor()), state), getAlpha()));
             if (shape == LINE) {
                 float y = b.exactCenterY();
                 canvas.drawLine(b.left, y, b.right, y, paint);
@@ -112,8 +230,12 @@ public class GradientDrawable extends Drawable {
     @Override
     public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs, Resources.Theme theme)
             throws XmlPullParserException, IOException {
-        TypedArray a = obtain(r, theme, attrs, new int[] {Attrs.shape});
-        shape = a.getInt(0, RECTANGLE);
+        int[] rootAttrs = {Attrs.shape, Attrs.tint};
+        java.util.Arrays.sort(rootAttrs);
+        TypedArray a = obtain(r, theme, attrs, rootAttrs);
+        shape = a.getInt(java.util.Arrays.binarySearch(rootAttrs, Attrs.shape), RECTANGLE);
+        ColorStateList tintList = a.getColorStateList(java.util.Arrays.binarySearch(rootAttrs, Attrs.tint));
+        if (tintList != null) tint = tintList;
         int depth = parser.getDepth();
         int type;
         while ((type = parser.next()) != XmlPullParser.END_DOCUMENT
@@ -128,10 +250,21 @@ public class GradientDrawable extends Drawable {
                     break;
                 }
                 case "gradient": {
-                    // Sorted: startColor, endColor, centerColor.
-                    TypedArray g = obtain(r, theme, attrs,
-                            new int[] {Attrs.startColor, Attrs.endColor, Attrs.centerColor});
-                    solid = ColorStateList.valueOf(g.getColor(0, g.getColor(1, 0)));
+                    TypedArray g = obtain(r, theme, attrs, GRADIENT_ATTRS);
+                    int start = g.getColor(gat(Attrs.startColor), 0);
+                    int end = g.getColor(gat(Attrs.endColor), 0);
+                    gradientColors = g.hasValue(gat(Attrs.centerColor))
+                            ? new int[] {start, g.getColor(gat(Attrs.centerColor), 0), end} : new int[] {start, end};
+                    gradientType = g.getInt(gat(Attrs.type), LINEAR_GRADIENT);
+                    orientation = orientationFor((int) g.getFloat(gat(Attrs.angle), 0));
+                    gradientCenterX = fraction(g, gat(Attrs.centerX), 0.5f);
+                    gradientCenterY = fraction(g, gat(Attrs.centerY), 0.5f);
+                    TypedValue tv = g.peekValue(gat(Attrs.gradientRadius));
+                    if (tv != null) {
+                        gradientRadiusFraction = tv.type == TypedValue.TYPE_FRACTION;
+                        gradientRadius = gradientRadiusFraction ? tv.getFraction(1f, 1f)
+                                : tv.type == TypedValue.TYPE_DIMENSION ? tv.getDimension(r.getDisplayMetrics()) : tv.getFloat();
+                    }
                     break;
                 }
                 case "stroke": {

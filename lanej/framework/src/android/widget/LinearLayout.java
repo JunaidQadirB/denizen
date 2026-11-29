@@ -150,7 +150,12 @@ public class LinearLayout extends ViewGroup {
         }
     }
 
-    /** Android's measureVertical, without baselines and dividers. */
+    /**
+     * Android's measureVertical, without baselines and dividers. Apps targeting
+     * API 24+ get the consistent measurement: 0dp weighted children measured
+     * at their natural height (a wrap_content parent) have that space shared
+     * out again by weight.
+     */
     private void measureVertical(int widthMeasureSpec, int heightMeasureSpec) {
         mTotalLength = 0;
         int maxWidth = 0;
@@ -158,6 +163,8 @@ public class LinearLayout extends ViewGroup {
         boolean allFill = true;
         float totalWeight = 0;
         boolean matchWidth = false;
+        boolean skippedMeasure = false;
+        int consumedExcess = 0;
         int widthMode = MeasureSpec.getMode(widthMeasureSpec);
         int heightMode = MeasureSpec.getMode(heightMeasureSpec);
         int count = getChildCount();
@@ -170,11 +177,15 @@ public class LinearLayout extends ViewGroup {
             if (heightMode == MeasureSpec.EXACTLY && useExcess) {
                 // Measured in the weight pass; only its margins take space now.
                 mTotalLength = Math.max(mTotalLength, mTotalLength + lp.topMargin + lp.bottomMargin);
+                skippedMeasure = true;
             } else {
                 if (useExcess) lp.height = LayoutParams.WRAP_CONTENT;
                 measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec,
                         totalWeight == 0 ? mTotalLength : 0);
-                if (useExcess) lp.height = 0;
+                if (useExcess) {
+                    lp.height = 0;
+                    consumedExcess += child.getMeasuredHeight();
+                }
                 mTotalLength = Math.max(mTotalLength,
                         mTotalLength + child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin);
             }
@@ -189,8 +200,9 @@ public class LinearLayout extends ViewGroup {
         }
         mTotalLength += mPaddingTop + mPaddingBottom;
         int heightSize = resolveSize(Math.max(mTotalLength, getSuggestedMinimumHeight()), heightMeasureSpec);
-        int remaining = heightSize - mTotalLength;
-        if (totalWeight > 0 && remaining != 0) {
+        boolean consistent = !allowInconsistentMeasurement();
+        int remaining = heightSize - mTotalLength + (consistent ? consumedExcess : 0);
+        if (totalWeight > 0 && (skippedMeasure || remaining != 0)) {
             float weightSum = mWeightSum > 0 ? mWeightSum : totalWeight;
             mTotalLength = 0;
             for (int i = 0; i < count; i++) {
@@ -201,7 +213,7 @@ public class LinearLayout extends ViewGroup {
                     int share = (int) (lp.weight * remaining / weightSum);
                     remaining -= share;
                     weightSum -= lp.weight;
-                    int childHeight = lp.height == 0 && heightMode == MeasureSpec.EXACTLY
+                    int childHeight = lp.height == 0 && (consistent || heightMode == MeasureSpec.EXACTLY)
                             ? share : child.getMeasuredHeight() + share;
                     int childWidthSpec = getChildMeasureSpec(widthMeasureSpec,
                             mPaddingLeft + mPaddingRight + lp.leftMargin + lp.rightMargin, lp.width);
@@ -229,6 +241,12 @@ public class LinearLayout extends ViewGroup {
         }
     }
 
+    /** Apps targeting API 23 or lower keep Android's older weighted measurement. */
+    private boolean allowInconsistentMeasurement() {
+        android.content.pm.ApplicationInfo info = getContext().getApplicationInfo();
+        return info != null && info.targetSdkVersion > 0 && info.targetSdkVersion <= 23;
+    }
+
     private void forceUniformWidth(int count, int heightMeasureSpec) {
         int uniform = MeasureSpec.makeMeasureSpec(getMeasuredWidth(), MeasureSpec.EXACTLY);
         for (int i = 0; i < count; i++) {
@@ -244,12 +262,16 @@ public class LinearLayout extends ViewGroup {
         }
     }
 
-    /** Android's measureHorizontal, without baselines and dividers. */
+    /** Android's measureHorizontal, without baselines and dividers (see measureVertical). */
     private void measureHorizontal(int widthMeasureSpec, int heightMeasureSpec) {
         mTotalLength = 0;
         int maxHeight = 0;
+        int altHeight = 0;  // ignoring match_parent children, as Android's alternativeMaxHeight
+        boolean allFill = true;
         float totalWeight = 0;
         boolean matchHeight = false;
+        boolean skippedMeasure = false;
+        int consumedExcess = 0;
         int widthMode = MeasureSpec.getMode(widthMeasureSpec);
         int heightMode = MeasureSpec.getMode(heightMeasureSpec);
         int count = getChildCount();
@@ -261,25 +283,34 @@ public class LinearLayout extends ViewGroup {
             boolean useExcess = lp.width == 0 && lp.weight > 0;
             if (widthMode == MeasureSpec.EXACTLY && useExcess) {
                 mTotalLength += lp.leftMargin + lp.rightMargin;
+                skippedMeasure = true;
             } else {
                 if (useExcess) lp.width = LayoutParams.WRAP_CONTENT;
                 measureChildWithMargins(child, widthMeasureSpec, totalWeight == 0 ? mTotalLength : 0,
                         heightMeasureSpec, 0);
-                if (useExcess) lp.width = 0;
+                if (useExcess) {
+                    lp.width = 0;
+                    consumedExcess += child.getMeasuredWidth();
+                }
                 mTotalLength += child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
             }
-            if (heightMode != MeasureSpec.EXACTLY && lp.height == LayoutParams.MATCH_PARENT) {
-                matchHeight = true;
-            } else {
-                maxHeight = Math.max(maxHeight, child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin);
-            }
+            boolean matchLocally = heightMode != MeasureSpec.EXACTLY && lp.height == LayoutParams.MATCH_PARENT;
+            matchHeight |= matchLocally;
+            allFill &= lp.height == LayoutParams.MATCH_PARENT;
+            int margin = lp.topMargin + lp.bottomMargin;
+            int measured = child.getMeasuredHeight() + margin;
+            maxHeight = Math.max(maxHeight, measured);
+            altHeight = Math.max(altHeight, matchLocally ? margin : measured);
         }
         mTotalLength += mPaddingLeft + mPaddingRight;
         int widthSize = resolveSize(Math.max(mTotalLength, getSuggestedMinimumWidth()), widthMeasureSpec);
-        int remaining = widthSize - mTotalLength;
-        if (totalWeight > 0 && remaining != 0) {
+        boolean consistent = !allowInconsistentMeasurement();
+        int remaining = widthSize - mTotalLength + (consistent ? consumedExcess : 0);
+        if (totalWeight > 0 && (skippedMeasure || remaining != 0)) {
             float weightSum = mWeightSum > 0 ? mWeightSum : totalWeight;
             mTotalLength = 0;
+            maxHeight = 0;
+            altHeight = 0;
             for (int i = 0; i < count; i++) {
                 View child = getChildAt(i);
                 if (child.getVisibility() == GONE) continue;
@@ -288,7 +319,7 @@ public class LinearLayout extends ViewGroup {
                     int share = (int) (lp.weight * remaining / weightSum);
                     remaining -= share;
                     weightSum -= lp.weight;
-                    int childWidth = lp.width == 0 && widthMode == MeasureSpec.EXACTLY
+                    int childWidth = lp.width == 0 && (consistent || widthMode == MeasureSpec.EXACTLY)
                             ? share : child.getMeasuredWidth() + share;
                     int childHeightSpec = getChildMeasureSpec(heightMeasureSpec,
                             mPaddingTop + mPaddingBottom + lp.topMargin + lp.bottomMargin, lp.height);
@@ -296,11 +327,16 @@ public class LinearLayout extends ViewGroup {
                             childHeightSpec);
                 }
                 mTotalLength += child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin;
-                if (!(heightMode != MeasureSpec.EXACTLY && lp.height == LayoutParams.MATCH_PARENT)) {
-                    maxHeight = Math.max(maxHeight, child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin);
-                }
+                boolean matchLocally = heightMode != MeasureSpec.EXACTLY && lp.height == LayoutParams.MATCH_PARENT;
+                int margin = lp.topMargin + lp.bottomMargin;
+                int measured = child.getMeasuredHeight() + margin;
+                maxHeight = Math.max(maxHeight, measured);
+                altHeight = Math.max(altHeight, matchLocally ? margin : measured);
             }
             mTotalLength += mPaddingLeft + mPaddingRight;
+        }
+        if (!allFill && heightMode != MeasureSpec.EXACTLY) {
+            maxHeight = altHeight;
         }
         maxHeight += mPaddingTop + mPaddingBottom;
         maxHeight = Math.max(maxHeight, getSuggestedMinimumHeight());

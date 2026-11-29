@@ -91,6 +91,61 @@ public abstract class Drawable {
     public int getOpacity() { return -3; }  // PixelFormat.TRANSLUCENT
 
     public void setTint(int tint) { setTintList(ColorStateList.valueOf(tint)); }
+
+    private android.graphics.ColorFilter mColorFilter;
+    private int mChangingConfigurations;
+
+    /** A PorterDuff SRC_IN/SRC_ATOP/MULTIPLY filter draws as a tint; other filters are kept, not drawn. */
+    public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+        mColorFilter = colorFilter;
+        if (colorFilter instanceof android.graphics.PorterDuffColorFilter) {
+            setTintList(ColorStateList.valueOf(((android.graphics.PorterDuffColorFilter) colorFilter).getColor()));
+        } else if (colorFilter == null) {
+            setTintList(null);
+        }
+    }
+
+    public void setColorFilter(int color, android.graphics.PorterDuff.Mode mode) {
+        setColorFilter(new android.graphics.PorterDuffColorFilter(color, mode));
+    }
+
+    public android.graphics.ColorFilter getColorFilter() { return mColorFilter; }
+    public void clearColorFilter() { setColorFilter(null); }
+    public void setTintMode(android.graphics.PorterDuff.Mode tintMode) {}
+    public void setChangingConfigurations(int configs) { mChangingConfigurations = configs; }
+    public int getChangingConfigurations() { return mChangingConfigurations; }
+    public void setDither(boolean dither) {}
+    public void setFilterBitmap(boolean filter) {}
+    public boolean isFilterBitmap() { return true; }
+    public void setAutoMirrored(boolean mirrored) {}
+    public boolean isAutoMirrored() { return false; }
+    public void setHotspot(float x, float y) {}
+    public void setHotspotBounds(int left, int top, int right, int bottom) {}
+    public void getHotspotBounds(android.graphics.Rect outRect) { outRect.set(getBounds()); }
+    public boolean setLayoutDirection(int layoutDirection) { return false; }
+    public int getLayoutDirection() { return 0; }
+    public final boolean setLevel(int level) { mLevel = level; return onLevelChange(level); }
+    public final int getLevel() { return mLevel; }
+    protected boolean onLevelChange(int level) { return false; }
+    private int mLevel;
+    public void jumpToCurrentState() {}
+    public boolean canApplyTheme() { return false; }
+    public void applyTheme(Resources.Theme t) {}
+    public void getOutline(android.graphics.Outline outline) { outline.setRect(getBounds()); }
+    public boolean hasFocusStateSpecified() { return false; }
+    public android.graphics.Region getTransparentRegion() { return null; }
+    public android.graphics.Insets getOpticalInsets() { return android.graphics.Insets.NONE; }
+    public void unscheduleSelf(Runnable what) { if (getCallback() != null) getCallback().unscheduleDrawable(this, what); }
+    public void scheduleSelf(Runnable what, long when) { if (getCallback() != null) getCallback().scheduleDrawable(this, what, when); }
+    public final void copyBounds(android.graphics.Rect bounds) { bounds.set(getBounds()); }
+    public static Drawable createFromStream(java.io.InputStream is, String srcName) {
+        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeStream(is);
+        return b == null ? null : new BitmapDrawable(null, b);
+    }
+    public static Drawable createFromPath(String pathName) {
+        android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeFile(pathName);
+        return b == null ? null : new BitmapDrawable(null, b);
+    }
     public void setTintList(ColorStateList tint) {}
 
     public boolean setVisible(boolean visible, boolean restart) {
@@ -137,12 +192,19 @@ public abstract class Drawable {
         Drawable d;
         switch (parser.getName()) {
             case "selector": d = new StateListDrawable(); break;
+            case "animated-selector": d = new StateListDrawable(); break;
+            case "clip": d = new ClipDrawable(); break;
+            case "scale": d = new ScaleDrawable(); break;
+            case "level-list": d = new LevelListDrawable(); break;
+            case "transition": d = new TransitionDrawable(); break;
             case "shape": d = new GradientDrawable(); break;
             case "inset": d = new InsetDrawable(); break;
             case "layer-list": d = new LayerDrawable(); break;
             case "ripple": d = new RippleDrawable(); break;
             case "bitmap": d = new BitmapDrawable(); break;
             case "nine-patch": d = new NinePatchDrawable(); break;
+            case "vector": d = new VectorDrawable(); break;
+            case "animated-vector": d = new AnimatedVectorDrawable(); break;
             case "color": d = new ColorDrawable(); break;
             default:
                 d = new EmptyDrawable(parser.getName());

@@ -51,6 +51,18 @@ public class TypedValue {
     public static final int DENSITY_DEFAULT = 0;
     public static final int DENSITY_NONE = 0xffff;
 
+    public static final int COMPLEX_UNIT_FRACTION = 0;
+    public static final int COMPLEX_UNIT_FRACTION_PARENT = 1;
+
+    /** A fraction value (e.g. 65%) of base, or of pbase for a "%p" fraction. */
+    public static float complexToFraction(int data, float base, float pbase) {
+        switch ((data >> COMPLEX_UNIT_SHIFT) & COMPLEX_UNIT_MASK) {
+            case COMPLEX_UNIT_FRACTION: return complexToFloat(data) * base;
+            case COMPLEX_UNIT_FRACTION_PARENT: return complexToFloat(data) * pbase;
+            default: return 0;
+        }
+    }
+
     public static float complexToFloat(int complex) {
         return (complex & (COMPLEX_MANTISSA_MASK << COMPLEX_MANTISSA_SHIFT))
                 * RADIX_MULTS[(complex >> COMPLEX_RADIX_SHIFT) & COMPLEX_RADIX_MASK];
@@ -80,6 +92,10 @@ public class TypedValue {
         if (value == 0) return 0;
         return value > 0 ? 1 : -1;
     }
+
+    public final float getFloat() { return Float.intBitsToFloat(data); }
+    public float getFraction(float base, float pbase) { return complexToFraction(data, base, pbase); }
+    public int getComplexUnit() { return COMPLEX_UNIT_MASK & (data >> COMPLEX_UNIT_SHIFT); }
 
     public float getDimension(DisplayMetrics metrics) {
         return complexToDimension(data, metrics);

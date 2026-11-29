@@ -98,6 +98,10 @@ public abstract class ViewGroup extends View implements ViewParent {
 
         public void setMarginStart(int start) { leftMargin = start; }
         public void setMarginEnd(int end) { rightMargin = end; }
+        public boolean isMarginRelative() { return false; }
+        public void setLayoutDirection(int layoutDirection) {}
+        public int getLayoutDirection() { return View.LAYOUT_DIRECTION_LTR; }
+        public void resolveLayoutDirection(int layoutDirection) {}
         public int getMarginStart() { return leftMargin; }
         public int getMarginEnd() { return rightMargin; }
     }
@@ -259,7 +263,7 @@ public abstract class ViewGroup extends View implements ViewParent {
     public void setAddStatesFromChildren(boolean addsStates) {}
 
     /** @hide */
-    void childDrawableStateChanged(View child) {}
+    public void childDrawableStateChanged(View child) {}
 
     public View getFocusedChild() {
         for (View child : mChildren) {
@@ -373,18 +377,129 @@ public abstract class ViewGroup extends View implements ViewParent {
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
-        for (View child : mChildren) {
-            if (child.getVisibility() != VISIBLE) {
-                continue;
+        long now = android.os.SystemClock.uptimeMillis();
+        int n = mChildren.size();
+        View[] children = mChildren.toArray(new View[n]);
+        for (int i = 0; i < n; i++) {
+            View child = children[mChildrenDrawingOrder ? getChildDrawingOrder(n, i) : i];
+            if (child.getVisibility() == VISIBLE) {
+                drawChild(canvas, child, now);
             }
-            canvas.save();
-            canvas.translate(child.getLeft() + child.getTranslationX(),
-                    child.getTop() + child.getTranslationY());
-            canvas.clipRect(0, 0, child.getWidth(), child.getHeight());
-            child.draw(canvas);
-            canvas.restore();
         }
     }
+
+    /** Draws one child at its position with its transform, clip and alpha (subclasses override). */
+    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        float alpha = child.getAlpha();
+        if (alpha <= 0f) return false;
+        canvas.save();
+        canvas.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
+        child.applyTransform(canvas);
+        canvas.clipRect(0, 0, child.getWidth(), child.getHeight());
+        if (alpha < 1f) canvas.beginAlphaLayer(alpha);
+        child.draw(canvas);
+        if (alpha < 1f) canvas.endAlphaLayer();
+        canvas.restore();
+        return false;
+    }
+
+    private boolean mChildrenDrawingOrder;
+    private boolean mTransitionGroup;
+    private int mLayoutMode;
+    private android.animation.LayoutTransition mLayoutTransition;
+
+    protected void setChildrenDrawingOrderEnabled(boolean enabled) { mChildrenDrawingOrder = enabled; }
+    protected boolean isChildrenDrawingOrderEnabled() { return mChildrenDrawingOrder; }
+    protected int getChildDrawingOrder(int childCount, int drawingPosition) { return drawingPosition; }
+    public final int getChildDrawingOrder(int drawingPosition) { return getChildDrawingOrder(mChildren.size(), drawingPosition); }
+    public int getLayoutMode() { return mLayoutMode; }
+    public void setLayoutMode(int layoutMode) { mLayoutMode = layoutMode; }
+    public boolean isTransitionGroup() { return mTransitionGroup; }
+    public void setTransitionGroup(boolean isTransitionGroup) { mTransitionGroup = isTransitionGroup; }
+    public android.animation.LayoutTransition getLayoutTransition() { return mLayoutTransition; }
+    public void setLayoutTransition(android.animation.LayoutTransition transition) { mLayoutTransition = transition; }
+    public void startViewTransition(View view) {}
+    public void endViewTransition(View view) {}
+    public int getNestedScrollAxes() { return mNestedScrollAxes; }
+    private int mNestedScrollAxes;
+    public ViewGroupOverlay getOverlay() { return new ViewGroupOverlay(this); }
+    protected boolean fitSystemWindows(Rect insets) { return false; }
+    protected void onConfigurationChanged(android.content.res.Configuration newConfig) {}
+    public boolean onHoverEvent(MotionEvent event) { return false; }
+    public void onRtlPropertiesChanged(int layoutDirection) {}
+    public boolean onRequestSendAccessibilityEvent(View child, android.view.accessibility.AccessibilityEvent event) { return false; }
+
+    protected boolean onRequestFocusInDescendants(int direction, Rect previouslyFocusedRect) {
+        return requestChildFocus(direction);
+    }
+
+    /** Adds without requestLayout (for use inside onLayout/onMeasure). */
+    protected boolean addViewInLayout(View child, int index, LayoutParams params) { return addViewInLayout(child, index, params, false); }
+
+    protected boolean addViewInLayout(View child, int index, LayoutParams params, boolean preventRequestLayout) {
+        if (child.mParent != null) throw new IllegalStateException("The specified child already has a parent.");
+        if (!checkLayoutParams(params)) params = generateLayoutParams(params);
+        child.setLayoutParams(params);
+        attachViewToParent(child, index, params);
+        if (isAttachedToWindow()) child.dispatchAttachedToWindow(true);
+        return true;
+    }
+
+    public void removeViewInLayout(View view) {
+        int i = mChildren.indexOf(view);
+        if (i >= 0) detach(mChildren.remove(i));
+    }
+
+    public void removeViewsInLayout(int start, int count) {
+        for (int i = 0; i < count; i++) detach(mChildren.remove(start));
+    }
+
+    public void removeAllViewsInLayout() {
+        for (View child : mChildren) detach(child);
+        mChildren.clear();
+    }
+
+    /** Links a child without attach callbacks (RecyclerView recycles views this way). */
+    protected void attachViewToParent(View child, int index, LayoutParams params) {
+        child.setLayoutParams(params);
+        if (index < 0 || index > mChildren.size()) mChildren.add(child);
+        else mChildren.add(index, child);
+        child.mParent = this;
+    }
+
+    protected void detachViewFromParent(View child) {
+        if (mChildren.remove(child)) child.mParent = null;
+    }
+
+    protected void detachViewFromParent(int index) {
+        mChildren.remove(index).mParent = null;
+    }
+
+    protected void detachViewsFromParent(int start, int count) {
+        for (int i = 0; i < count; i++) mChildren.remove(start).mParent = null;
+    }
+
+    protected void detachAllViewsFromParent() {
+        for (View c : mChildren) c.mParent = null;
+        mChildren.clear();
+    }
+
+    protected void removeDetachedView(View child, boolean animate) {
+        if (mTouchTarget == child) mTouchTarget = null;
+        child.dispatchAttachedToWindow(false);
+    }
+
+    protected void cleanupLayoutState(View child) {}
+
+    // ---------------------------------------------------------------- nested scrolling (ViewParent)
+
+    @Override public boolean onStartNestedScroll(View child, View target, int nestedScrollAxes) { return false; }
+    @Override public void onNestedScrollAccepted(View child, View target, int axes) { mNestedScrollAxes = axes; }
+    @Override public void onStopNestedScroll(View child) { mNestedScrollAxes = 0; }
+    @Override public void onNestedScroll(View target, int dxConsumed, int dyConsumed, int dxUnconsumed, int dyUnconsumed) {}
+    @Override public void onNestedPreScroll(View target, int dx, int dy, int[] consumed) {}
+    @Override public boolean onNestedFling(View target, float velocityX, float velocityY, boolean consumed) { return false; }
+    @Override public boolean onNestedPreFling(View target, float velocityX, float velocityY) { return false; }
 
     // ---------------------------------------------------------------- touch
 

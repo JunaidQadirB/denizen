@@ -28,6 +28,7 @@
 //     events go through NSWindow sendEvent:, the same path as real input.
 //   AOM_FRAMEWORK_RES=<apk>   framework resources (default <root>/lib/java/res/aom-framework-res.apk)
 //   AOM_TEST_PASTEBOARD=1     the clipboard is a private pasteboard, not the user's
+//   AOM_TEST_NO_OPEN_URL=1    URLs an app opens are logged ("aom-art: open-url <url>"), not opened
 //   AOM_MEM_LOG=1             log footprint and malloc use after every frame
 //   AOM_ART_OPTS=<options>    extra runtime options, space-separated (e.g. -verbose:gc)
 
@@ -294,12 +295,130 @@ void Canvas_drawOval(JNIEnv*, jclass, jlong ctx, jfloat l, jfloat t, jfloat r, j
   CGPathRelease(path);
 }
 
+
+// Fills the current clip with a gradient. type 0: linear (x0,y0)->(x1,y1); 1: radial
+// centered at (x0,y0) with the given radius. colors are ARGB; positions may be null (even spacing).
+void Canvas_drawGradient(JNIEnv* env, jclass, jlong ctx, jint type, jfloat x0, jfloat y0, jfloat x1,
+                         jfloat y1, jfloat radius, jintArray colors, jfloatArray positions) {
+  jsize n = env->GetArrayLength(colors);
+  if (n < 2 || n > 16) return;
+  jint argb[16];
+  env->GetIntArrayRegion(colors, 0, n, argb);
+  CGFloat comps[64];
+  CGFloat locs[16];
+  jfloat pos[16];
+  bool hasPos = positions != nullptr && env->GetArrayLength(positions) == n;
+  if (hasPos) env->GetFloatArrayRegion(positions, 0, n, pos);
+  for (jsize i = 0; i < n; i++) {
+    comps[i * 4 + 0] = ((argb[i] >> 16) & 0xff) / 255.0;
+    comps[i * 4 + 1] = ((argb[i] >> 8) & 0xff) / 255.0;
+    comps[i * 4 + 2] = (argb[i] & 0xff) / 255.0;
+    comps[i * 4 + 3] = ((static_cast<uint32_t>(argb[i]) >> 24) & 0xff) / 255.0;
+    locs[i] = hasPos ? pos[i] : static_cast<CGFloat>(i) / (n - 1);
+  }
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGGradientRef gradient = CGGradientCreateWithColorComponents(space, comps, locs, n);
+  CGColorSpaceRelease(space);
+  if (gradient == nullptr) return;
+  CGGradientDrawingOptions extend = kCGGradientDrawsBeforeStartLocation | kCGGradientDrawsAfterEndLocation;
+  if (type == 1) {
+    CGContextDrawRadialGradient(Ctx(ctx), gradient, CGPointMake(x0, y0), 0, CGPointMake(x0, y0),
+                                radius > 0 ? radius : 1, extend);
+  } else {
+    CGContextDrawLinearGradient(Ctx(ctx), gradient, CGPointMake(x0, y0), CGPointMake(x1, y1), extend);
+  }
+  CGGradientRelease(gradient);
+}
+
 void Canvas_drawLine(JNIEnv*, jclass, jlong ctx, jfloat x0, jfloat y0, jfloat x1, jfloat y1,
                      jint argb, jfloat width) {
   CGMutablePathRef path = CGPathCreateMutable();
   CGPathMoveToPoint(path, nullptr, x0, y0);
   CGPathAddLineToPoint(path, nullptr, x1, y1);
   FillOrStroke(Ctx(ctx), path, argb, 1, width);
+  CGPathRelease(path);
+}
+
+void Canvas_beginLayer(JNIEnv*, jclass, jlong ctx, jfloat alpha) {
+  CGContextSaveGState(Ctx(ctx));
+  CGContextSetAlpha(Ctx(ctx), alpha);
+  CGContextBeginTransparencyLayer(Ctx(ctx), nullptr);
+}
+
+void Canvas_endLayer(JNIEnv*, jclass, jlong ctx) {
+  CGContextEndTransparencyLayer(Ctx(ctx));
+  CGContextRestoreGState(Ctx(ctx));
+}
+
+void Canvas_rotate(JNIEnv*, jclass, jlong ctx, jfloat radians) {
+  CGContextRotateCTM(Ctx(ctx), radians);
+}
+
+void Canvas_concat(JNIEnv*, jclass, jlong ctx, jfloat a, jfloat b, jfloat c, jfloat d, jfloat tx,
+                   jfloat ty) {
+  CGContextConcatCTM(Ctx(ctx), CGAffineTransformMake(a, b, c, d, tx, ty));
+}
+
+// android.graphics.Path's verbs (0 move, 1 line, 2 quad, 3 cubic, 4 close) as a CGPath.
+CGPathRef CreatePath(JNIEnv* env, jintArray verbs, jfloatArray points) {
+  jsize nv = env->GetArrayLength(verbs);
+  jsize np = env->GetArrayLength(points);
+  jint* v = env->GetIntArrayElements(verbs, nullptr);
+  jfloat* p = env->GetFloatArrayElements(points, nullptr);
+  CGMutablePathRef path = CGPathCreateMutable();
+  jsize k = 0;
+  for (jsize i = 0; i < nv; i++) {
+    int need = v[i] == 0 || v[i] == 1 ? 2 : v[i] == 2 ? 4 : v[i] == 3 ? 6 : 0;
+    if (k + need > np) break;
+    switch (v[i]) {
+      case 0: CGPathMoveToPoint(path, nullptr, p[k], p[k + 1]); break;
+      case 1: CGPathAddLineToPoint(path, nullptr, p[k], p[k + 1]); break;
+      case 2: CGPathAddQuadCurveToPoint(path, nullptr, p[k], p[k + 1], p[k + 2], p[k + 3]); break;
+      case 3:
+        CGPathAddCurveToPoint(path, nullptr, p[k], p[k + 1], p[k + 2], p[k + 3], p[k + 4], p[k + 5]);
+        break;
+      case 4: CGPathCloseSubpath(path); break;
+      default: break;
+    }
+    k += need;
+  }
+  env->ReleaseIntArrayElements(verbs, v, JNI_ABORT);
+  env->ReleaseFloatArrayElements(points, p, JNI_ABORT);
+  return path;
+}
+
+void Canvas_clipPath(JNIEnv* env, jclass, jlong ctx, jintArray verbs, jfloatArray points, jint fillType) {
+  CGPathRef path = CreatePath(env, verbs, points);
+  CGContextAddPath(Ctx(ctx), path);
+  if (fillType == 1) CGContextEOClip(Ctx(ctx));
+  else CGContextClip(Ctx(ctx));
+  CGPathRelease(path);
+}
+
+// style: 0 fill, 1 stroke, 2 fill and stroke; cap and join in Paint's enum order.
+void Canvas_drawPath(JNIEnv* env, jclass, jlong ctx, jintArray verbs, jfloatArray points, jint fillType,
+                     jint argb, jint style, jfloat strokeWidth, jint cap, jint join, jfloat miter) {
+  CGContextRef c = Ctx(ctx);
+  CGPathRef path = CreatePath(env, verbs, points);
+  CGColorRef color = CreateColor(argb);
+  if (style != 1) {
+    CGContextAddPath(c, path);
+    CGContextSetFillColorWithColor(c, color);
+    if (fillType == 1) CGContextEOFillPath(c);
+    else CGContextFillPath(c);
+  }
+  if (style != 0) {
+    static const CGLineCap kCaps[] = {kCGLineCapButt, kCGLineCapRound, kCGLineCapSquare};
+    static const CGLineJoin kJoins[] = {kCGLineJoinMiter, kCGLineJoinRound, kCGLineJoinBevel};
+    CGContextAddPath(c, path);
+    CGContextSetStrokeColorWithColor(c, color);
+    CGContextSetLineWidth(c, strokeWidth > 0 ? strokeWidth : 1);
+    CGContextSetLineCap(c, kCaps[cap >= 0 && cap < 3 ? cap : 0]);
+    CGContextSetLineJoin(c, kJoins[join >= 0 && join < 3 ? join : 0]);
+    CGContextSetMiterLimit(c, miter);
+    CGContextStrokePath(c);
+  }
+  CGColorRelease(color);
   CGPathRelease(path);
 }
 
@@ -398,6 +517,92 @@ void Bitmap_release(JNIEnv*, jclass, jlong image) {
     it = cache.erase(it);
   }
   CGImageRelease(img);
+}
+
+// Mutable bitmaps: an sRGB premultiplied-ARGB context, CTM flipped so Java draws y-down.
+jlong Bitmap_createContext(JNIEnv*, jclass, jint w, jint h) {
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef ctx = CGBitmapContextCreate(nullptr, w, h, 8, 0, space,
+                                           kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  CGColorSpaceRelease(space);
+  if (ctx == nullptr) return 0;
+  CGContextClearRect(ctx, CGRectMake(0, 0, w, h));
+  CGContextTranslateCTM(ctx, 0, h);
+  CGContextScaleCTM(ctx, 1, -1);
+  return reinterpret_cast<jlong>(ctx);
+}
+
+void Bitmap_releaseContext(JNIEnv*, jclass, jlong ctx) { CGContextRelease(Ctx(ctx)); }
+
+jlong Bitmap_snapshot(JNIEnv*, jclass, jlong ctx) {
+  return reinterpret_cast<jlong>(CGBitmapContextCreateImage(Ctx(ctx)));
+}
+
+// Unpremultiplied ARGB of a w x h region at (x, y), top-left origin.
+void Bitmap_getPixels(JNIEnv* env, jclass, jlong image, jintArray out, jint x, jint y, jint w, jint h) {
+  CGImageRef img = Img(image);
+  std::vector<uint32_t> px(static_cast<size_t>(w) * h);
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef c = CGBitmapContextCreate(px.data(), w, h, 8, w * 4, space,
+                                         kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  CGColorSpaceRelease(space);
+  if (c == nullptr) return;
+  CGFloat iw = CGImageGetWidth(img), ih = CGImageGetHeight(img);
+  CGContextDrawImage(c, CGRectMake(-x, -(ih - y - h), iw, ih), img);
+  CGContextRelease(c);
+  std::vector<jint> argb(px.size());
+  for (size_t i = 0; i < px.size(); i++) {
+    uint32_t p = px[i];
+    uint32_t a = p >> 24;
+    uint32_t r = (p >> 16) & 0xff, g = (p >> 8) & 0xff, b = p & 0xff;
+    if (a != 0 && a != 255) {
+      r = r * 255 / a;
+      g = g * 255 / a;
+      b = b * 255 / a;
+    }
+    argb[i] = static_cast<jint>((a << 24) | (r << 16) | (g << 8) | b);
+  }
+  env->SetIntArrayRegion(out, 0, static_cast<jsize>(argb.size()), argb.data());
+}
+
+void Bitmap_setPixels(JNIEnv* env, jclass, jlong ctx, jintArray pixels, jint x, jint y, jint w, jint h,
+                      jint height) {
+  CGContextRef c = Ctx(ctx);
+  uint8_t* base = static_cast<uint8_t*>(CGBitmapContextGetData(c));
+  size_t stride = CGBitmapContextGetBytesPerRow(c);
+  jint* src = env->GetIntArrayElements(pixels, nullptr);
+  for (jint row = 0; row < h; row++) {
+    uint32_t* line = reinterpret_cast<uint32_t*>(base + static_cast<size_t>(y + row) * stride) + x;
+    for (jint col = 0; col < w; col++) {
+      uint32_t p = static_cast<uint32_t>(src[row * w + col]);
+      uint32_t a = p >> 24;
+      uint32_t r = ((p >> 16) & 0xff) * a / 255, g = ((p >> 8) & 0xff) * a / 255, b = (p & 0xff) * a / 255;
+      line[col] = (a << 24) | (r << 16) | (g << 8) | b;
+    }
+  }
+  env->ReleaseIntArrayElements(pixels, src, JNI_ABORT);
+}
+
+jbyteArray Bitmap_encode(JNIEnv* env, jclass, jlong image, jint format, jint quality) {
+  CFMutableDataRef data = CFDataCreateMutable(nullptr, 0);
+  CGImageDestinationRef dest = CGImageDestinationCreateWithData(
+      data, format == 1 ? CFSTR("public.jpeg") : CFSTR("public.png"), 1, nullptr);
+  if (dest == nullptr) {
+    CFRelease(data);
+    return nullptr;
+  }
+  NSDictionary* props = @{(__bridge id)kCGImageDestinationLossyCompressionQuality : @(quality / 100.0)};
+  CGImageDestinationAddImage(dest, Img(image), (__bridge CFDictionaryRef)props);
+  bool ok = CGImageDestinationFinalize(dest);
+  CFRelease(dest);
+  jbyteArray out = nullptr;
+  if (ok) {
+    out = env->NewByteArray(static_cast<jsize>(CFDataGetLength(data)));
+    env->SetByteArrayRegion(out, 0, static_cast<jsize>(CFDataGetLength(data)),
+                            reinterpret_cast<const jbyte*>(CFDataGetBytePtr(data)));
+  }
+  CFRelease(data);
+  return out;
 }
 
 // ------------------------------------------------------------------ android.content.res
@@ -719,7 +924,12 @@ void Clipboard_setText(JNIEnv* env, jclass, jstring text) {
 
 void Thread_openUrl(JNIEnv* env, jclass, jstring url) {
   NSURL* u = [NSURL URLWithString:ToNSString(env, url)];
-  if (u != nil) [[NSWorkspace sharedWorkspace] openURL:u];
+  if (u == nil) return;
+  if (getenv("AOM_TEST_NO_OPEN_URL") != nullptr) {
+    fprintf(stderr, "aom-art: open-url %s\n", u.absoluteString.UTF8String);
+    return;
+  }
+  [[NSWorkspace sharedWorkspace] openURL:u];
 }
 
 // ------------------------------------------------------------------ android.os.Looper
@@ -1255,8 +1465,15 @@ void RegisterNatives(JNIEnv* env) {
       NM("nativeTranslate", "(JFF)V", Canvas_translate),
       NM("nativeScale", "(JFF)V", Canvas_scale),
       NM("nativeClipRect", "(JFFFF)V", Canvas_clipRect),
+      NM("nativeRotate", "(JF)V", Canvas_rotate),
+      NM("nativeBeginLayer", "(JF)V", Canvas_beginLayer),
+      NM("nativeEndLayer", "(J)V", Canvas_endLayer),
+      NM("nativeConcat", "(JFFFFFF)V", Canvas_concat),
+      NM("nativeClipPath", "(J[I[FI)V", Canvas_clipPath),
+      NM("nativeDrawPath", "(J[I[FIIIFIIF)V", Canvas_drawPath),
       NM("nativeDrawColor", "(JI)V", Canvas_drawColor),
       NM("nativeDrawRoundRect", "(JFFFFFFIIF)V", Canvas_drawRoundRect),
+      NM("nativeDrawGradient", "(JIFFFFF[I[F)V", Canvas_drawGradient),
       NM("nativeDrawOval", "(JFFFFIIF)V", Canvas_drawOval),
       NM("nativeDrawLine", "(JFFFFIF)V", Canvas_drawLine),
       NM("nativeDrawText", "(JLjava/lang/String;FFFII)V", Canvas_drawText),
@@ -1265,6 +1482,12 @@ void RegisterNatives(JNIEnv* env) {
   static const JNINativeMethod bitmap[] = {
       NM("nativeDecode", "([BII[I)J", Bitmap_decode),
       NM("nativeRelease", "(J)V", Bitmap_release),
+      NM("nativeCreateContext", "(II)J", Bitmap_createContext),
+      NM("nativeReleaseContext", "(J)V", Bitmap_releaseContext),
+      NM("nativeSnapshot", "(J)J", Bitmap_snapshot),
+      NM("nativeGetPixels", "(J[IIIII)V", Bitmap_getPixels),
+      NM("nativeSetPixels", "(J[IIIIII)V", Bitmap_setPixels),
+      NM("nativeEncode", "(JII)[B", Bitmap_encode),
   };
   static const JNINativeMethod assets[] = {
       NM("nativeCreate", "([Ljava/lang/String;)J", AssetManager_create),

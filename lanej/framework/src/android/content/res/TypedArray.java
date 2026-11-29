@@ -220,7 +220,8 @@ public class TypedArray {
     }
 
     public float getFraction(int index, int base, int pbase, float defValue) {
-        return defValue;
+        return type(index) == TypedValue.TYPE_FRACTION
+                ? TypedValue.complexToFraction(raw(index, STYLE_DATA), base, pbase) : defValue;
     }
 
     public int getResourceId(int index, int defValue) {
@@ -240,6 +241,9 @@ public class TypedArray {
     }
 
     public void recycle() {}
+
+    public String getPositionDescription() { return xml != null ? xml.getPositionDescription() : "<internal>"; }
+    public int getChangingConfigurations() { return 0; }
 
     // ---- by attribute ID (this framework's widgets)
 

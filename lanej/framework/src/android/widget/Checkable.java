@@ -1,0 +1,8 @@
+package android.widget;
+
+/** A view that can be checked. */
+public interface Checkable {
+    void setChecked(boolean checked);
+    boolean isChecked();
+    void toggle();
+}

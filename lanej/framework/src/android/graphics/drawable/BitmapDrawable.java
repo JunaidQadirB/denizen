@@ -35,6 +35,26 @@ public class BitmapDrawable extends Drawable {
 
     public final Bitmap getBitmap() { return bitmap; }
 
+    @Deprecated
+    public BitmapDrawable(Bitmap bitmap) {
+        this(null, bitmap);
+    }
+
+    public BitmapDrawable(Resources res, String filepath) {
+        this(res, android.graphics.BitmapFactory.decodeFile(filepath));
+    }
+
+    public BitmapDrawable(Resources res, java.io.InputStream is) {
+        this(res, android.graphics.BitmapFactory.decodeStream(is));
+    }
+
+    public void setGravity(int gravity) {}
+    public void setAntiAlias(boolean aa) {}
+    public void setTileModeXY(Object xmode, Object ymode) {}
+    public void setTargetDensity(int density) { targetDensity = density; }
+    public void setTargetDensity(android.util.DisplayMetrics metrics) { targetDensity = metrics.densityDpi; }
+    public final android.graphics.Paint getPaint() { return new android.graphics.Paint(); }
+
     @Override
     public int getIntrinsicWidth() {
         return bitmap == null ? -1 : bitmap.getScaledWidth(targetDensity);

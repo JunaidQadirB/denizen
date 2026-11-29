@@ -1,14 +1,24 @@
 package android.app;
 
 import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.AssetManager;
 import android.content.res.Attrs;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
 import android.content.res.XmlResourceParser;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.DisplayMetrics;
@@ -18,7 +28,7 @@ import android.view.View;
 import android.view.ViewRootImpl;
 import java.io.File;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.xmlpull.v1.XmlPullParser;
@@ -26,8 +36,10 @@ import org.xmlpull.v1.XmlPullParser;
 /**
  * Runs one APK in this process: reads its manifest, creates the Application
  * and the launcher Activity, and drives the Activity stack on the main
- * thread. Every Activity shows in the app's one window. The aom-art launcher
- * calls main() after JNI_CreateJavaVM, with the APK on the class path.
+ * thread. Every Activity shows in the app's one window. Also the app's
+ * package manager (only this package is installed) and its broadcast bus
+ * (receivers registered in this process). The aom-art launcher calls main()
+ * after JNI_CreateJavaVM, with the APK on the class path.
  * @hide
  */
 public final class ActivityThread implements ViewRootImpl.WindowCallback {
@@ -35,41 +47,38 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
     private static final int WINDOW_WIDTH_DP = 480;
     private static final int WINDOW_HEIGHT_DP = 800;
 
-    private static final int[] APP_ATTRS = View.sorted(Attrs.theme, Attrs.label, Attrs.name);
+    private static final int[] MANIFEST_ATTRS = View.sorted(Attrs.versionCode, Attrs.versionName);
+    private static final int[] APP_ATTRS = View.sorted(Attrs.theme, Attrs.label, Attrs.icon, Attrs.name);
+    private static final int[] ACTIVITY_ATTRS = View.sorted(Attrs.theme, Attrs.label, Attrs.icon, Attrs.name,
+            Attrs.launchMode, Attrs.screenOrientation, Attrs.configChanges, Attrs.parentActivityName);
     private static final int[] SDK_ATTRS = View.sorted(Attrs.minSdkVersion, Attrs.targetSdkVersion);
-
-    /** What the manifest says about one activity. */
-    static final class ActivityInfo {
-        String name;
-        CharSequence label;
-        int theme;
-    }
+    private static final int[] META_ATTRS = View.sorted(Attrs.name, Attrs.value, Attrs.resource);
+    private static final int[] NAME_ATTRS = {Attrs.name};
 
     /** What the manifest says this process should run. */
     static final class Manifest {
-        String packageName;
-        String applicationClass;
-        CharSequence applicationLabel;
-        int applicationTheme;
-        int targetSdk = 1;
-        final Map<String, ActivityInfo> activities = new HashMap<>();
+        final PackageInfo pkg = new PackageInfo();
+        final ApplicationInfo app = new ApplicationInfo();
+        final Map<String, ActivityInfo> activities = new LinkedHashMap<>();
+        final Map<String, android.content.pm.ServiceInfo> services = new LinkedHashMap<>();
         String launcherActivity;
     }
 
     private static ActivityThread sCurrent;
+    private static DisplayMetrics sMetrics;
 
     private final Manifest mManifest;
     private final ContextImpl mBase;
-    private final Application mApp;
+    private Application mApp;
     private final ViewRootImpl mRoot = new ViewRootImpl();
     private final List<Activity> mStack = new ArrayList<>();
     private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final Map<BroadcastReceiver, Object[]> mReceivers = new LinkedHashMap<>();  // {context, filter}
     private boolean mClosing;
 
-    private ActivityThread(Manifest manifest, ContextImpl base, Application app) {
+    private ActivityThread(Manifest manifest, ContextImpl base) {
         mManifest = manifest;
         mBase = base;
-        mApp = app;
     }
 
     /** The window of the running app (Toast draws there), or null before it opens. */
@@ -77,9 +86,17 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         return sCurrent == null ? null : sCurrent.mRoot;
     }
 
-    /** @hide The running thread; ContextImpl routes startActivity here. */
+    /** @hide The running thread; ContextImpl routes startActivity, broadcasts and packages here. */
     static ActivityThread current() {
         return sCurrent;
+    }
+
+    public static Application currentApplication() {
+        return sCurrent == null ? null : sCurrent.mApp;
+    }
+
+    public static String currentPackageName() {
+        return sCurrent == null ? null : sCurrent.mManifest.pkg.packageName;
     }
 
     /**
@@ -94,6 +111,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
 
         float scale = ViewRootImpl.screenBackingScale();
         DisplayMetrics metrics = new DisplayMetrics();
+        sMetrics = metrics;
         metrics.density = scale;
         metrics.scaledDensity = scale;
         metrics.densityDpi = Math.round(DisplayMetrics.DENSITY_DEFAULT * scale);
@@ -104,27 +122,58 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         assets.setConfiguration(metrics.densityDpi, Build.VERSION.SDK_INT, WINDOW_WIDTH_DP,
                 WINDOW_HEIGHT_DP);
         Resources resources = new Resources(assets, metrics);
+        resources.getConfiguration().setTo(configuration(metrics));
         Manifest manifest = readManifest(resources);
         if (manifest.launcherActivity == null) {
             throw new IllegalStateException("No MAIN/LAUNCHER activity in " + args[0]);
         }
+        File dataDir = new File(args[1], manifest.pkg.packageName + "/data");
+        manifest.app.dataDir = dataDir.getPath();
+        manifest.app.sourceDir = args[0];
+        manifest.app.publicSourceDir = args[0];
+        manifest.app.nativeLibraryDir = new File(dataDir, "lib").getPath();
+        File apk = new File(args[0]);
+        manifest.pkg.firstInstallTime = apk.lastModified();
+        manifest.pkg.lastUpdateTime = apk.lastModified();
 
         ClassLoader loader = ClassLoader.getSystemClassLoader();
-        ContextImpl base = new ContextImpl(resources, manifest.packageName, loader,
-                new File(args[1], manifest.packageName + "/data"),
-                manifest.applicationTheme != 0 ? manifest.applicationTheme
-                        : defaultTheme(manifest.targetSdk));
-        Application app = manifest.applicationClass == null
+        int appTheme = manifest.app.theme != 0 ? manifest.app.theme : defaultTheme(manifest.app.targetSdkVersion);
+        ContextImpl base = new ContextImpl(resources, manifest.pkg.packageName, loader, dataDir, args[0], appTheme);
+        ActivityThread thread = new ActivityThread(manifest, base);
+        sCurrent = thread;
+        Application app = manifest.app.className == null
                 ? new Application()
-                : (Application) loader.loadClass(manifest.applicationClass).newInstance();
+                : (Application) loader.loadClass(manifest.app.className).newInstance();
+        thread.mApp = app;
         base.setApplicationContext(app);
         app.attach(base);
-
-        ActivityThread thread = new ActivityThread(manifest, base, app);
-        sCurrent = thread;
         app.onCreate();
         thread.run();
         app.onTerminate();
+    }
+
+    /** The configuration AssetManager was given, as Resources.getConfiguration reports it. */
+    private static android.content.res.Configuration configuration(DisplayMetrics metrics) {
+        android.content.res.Configuration c = new android.content.res.Configuration();
+        c.fontScale = 1f;
+        c.densityDpi = metrics.densityDpi;
+        c.screenWidthDp = WINDOW_WIDTH_DP;
+        c.screenHeightDp = WINDOW_HEIGHT_DP;
+        c.smallestScreenWidthDp = Math.min(WINDOW_WIDTH_DP, WINDOW_HEIGHT_DP);
+        c.orientation = android.content.res.Configuration.ORIENTATION_PORTRAIT;
+        c.touchscreen = android.content.res.Configuration.TOUCHSCREEN_FINGER;
+        c.keyboard = android.content.res.Configuration.KEYBOARD_QWERTY;
+        c.keyboardHidden = android.content.res.Configuration.KEYBOARDHIDDEN_NO;
+        c.hardKeyboardHidden = android.content.res.Configuration.HARDKEYBOARDHIDDEN_NO;
+        c.navigation = android.content.res.Configuration.NAVIGATION_NONAV;
+        c.uiMode = android.content.res.Configuration.UI_MODE_TYPE_NORMAL
+                | android.content.res.Configuration.UI_MODE_NIGHT_NO;
+        c.screenLayout = android.content.res.Configuration.SCREENLAYOUT_SIZE_LARGE
+                | android.content.res.Configuration.SCREENLAYOUT_LONG_YES
+                | android.content.res.Configuration.SCREENLAYOUT_LAYOUTDIR_LTR
+                | android.content.res.Configuration.SCREENLAYOUT_ROUND_NO;
+        c.setLocales(android.os.LocaleList.getDefault());
+        return c;
     }
 
     /** Android's Resources.selectDefaultTheme for an app that names no theme. */
@@ -137,25 +186,46 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
 
     private void run() throws Exception {
         mRoot.setCallback(this);
-        Intent launch = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .setComponent(new ComponentName(mManifest.packageName, mManifest.launcherActivity));
+        String pkg = mManifest.pkg.packageName;
+        Intent launch = Intent.makeMainActivity(new ComponentName(pkg, mManifest.launcherActivity));
         ActivityInfo info = mManifest.activities.get(mManifest.launcherActivity);
         mRoot.open(titleOf(info).toString(), WINDOW_WIDTH_DP, WINDOW_HEIGHT_DP);
         launch(info, launch, null, -1);
         mRoot.runUntilClosed();
         closeAll();
+        stopAllServices();
     }
 
     ViewRootImpl viewRoot() { return mRoot; }
+
+    private final android.view.WindowManager mWindowManager = new android.view.WindowManager() {
+        private final android.view.Display mDisplay = new android.view.Display(sMetrics);
+
+        @Override public android.view.Display getDefaultDisplay() { return mDisplay; }
+        @Override public void addView(View view, android.view.ViewGroup.LayoutParams params) { mRoot.addPanel(view, params); }
+        @Override public void updateViewLayout(View view, android.view.ViewGroup.LayoutParams params) { mRoot.updatePanel(view, params); }
+        @Override public void removeView(View view) { mRoot.removePanel(view); }
+        @Override public void removeViewImmediate(View view) { mRoot.removePanel(view); }
+    };
+
+    /** The app's WindowManager: the default display, and panels in the one window. */
+    android.view.WindowManager windowManager() { return mWindowManager; }
+
+    ApplicationInfo applicationInfo() { return mManifest.app; }
+
+    /** finishAffinity(): every activity, top first. */
+    void finishAll() {
+        for (int i = mStack.size() - 1; i >= 0; i--) mStack.get(i).finish();
+    }
 
     boolean isRoot(Activity a) {
         return !mStack.isEmpty() && mStack.get(0) == a;
     }
 
     private CharSequence titleOf(ActivityInfo info) {
-        if (info.label != null) return info.label;
-        if (mManifest.applicationLabel != null) return mManifest.applicationLabel;
-        return mManifest.packageName;
+        if (info.nonLocalizedLabel != null) return info.nonLocalizedLabel;
+        if (mManifest.app.nonLocalizedLabel != null) return mManifest.app.nonLocalizedLabel;
+        return mManifest.pkg.packageName;
     }
 
     /** Creates an Activity and brings it to the front: create, start, resume, then show it. */
@@ -182,6 +252,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         mRoot.setView(a.getDecor());
         mRoot.setTitle(a.getTitle());
         mRoot.focusFirstTouchFocusable();
+        a.onWindowFocusChanged(true);
     }
 
     void titleChanged(Activity a) {
@@ -201,7 +272,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
             throw new ActivityNotFoundException("No Activity found to handle " + intent);
         }
         final ActivityInfo info = mManifest.activities.get(cn.getClassName());
-        if (info == null || !mManifest.packageName.equals(cn.getPackageName())) {
+        if (info == null || !mManifest.pkg.packageName.equals(cn.getPackageName())) {
             throw new ActivityNotFoundException("Unable to find explicit activity class "
                     + cn.flattenToString() + "; have you declared this activity in your AndroidManifest.xml?");
         }
@@ -209,7 +280,10 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         mHandler.post(() -> {
             if (mClosing) return;
             Activity previous = top();
-            if (previous != null) previous.performPause();
+            if (previous != null) {
+                previous.onWindowFocusChanged(false);
+                previous.performPause();
+            }
             try {
                 launch(info, new Intent(intent), caller, requestCode);
             } catch (ReflectiveOperationException e) {
@@ -238,6 +312,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
             boolean wasTop = top() == a;
             mStack.remove(a);
             if (wasTop) {
+                a.onWindowFocusChanged(false);
                 a.performPause();
                 Activity below = top();
                 if (below == null) {
@@ -281,7 +356,9 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         Activity a = top();
-        return a != null && a.dispatchKeyEvent(event);
+        if (a == null) return false;
+        android.view.Window.Callback cb = a.getWindow().getCallback();
+        return cb != null ? cb.dispatchKeyEvent(event) : a.dispatchKeyEvent(event);
     }
 
     @Override
@@ -289,12 +366,201 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         // runUntilClosed returns next; closeAll() runs the lifecycle there.
     }
 
+    // ---------------------------------------------------------------- broadcasts
+
+    /** Registers a receiver; the result is the sticky Intent for the filter, if any. */
+    Intent registerReceiver(Context context, BroadcastReceiver receiver, IntentFilter filter) {
+        if (receiver != null) mReceivers.put(receiver, new Object[] {context, filter});
+        return null;
+    }
+
+    void unregisterReceiver(BroadcastReceiver receiver) {
+        if (mReceivers.remove(receiver) == null) {
+            throw new IllegalArgumentException("Receiver not registered: " + receiver);
+        }
+    }
+
+    /** Delivers to every matching receiver of this process, after the caller returns. */
+    void sendBroadcast(Intent intent) {
+        final Intent copy = new Intent(intent);
+        mHandler.post(() -> {
+            for (Map.Entry<BroadcastReceiver, Object[]> e : new ArrayList<>(mReceivers.entrySet())) {
+                IntentFilter f = (IntentFilter) e.getValue()[1];
+                if (f.matches(copy) && mReceivers.containsKey(e.getKey())) {
+                    e.getKey().onReceive((Context) e.getValue()[0], copy);
+                }
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- services
+
+    private final Map<String, Service> mServices = new LinkedHashMap<>();
+    private final Map<android.content.ServiceConnection, Object[]> mBindings = new LinkedHashMap<>();  // {name, service}
+
+    private Service ensureService(Intent intent) {
+        ComponentName cn = intent.getComponent();
+        if (cn == null || mManifest.services.get(cn.getClassName()) == null) {
+            Log.w(TAG, "No service in the manifest for " + intent);
+            return null;
+        }
+        Service s = mServices.get(cn.getClassName());
+        if (s == null) {
+            try {
+                s = (Service) mBase.getClassLoader().loadClass(cn.getClassName()).newInstance();
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException("Unable to instantiate service " + cn.flattenToString(), e);
+            }
+            s.attach(mBase, this, mApp);
+            mServices.put(cn.getClassName(), s);
+            s.onCreate();
+            Log.i(TAG, "created service " + cn.getClassName());
+        }
+        return s;
+    }
+
+    ComponentName startService(Intent intent) {
+        final Intent copy = new Intent(intent);
+        ComponentName cn = intent.getComponent();
+        if (cn == null || mManifest.services.get(cn.getClassName()) == null) {
+            Log.w(TAG, "No service in the manifest for " + intent);
+            return null;
+        }
+        mHandler.post(() -> {
+            Service s = ensureService(copy);
+            if (s != null) s.onStartCommand(copy, 0, s.nextStartId());
+        });
+        return cn;
+    }
+
+    boolean stopService(Intent intent) {
+        ComponentName cn = intent.getComponent();
+        Service s = cn == null ? null : mServices.get(cn.getClassName());
+        if (s == null) return false;
+        stopService(s);
+        return true;
+    }
+
+    void stopService(Service s) {
+        if (mServices.values().remove(s)) {
+            s.onDestroy();
+            Log.i(TAG, "destroyed service " + s.getClass().getName());
+        }
+    }
+
+    boolean bindService(Intent intent, android.content.ServiceConnection conn) {
+        final Intent copy = new Intent(intent);
+        ComponentName cn = intent.getComponent();
+        if (cn == null || mManifest.services.get(cn.getClassName()) == null) return false;
+        mHandler.post(() -> {
+            Service s = ensureService(copy);
+            if (s == null) return;
+            android.os.IBinder binder = s.onBind(copy);
+            mBindings.put(conn, new Object[] {cn, s});
+            if (binder != null) conn.onServiceConnected(cn, binder);
+        });
+        return true;
+    }
+
+    void unbindService(android.content.ServiceConnection conn) {
+        Object[] b = mBindings.remove(conn);
+        if (b == null) throw new IllegalArgumentException("Service not registered: " + conn);
+        Service s = (Service) b[1];
+        s.onUnbind(null);
+        if (!mBindings.values().stream().anyMatch(x -> x[1] == s)) stopService(s);
+    }
+
+    private void stopAllServices() {
+        for (Service s : new ArrayList<>(mServices.values())) stopService(s);
+    }
+
+    // ---------------------------------------------------------------- packages
+
+    private final PackageManager mPackageManager = new PackageManager() {
+        private void check(String packageName) throws NameNotFoundException {
+            if (!mManifest.pkg.packageName.equals(packageName)) throw new NameNotFoundException(packageName);
+        }
+
+        @Override
+        public PackageInfo getPackageInfo(String packageName, int flags) throws NameNotFoundException {
+            check(packageName);
+            PackageInfo p = mManifest.pkg;
+            p.applicationInfo = mManifest.app;
+            if ((flags & GET_ACTIVITIES) != 0) {
+                p.activities = mManifest.activities.values().toArray(new ActivityInfo[0]);
+            }
+            return p;
+        }
+
+        @Override
+        public ApplicationInfo getApplicationInfo(String packageName, int flags) throws NameNotFoundException {
+            check(packageName);
+            return mManifest.app;
+        }
+
+        @Override
+        public ActivityInfo getActivityInfo(ComponentName component, int flags) throws NameNotFoundException {
+            check(component.getPackageName());
+            ActivityInfo a = mManifest.activities.get(component.getClassName());
+            if (a == null) throw new NameNotFoundException(component.flattenToString());
+            return a;
+        }
+
+        @Override
+        public android.content.pm.ServiceInfo getServiceInfo(ComponentName component, int flags) throws NameNotFoundException {
+            check(component.getPackageName());
+            android.content.pm.ServiceInfo s = mManifest.services.get(component.getClassName());
+            if (s == null) throw new NameNotFoundException(component.flattenToString());
+            return s;
+        }
+
+        @Override
+        public List<ResolveInfo> queryIntentActivities(Intent intent, int flags) {
+            List<ResolveInfo> out = new ArrayList<>();
+            ResolveInfo r = resolveActivity(intent, flags);
+            if (r != null) out.add(r);
+            return out;
+        }
+
+        @Override
+        public ResolveInfo resolveActivity(Intent intent, int flags) {
+            ComponentName cn = intent.getComponent();
+            ActivityInfo a = cn == null ? null : mManifest.activities.get(cn.getClassName());
+            if (a == null && Intent.ACTION_MAIN.equals(intent.getAction())) {
+                a = mManifest.activities.get(mManifest.launcherActivity);
+            }
+            if (a == null) return null;
+            ResolveInfo r = new ResolveInfo();
+            r.activityInfo = a;
+            return r;
+        }
+
+        @Override
+        public Intent getLaunchIntentForPackage(String packageName) {
+            if (!mManifest.pkg.packageName.equals(packageName)) return null;
+            return Intent.makeMainActivity(new ComponentName(packageName, mManifest.launcherActivity));
+        }
+
+        @Override
+        public Drawable getDrawable(String packageName, int resid, ApplicationInfo appInfo) {
+            return resid == 0 ? null : mBase.getResources().getDrawable(resid, null);
+        }
+
+        @Override
+        public CharSequence getApplicationLabel(ApplicationInfo info) {
+            return info.nonLocalizedLabel != null ? info.nonLocalizedLabel : info.packageName;
+        }
+    };
+
+    PackageManager packageManager() { return mPackageManager; }
+
     // ---------------------------------------------------------------- manifest
 
     static Manifest readManifest(Resources res) throws Exception {
         Manifest m = new Manifest();
         try (XmlResourceParser p = res.getAssets().openXmlResourceParser("AndroidManifest.xml")) {
             ActivityInfo current = null;
+            boolean inApplication = false;
             boolean inFilter = false;
             boolean hasMain = false;
             boolean hasLauncher = false;
@@ -303,34 +569,77 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                 if (type == XmlPullParser.START_TAG) {
                     String tag = p.getName();
                     if ("manifest".equals(tag)) {
-                        m.packageName = p.getAttributeValue(null, "package");
+                        m.pkg.packageName = p.getAttributeValue(null, "package");
+                        m.app.packageName = m.pkg.packageName;
+                        m.app.processName = m.pkg.packageName;
+                        TypedArray a = res.obtainAttributes(p, MANIFEST_ATTRS);
+                        m.pkg.versionCode = a.getIntAttr(Attrs.versionCode, 0);
+                        m.pkg.versionName = a.getStringAttr(Attrs.versionName);
+                        a.recycle();
                     } else if ("uses-sdk".equals(tag)) {
                         TypedArray a = res.obtainAttributes(p, SDK_ATTRS);
-                        int min = a.getIntAttr(Attrs.minSdkVersion, 1);
-                        m.targetSdk = a.getIntAttr(Attrs.targetSdkVersion, min);
+                        m.app.minSdkVersion = a.getIntAttr(Attrs.minSdkVersion, 1);
+                        m.app.targetSdkVersion = a.getIntAttr(Attrs.targetSdkVersion, m.app.minSdkVersion);
                         a.recycle();
                     } else if ("application".equals(tag)) {
+                        inApplication = true;
                         TypedArray a = res.obtainAttributes(p, APP_ATTRS);
-                        m.applicationClass = className(m.packageName, a.getStringAttr(Attrs.name));
-                        m.applicationLabel = a.getTextAttr(Attrs.label);
-                        m.applicationTheme = a.getResourceIdAttr(Attrs.theme, 0);
+                        m.app.className = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
+                        m.app.name = m.app.className;
+                        m.app.nonLocalizedLabel = a.getTextAttr(Attrs.label);
+                        m.app.theme = a.getResourceIdAttr(Attrs.theme, 0);
+                        m.app.icon = a.getResourceIdAttr(Attrs.icon, 0);
                         a.recycle();
                     } else if ("activity".equals(tag) || "activity-alias".equals(tag)) {
-                        TypedArray a = res.obtainAttributes(p, APP_ATTRS);
+                        TypedArray a = res.obtainAttributes(p, ACTIVITY_ATTRS);
                         current = new ActivityInfo();
-                        current.name = className(m.packageName, a.getStringAttr(Attrs.name));
-                        current.label = a.getTextAttr(Attrs.label);
+                        current.packageName = m.pkg.packageName;
+                        current.applicationInfo = m.app;
+                        current.name = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
+                        current.nonLocalizedLabel = a.getTextAttr(Attrs.label);
                         current.theme = a.getResourceIdAttr(Attrs.theme, 0);
+                        current.icon = a.getResourceIdAttr(Attrs.icon, 0);
+                        current.launchMode = a.getIntAttr(Attrs.launchMode, 0);
+                        current.screenOrientation = a.getIntAttr(Attrs.screenOrientation, -1);
+                        current.configChanges = a.getIntAttr(Attrs.configChanges, 0);
+                        current.parentActivityName = className(m.pkg.packageName, a.getStringAttr(Attrs.parentActivityName));
                         a.recycle();
                         if ("activity".equals(tag) && current.name != null) {
                             m.activities.put(current.name, current);
                         }
+                    } else if ("service".equals(tag)) {
+                        TypedArray a = res.obtainAttributes(p, APP_ATTRS);
+                        android.content.pm.ServiceInfo s = new android.content.pm.ServiceInfo();
+                        s.packageName = m.pkg.packageName;
+                        s.applicationInfo = m.app;
+                        s.name = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
+                        a.recycle();
+                        if (s.name != null) m.services.put(s.name, s);
+                    } else if ("meta-data".equals(tag)) {
+                        TypedArray a = res.obtainAttributes(p, META_ATTRS);
+                        String name = a.getStringAttr(Attrs.name);
+                        Bundle target;
+                        if (current != null) {
+                            if (current.metaData == null) current.metaData = new Bundle();
+                            target = current.metaData;
+                        } else if (inApplication) {
+                            if (m.app.metaData == null) m.app.metaData = new Bundle();
+                            target = m.app.metaData;
+                        } else {
+                            target = null;
+                        }
+                        if (target != null && name != null) {
+                            int resource = a.getResourceIdAttr(Attrs.resource, 0);
+                            if (resource != 0) target.putInt(name, resource);
+                            else if (a.hasAttr(Attrs.value)) putMetaValue(target, name, a);
+                        }
+                        a.recycle();
                     } else if ("intent-filter".equals(tag)) {
                         inFilter = true;
                         hasMain = false;
                         hasLauncher = false;
                     } else if (inFilter && ("action".equals(tag) || "category".equals(tag))) {
-                        TypedArray a = res.obtainAttributes(p, APP_ATTRS);
+                        TypedArray a = res.obtainAttributes(p, NAME_ATTRS);
                         String name = a.getStringAttr(Attrs.name);
                         a.recycle();
                         hasMain |= Intent.ACTION_MAIN.equals(name);
@@ -346,14 +655,37 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         }
                     } else if ("activity".equals(tag) || "activity-alias".equals(tag)) {
                         current = null;
+                    } else if ("application".equals(tag)) {
+                        inApplication = false;
                     }
                 }
             }
         }
-        if (m.packageName == null) {
+        if (m.pkg.packageName == null) {
             throw new IllegalStateException("AndroidManifest.xml has no package");
         }
+        for (ActivityInfo info : m.activities.values()) {
+            if (info.parentActivityName == null && info.metaData != null) {
+                info.parentActivityName = className(m.pkg.packageName,
+                        info.metaData.getString("android.support.PARENT_ACTIVITY"));
+            }
+        }
         return m;
+    }
+
+    /** A meta-data android:value: string, int, boolean or float, as PackageParser stores them. */
+    private static void putMetaValue(Bundle target, String name, TypedArray a) {
+        android.util.TypedValue v = a.peekValue(a.indexOfAttr(Attrs.value));
+        if (v == null) return;
+        if (v.type == android.util.TypedValue.TYPE_STRING) {
+            target.putString(name, v.string == null ? null : v.string.toString());
+        } else if (v.type == android.util.TypedValue.TYPE_INT_BOOLEAN) {
+            target.putBoolean(name, v.data != 0);
+        } else if (v.type == android.util.TypedValue.TYPE_FLOAT) {
+            target.putFloat(name, Float.intBitsToFloat(v.data));
+        } else if (v.type >= android.util.TypedValue.TYPE_FIRST_INT && v.type <= android.util.TypedValue.TYPE_LAST_INT) {
+            target.putInt(name, v.data);
+        }
     }
 
     /** Expands ".Foo" and "Foo" against the manifest package, as PackageManager does. */

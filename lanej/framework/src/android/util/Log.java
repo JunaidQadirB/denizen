@@ -18,6 +18,13 @@ public final class Log {
     public static int i(String tag, String msg) { return println(INFO, tag, msg); }
     public static int w(String tag, String msg) { return println(WARN, tag, msg); }
     public static int e(String tag, String msg) { return println(ERROR, tag, msg); }
+    public static int v(String tag, String msg, Throwable tr) { return println(VERBOSE, tag, msg + '\n' + getStackTraceString(tr)); }
+    public static int d(String tag, String msg, Throwable tr) { return println(DEBUG, tag, msg + '\n' + getStackTraceString(tr)); }
+    public static int i(String tag, String msg, Throwable tr) { return println(INFO, tag, msg + '\n' + getStackTraceString(tr)); }
+    public static int w(String tag, Throwable tr) { return println(WARN, tag, getStackTraceString(tr)); }
+    public static int wtf(String tag, String msg) { return println(ASSERT, tag, msg); }
+    public static int wtf(String tag, Throwable tr) { return println(ASSERT, tag, getStackTraceString(tr)); }
+    public static int wtf(String tag, String msg, Throwable tr) { return println(ASSERT, tag, msg + '\n' + getStackTraceString(tr)); }
 
     public static int w(String tag, String msg, Throwable tr) {
         return println(WARN, tag, msg + '\n' + getStackTraceString(tr));

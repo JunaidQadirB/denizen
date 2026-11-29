@@ -43,6 +43,30 @@ public class LayerDrawable extends Drawable implements Drawable.Callback {
     }
 
     public int getNumberOfLayers() { return layers.size(); }
+    public int getId(int index) { return layers.get(index).id; }
+    public void setId(int index, int id) { layers.get(index).id = id; }
+    public int addLayer(Drawable dr) { addLayer(dr, 0); return layers.size() - 1; }
+    public void setDrawable(int index, Drawable drawable) { layers.get(index).drawable = drawable; if (drawable != null) { drawable.setCallback(this); drawable.setBounds(getBounds()); } invalidateSelf(); }
+    public void setLayerInset(int index, int l, int t, int r, int b) { layers.get(index).insets.set(l, t, r, b); onBoundsChange(getBounds()); }
+
+    public boolean setDrawableByLayerId(int id, Drawable drawable) {
+        for (int i = 0; i < layers.size(); i++) {
+            if (layers.get(i).id == id) {
+                setDrawable(i, drawable);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected boolean onLevelChange(int level) {
+        boolean changed = false;
+        for (Layer l : layers) {
+            if (l.drawable != null && l.drawable.setLevel(level)) changed = true;
+        }
+        return changed;
+    }
     public Drawable getDrawable(int index) { return layers.get(index).drawable; }
 
     public Drawable findDrawableByLayerId(int id) {

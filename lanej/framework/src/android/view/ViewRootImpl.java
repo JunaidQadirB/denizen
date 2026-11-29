@@ -19,6 +19,8 @@ import java.util.List;
  * @hide
  */
 public final class ViewRootImpl implements ViewParent {
+    /** The window token views hand out (getWindowToken); identity only. */
+    final android.os.IBinder token = new android.os.Binder();
     /** Where key events and the window's close go (Activity, via ActivityThread). */
     public interface WindowCallback {
         boolean dispatchKeyEvent(KeyEvent event);
@@ -41,6 +43,10 @@ public final class ViewRootImpl implements ViewParent {
     private int mToastX;
     private int mToastY;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
+    private final ViewTreeObserver mTreeObserver = new ViewTreeObserver();
+
+    /** @hide The window's tree observer (View.getViewTreeObserver). */
+    public ViewTreeObserver getTreeObserver() { return mTreeObserver; }
     private final Runnable mHideToast = this::hideToast;
 
     /** The main screen's backing scale (2 on Retina), before any window exists. */
@@ -157,6 +163,177 @@ public final class ViewRootImpl implements ViewParent {
         }
     }
 
+    // ---------------------------------------------------------------- panels (WindowManager.addView)
+
+    /** A window added through WindowManager (popups, menus): drawn and hit first, topmost last. */
+    private static final class Panel {
+        final View view;
+        final WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
+
+        Panel(View view, WindowManager.LayoutParams lp) {
+            this.view = view;
+            this.lp.copyFrom(lp);
+        }
+    }
+
+    private final List<Panel> mPanels = new ArrayList<>();
+    private Panel mTouchPanel;  // the panel that took this gesture's ACTION_DOWN
+
+    /** @hide WindowManager.addView for this window. */
+    public void addPanel(View view, ViewGroup.LayoutParams params) {
+        if (view.mParent != null) {
+            throw new IllegalStateException("View " + view + " has already been added to the window manager.");
+        }
+        WindowManager.LayoutParams lp = params instanceof WindowManager.LayoutParams
+                ? (WindowManager.LayoutParams) params : new WindowManager.LayoutParams();
+        if (!(params instanceof WindowManager.LayoutParams)) {
+            lp.width = params.width;
+            lp.height = params.height;
+        }
+        mPanels.add(new Panel(view, lp));
+        view.mParent = this;
+        view.dispatchAttachedToWindow(true);
+        if ((lp.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
+            view.requestFocus();
+        }
+        scheduleDraw();
+    }
+
+    /** @hide WindowManager.updateViewLayout. */
+    public void updatePanel(View view, ViewGroup.LayoutParams params) {
+        for (Panel p : mPanels) {
+            if (p.view == view && params instanceof WindowManager.LayoutParams) {
+                p.lp.copyFrom((WindowManager.LayoutParams) params);
+                scheduleDraw();
+                return;
+            }
+        }
+        throw new IllegalArgumentException("View=" + view + " not attached to window manager");
+    }
+
+    /** @hide WindowManager.removeView. */
+    public void removePanel(View view) {
+        for (int i = 0; i < mPanels.size(); i++) {
+            Panel p = mPanels.get(i);
+            if (p.view == view) {
+                mPanels.remove(i);
+                if (mTouchPanel == p) mTouchPanel = null;
+                if (mFocused != null && isDescendant(mFocused, view)) setFocusedView(null);
+                view.dispatchAttachedToWindow(false);
+                view.mParent = null;
+                scheduleDraw();
+                return;
+            }
+        }
+        throw new IllegalArgumentException("View=" + view + " not attached to window manager");
+    }
+
+    private static boolean isDescendant(View v, View ancestor) {
+        while (v != null) {
+            if (v == ancestor) return true;
+            v = v.mParent instanceof View ? (View) v.mParent : null;
+        }
+        return false;
+    }
+
+    private void layoutPanel(Panel p, int width, int height) {
+        View v = p.view;
+        v.measure(panelSpec(p.lp.width, width), panelSpec(p.lp.height, height));
+        int w = v.getMeasuredWidth();
+        int h = v.getMeasuredHeight();
+        int gravity = p.lp.gravity == 0 ? Gravity.TOP | Gravity.START : p.lp.gravity;
+        int left;
+        switch (Gravity.getAbsoluteGravity(gravity, 0) & Gravity.HORIZONTAL_GRAVITY_MASK) {
+            case Gravity.CENTER_HORIZONTAL: left = (width - w) / 2 + p.lp.x; break;
+            case Gravity.RIGHT: left = width - w - p.lp.x; break;
+            default: left = p.lp.x; break;
+        }
+        int top;
+        switch (gravity & Gravity.VERTICAL_GRAVITY_MASK) {
+            case Gravity.CENTER_VERTICAL: top = (height - h) / 2 + p.lp.y; break;
+            case Gravity.BOTTOM: top = height - h - p.lp.y; break;
+            default: top = p.lp.y; break;
+        }
+        v.layout(left, top, left + w, top + h);
+    }
+
+    private static int panelSpec(int size, int available) {
+        if (size >= 0) return View.MeasureSpec.makeMeasureSpec(size, View.MeasureSpec.EXACTLY);
+        if (size == ViewGroup.LayoutParams.MATCH_PARENT) {
+            return View.MeasureSpec.makeMeasureSpec(available, View.MeasureSpec.EXACTLY);
+        }
+        return View.MeasureSpec.makeMeasureSpec(available, View.MeasureSpec.AT_MOST);
+    }
+
+    private void drawPanels(Canvas canvas, int width, int height) {
+        for (Panel p : mPanels) {
+            layoutPanel(p, width, height);
+            if ((p.lp.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0 && p.lp.dimAmount > 0) {
+                android.graphics.Paint dim = new android.graphics.Paint();
+                dim.setColor(Math.round(Math.min(1f, p.lp.dimAmount) * 255) << 24);
+                canvas.drawRect(0, 0, width, height, dim);
+            }
+            canvas.save();
+            canvas.translate(p.view.getLeft(), p.view.getTop());
+            canvas.clipRect(0, 0, p.view.getWidth(), p.view.getHeight());
+            p.view.draw(canvas);
+            canvas.restore();
+        }
+    }
+
+    private static boolean modal(Panel p) {
+        return (p.lp.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) == 0
+                && (p.lp.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) == 0;
+    }
+
+    private static boolean dispatchToPanel(Panel p, MotionEvent ev) {
+        float dx = -p.view.getLeft();
+        float dy = -p.view.getTop();
+        ev.offsetLocation(dx, dy);
+        boolean handled = p.view.dispatchTouchEvent(ev);
+        ev.offsetLocation(-dx, -dy);
+        return handled;
+    }
+
+    /** Touches go to the topmost panel they hit; a modal panel takes every touch. */
+    private boolean dispatchTouchToPanels(MotionEvent ev) {
+        int action = ev.getActionMasked();
+        if (action != MotionEvent.ACTION_DOWN) {
+            if (mTouchPanel == null) return false;
+            Panel p = mTouchPanel;
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) mTouchPanel = null;
+            dispatchToPanel(p, ev);
+            return true;
+        }
+        mTouchPanel = null;
+        for (int i = mPanels.size() - 1; i >= 0; i--) {
+            Panel p = mPanels.get(i);
+            if ((p.lp.flags & WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE) != 0) continue;
+            boolean inside = ev.getX() >= p.view.getLeft() && ev.getX() < p.view.getRight()
+                    && ev.getY() >= p.view.getTop() && ev.getY() < p.view.getBottom();
+            if (inside || modal(p)) {
+                mTouchPanel = p;
+                dispatchToPanel(p, ev);
+                return true;
+            }
+            if ((p.lp.flags & WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH) != 0) {
+                MotionEvent outside = MotionEvent.obtain(ev);
+                outside.setAction(MotionEvent.ACTION_OUTSIDE);
+                dispatchToPanel(p, outside);
+            }
+        }
+        return false;
+    }
+
+    /** The topmost focusable panel's root, which sees keys before the Activity. */
+    private View keyPanel() {
+        for (int i = mPanels.size() - 1; i >= 0; i--) {
+            Panel p = mPanels.get(i);
+            if ((p.lp.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) return p.view;
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- toast
 
     public void showToast(Object token, View view, int gravity, int x, int y, long durationMs) {
@@ -199,9 +376,13 @@ public final class ViewRootImpl implements ViewParent {
             mView.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
             mView.layout(0, 0, mView.getMeasuredWidth(), mView.getMeasuredHeight());
+            mTreeObserver.dispatchOnGlobalLayout();
         }
+        mTreeObserver.dispatchOnPreDraw();
         Canvas canvas = new Canvas(cgContext);
         mView.draw(canvas);
+        drawPanels(canvas, width, height);
+        mTreeObserver.dispatchOnDraw();
         if (mToastView != null) {
             drawToast(canvas, width, height);
         }
@@ -233,7 +414,9 @@ public final class ViewRootImpl implements ViewParent {
         long now = SystemClock.uptimeMillis();
         if (action == MotionEvent.ACTION_DOWN) mDownTime = now;
         MotionEvent ev = MotionEvent.obtain(mDownTime, now, action, x, y, 0);
-        mView.dispatchTouchEvent(ev);
+        if (!dispatchTouchToPanels(ev)) {
+            mView.dispatchTouchEvent(ev);
+        }
     }
 
     /** Wheel or trackpad: deltas in pixels, positive dy scrolls content up (toward the top). */
@@ -248,14 +431,20 @@ public final class ViewRootImpl implements ViewParent {
     private void onKey(int action, int keyCode, int unicodeChar, int metaState) {
         long now = SystemClock.uptimeMillis();
         KeyEvent ev = new KeyEvent(now, now, action, keyCode, 0, metaState, unicodeChar);
-        if (mCallback != null && mCallback.dispatchKeyEvent(ev)) {
+        View panel = keyPanel();
+        if (panel != null && panel.dispatchKeyEvent(ev)) {
+            return;
+        }
+        if (panel == null && mCallback != null && mCallback.dispatchKeyEvent(ev)) {
             return;
         }
         if (keyCode == KeyEvent.KEYCODE_TAB && action == KeyEvent.ACTION_DOWN) {
             moveFocus((metaState & KeyEvent.META_SHIFT_ON) == 0);
-        } else if (keyCode == KeyEvent.KEYCODE_ESCAPE && mCallback != null) {
+        } else if (keyCode == KeyEvent.KEYCODE_ESCAPE) {
             // Android's fallback: an unhandled Escape is Back.
-            mCallback.dispatchKeyEvent(new KeyEvent(now, now, action, KeyEvent.KEYCODE_BACK, 0, metaState));
+            KeyEvent back = new KeyEvent(now, now, action, KeyEvent.KEYCODE_BACK, 0, metaState);
+            if (panel != null && panel.dispatchKeyEvent(back)) return;
+            if (mCallback != null) mCallback.dispatchKeyEvent(back);
         }
     }
 

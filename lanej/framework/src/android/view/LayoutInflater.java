@@ -61,6 +61,7 @@ public class LayoutInflater {
 
     public Context getContext() { return mContext; }
     public final Factory getFactory() { return mFactory; }
+    public final Factory2 getFactory2() { return mFactory instanceof Factory2 ? (Factory2) mFactory : null; }
 
     public void setFactory(Factory factory) {
         if (mFactory != null) {
@@ -115,6 +116,7 @@ public class LayoutInflater {
             } else {
                 skipChildren(parser);
             }
+            result.onFinishInflate();
             if (root != null && attachToRoot) {
                 root.addView(result, params);
                 return root;
@@ -172,6 +174,7 @@ public class LayoutInflater {
             } else {
                 skipChildren(parser);
             }
+            view.onFinishInflate();
             parent.addView(view, params);
         }
     }
@@ -213,6 +216,7 @@ public class LayoutInflater {
             } else {
                 skipChildren(child);
             }
+            view.onFinishInflate();
             if (includeId != View.NO_ID) view.setId(includeId);
             if ("1".equals(vis) || "invisible".equals(vis)) view.setVisibility(View.INVISIBLE);
             else if ("2".equals(vis) || "gone".equals(vis)) view.setVisibility(View.GONE);

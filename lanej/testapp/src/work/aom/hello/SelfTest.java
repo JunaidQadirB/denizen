@@ -1,0 +1,241 @@
+package work.aom.hello;
+
+import android.content.Context;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Html;
+import android.text.InputFilter;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.StyleSpan;
+import android.util.Log;
+import android.util.LruCache;
+import android.util.SparseIntArray;
+import android.util.TypedValue;
+import android.view.ContextThemeWrapper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ArrayAdapter;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.TextView;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Checks of the lane J4 framework additions, compiled against the real
+ * android.jar so every call is the SDK's own signature. Logs one line per
+ * failure and "J4 selftest: N checks passed" when all hold.
+ */
+final class SelfTest {
+    private static final String TAG = "J4";
+
+    private final Context context;
+    private final List<String> failures = new ArrayList<>();
+    private int checks;
+
+    private SelfTest(Context context) {
+        this.context = context;
+    }
+
+    static void run(Context context) {
+        SelfTest t = new SelfTest(context);
+        t.uri();
+        t.spans();
+        t.html();
+        t.handlerTokens();
+        t.weightsInWrapContent();
+        t.radioGroup();
+        t.progressLevels();
+        t.collections();
+        t.listView();
+        t.compoundDrawables();
+        t.themeOverlay();
+        if (t.failures.isEmpty()) {
+            Log.i(TAG, "J4 selftest: " + t.checks + " checks passed");
+        } else {
+            for (String f : t.failures) Log.e(TAG, "J4 selftest FAILED: " + f);
+        }
+    }
+
+    private void check(String name, boolean ok) {
+        checks++;
+        if (!ok) failures.add(name);
+    }
+
+    private void equal(String name, Object expected, Object actual) {
+        checks++;
+        if (expected == null ? actual != null : !expected.equals(actual)) {
+            failures.add(name + ": expected <" + expected + "> got <" + actual + ">");
+        }
+    }
+
+    private void uri() {
+        Uri u = Uri.parse("https://ann@host.example:8080/a/b%20c?x=1&y=two+words#frag");
+        equal("uri scheme", "https", u.getScheme());
+        equal("uri host", "host.example", u.getHost());
+        equal("uri port", 8080, u.getPort());
+        equal("uri user", "ann", u.getUserInfo());
+        equal("uri path", "/a/b c", u.getPath());
+        equal("uri last segment", "b c", u.getLastPathSegment());
+        equal("uri query param", "two words", u.getQueryParameter("y"));
+        equal("uri fragment", "frag", u.getFragment());
+        Uri mail = Uri.parse("mailto:a@b.example");
+        check("uri opaque", mail.isOpaque() && "a@b.example".equals(mail.getSchemeSpecificPart()));
+        equal("uri fromFile", "file:///tmp/x%20y", Uri.fromFile(new File("/tmp/x y")).toString());
+        Uri built = new Uri.Builder().scheme("https").authority("e.example").appendPath("p q")
+                .appendQueryParameter("k", "v&w").build();
+        equal("uri builder", "https://e.example/p%20q?k=v%26w", built.toString());
+        equal("uri builder round trip", "v&w", built.getQueryParameter("k"));
+    }
+
+    private void spans() {
+        SpannableStringBuilder b = new SpannableStringBuilder("hello world");
+        Object mark = new Object();
+        b.setSpan(mark, 6, 11, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        b.insert(0, ">> ");
+        equal("span moves with insert", 9, b.getSpanStart(mark));
+        equal("span end moves with insert", 14, b.getSpanEnd(mark));
+        b.setFilters(new InputFilter[] {new InputFilter.LengthFilter(16)});
+        b.append("123456");
+        equal("length filter", ">> hello world12", b.toString());
+    }
+
+    private void html() {
+        Spanned s = Html.fromHtml("<b>bold</b> &amp; plain", Html.FROM_HTML_MODE_LEGACY);
+        equal("html text", "bold & plain", s.toString());
+        StyleSpan[] bold = s.getSpans(0, s.length(), StyleSpan.class);
+        check("html bold span", bold.length == 1 && s.getSpanStart(bold[0]) == 0 && s.getSpanEnd(bold[0]) == 4);
+    }
+
+    private void handlerTokens() {
+        Handler h = new Handler(Looper.getMainLooper());
+        Object a = new Object();
+        Object b = new Object();
+        h.sendMessageDelayed(h.obtainMessage(7, a), 60_000);
+        h.sendMessageDelayed(h.obtainMessage(7, b), 60_000);
+        h.removeCallbacksAndMessages(a);
+        check("handler removes only the token's messages", !h.hasMessages(7, a) && h.hasMessages(7, b));
+        h.removeCallbacksAndMessages(null);
+        check("handler removes all with a null token", !h.hasMessages(7));
+    }
+
+    private void weightsInWrapContent() {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        int[] widths = {40, 100, 160};
+        for (final int w : widths) {
+            View v = new Fixed(context, w, 10);
+            row.addView(v, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+        }
+        row.measure(View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.AT_MOST));
+        equal("weighted row width", 300, row.getMeasuredWidth());
+        equal("weighted child shares", 100, row.getChildAt(0).getMeasuredWidth());
+        equal("all-match_parent row height", 10, row.getMeasuredHeight());
+    }
+
+    /** A view of a fixed natural size (a plain View fills an AT_MOST spec). */
+    private static final class Fixed extends View {
+        private final int w;
+        private final int h;
+
+        Fixed(Context context, int w, int h) {
+            super(context);
+            this.w = w;
+            this.h = h;
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            setMeasuredDimension(resolveSize(w, widthMeasureSpec), resolveSize(h, heightMeasureSpec));
+        }
+    }
+
+    private void radioGroup() {
+        RadioGroup g = new RadioGroup(context);
+        RadioButton one = new RadioButton(context);
+        RadioButton two = new RadioButton(context);
+        one.setId(View.generateViewId());
+        two.setId(View.generateViewId());
+        g.addView(one);
+        g.addView(two);
+        one.performClick();
+        two.performClick();
+        check("radio click moves the check", !one.isChecked() && two.isChecked());
+        equal("radio checked id", two.getId(), g.getCheckedRadioButtonId());
+        two.performClick();
+        check("radio click does not uncheck", two.isChecked());
+        g.clearCheck();
+        equal("radio cleared", -1, g.getCheckedRadioButtonId());
+    }
+
+    private void progressLevels() {
+        ProgressBar bar = new ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(10);
+        bar.setProgress(5);
+        Drawable d = bar.getProgressDrawable();
+        Drawable progress = d instanceof LayerDrawable ? ((LayerDrawable) d).findDrawableByLayerId(android.R.id.progress) : d;
+        check("progress drawable from the theme", progress != null);
+        if (progress != null) equal("progress level", 5000, progress.getLevel());
+        bar.setProgress(99);
+        equal("progress clamps to max", 10, bar.getProgress());
+    }
+
+    private void collections() {
+        SparseIntArray a = new SparseIntArray();
+        a.put(30, 3);
+        a.put(10, 1);
+        a.put(20, 2);
+        check("sparse array sorted keys", a.keyAt(0) == 10 && a.keyAt(2) == 30 && a.get(20) == 2 && a.get(99, -1) == -1);
+        LruCache<String, Integer> cache = new LruCache<>(2);
+        cache.put("a", 1);
+        cache.put("b", 2);
+        cache.get("a");
+        cache.put("c", 3);
+        check("lru evicts the least recently used", cache.get("b") == null && cache.get("a") != null);
+    }
+
+    private void listView() {
+        List<String> items = new ArrayList<>();
+        for (int i = 0; i < 40; i++) items.add("Item " + i);
+        ListView list = new ListView(context);
+        list.setAdapter(new ArrayAdapter<>(context, android.R.layout.simple_list_item_1, items));
+        list.setChoiceMode(ListView.CHOICE_MODE_SINGLE);
+        list.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY));
+        list.layout(0, 0, 400, 300);
+        check("list lays out only what fits", list.getChildCount() > 0 && list.getChildCount() < items.size());
+        equal("list first row", "Item 0", ((TextView) list.getChildAt(0)).getText().toString());
+        list.performItemClick(list.getChildAt(2), 2, 2);
+        equal("list single choice", 2, list.getCheckedItemPosition());
+        list.setSelection(39);
+        list.layout(0, 0, 400, 300);
+        equal("list scrolled to the end", 39, list.getLastVisiblePosition());
+    }
+
+    private void compoundDrawables() {
+        TextView t = new TextView(context);
+        t.setPadding(5, 0, 0, 0);
+        ColorDrawable icon = new ColorDrawable(0xFF00FF00);
+        icon.setBounds(0, 0, 24, 24);
+        t.setCompoundDrawables(icon, null, null, null);
+        t.setCompoundDrawablePadding(3);
+        equal("compound padding", 32, t.getCompoundPaddingLeft());
+        check("compound drawables kept", t.getCompoundDrawables()[0] == icon);
+    }
+
+    private void themeOverlay() {
+        Context overlay = new ContextThemeWrapper(context, android.R.style.ThemeOverlay_Material_ActionBar);
+        TypedValue v = new TypedValue();
+        check("theme overlay keeps the base theme", overlay.getTheme().resolveAttribute(android.R.attr.windowBackground, v, true));
+    }
+}

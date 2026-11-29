@@ -1,17 +1,28 @@
 package android.app;
 
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentSender;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.ActionMode;
 import android.view.ContextThemeWrapper;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
+import android.view.Menu;
+import android.view.MenuInflater;
+import android.view.MenuItem;
+import android.view.MotionEvent;
+import android.view.SearchEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewRootImpl;
 import android.view.Window;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityEvent;
 
 /**
  * One screen of the app. All Activities share the app's one macOS window:
@@ -19,16 +30,20 @@ import android.view.Window;
  * order (ActivityThread drives it): onCreate, onStart, onResume; another
  * Activity on top gives onPause, onStop; coming back gives onRestart, onStart,
  * onResume; finish() (or Back, or closing the window) gives onPause, onStop,
- * onDestroy.
+ * onDestroy. Keys reach the Window's Callback first (the Activity, or the
+ * wrapper AppCompat installs), as on Android.
  */
-public class Activity extends ContextThemeWrapper implements KeyEvent.Callback {
+public class Activity extends ContextThemeWrapper
+        implements KeyEvent.Callback, Window.Callback, LayoutInflater.Factory2 {
     public static final int RESULT_CANCELED = 0;
     public static final int RESULT_OK = -1;
     public static final int RESULT_FIRST_USER = 1;
+    public static final int DEFAULT_KEYS_DISABLE = 0;
 
     private Application mApplication;
     private ActivityThread mThread;
     private Intent mIntent;
+    private ComponentName mComponent;
     private CharSequence mTitle = "";
     private DecorView mDecor;
     private Window mWindow;
@@ -36,6 +51,7 @@ public class Activity extends ContextThemeWrapper implements KeyEvent.Callback {
     private boolean mNoTitle;
     private boolean mFinishing;
     private boolean mDestroyed;
+    private boolean mResumed;
     private Handler mHandler;
     int mResultCode = RESULT_CANCELED;
     Intent mResultData;
@@ -50,32 +66,37 @@ public class Activity extends ContextThemeWrapper implements KeyEvent.Callback {
         mThread = thread;
         mApplication = application;
         mIntent = intent;
+        mComponent = intent.getComponent();
         mTitle = title;
         setTheme(theme);
         mHandler = new Handler(Looper.getMainLooper());
-    }
-
-    /** The decor is made on first use, after onCreate had its chance to call setTheme. */
-    final DecorView getDecor() {
-        if (mDecor == null) {
-            mDecor = new DecorView(this, mNoTitle);
+        mWindow = new Window(this, () -> {
+            mDecor = new DecorView(this, mNoTitle || mWindow.hasFeature(Window.FEATURE_NO_TITLE));
             mDecor.setTitle(mTitle);
-            mWindow = new Window(mDecor);
             if (mDecor.actionBar() != null) {
                 mActionBar = new ActionBar(mDecor.actionBar());
             }
-        }
-        return mDecor;
+            return new ViewGroup[] {mDecor, mDecor.content()};
+        });
+        mWindow.setCallback(this);
+        mWindow.setWindowManager(thread.windowManager(), null, null);
+    }
+
+    /** The decor view, made on first use (after onCreate had its chance to call setTheme). */
+    final View getDecor() {
+        return mWindow.getDecorView();
     }
 
     public final Application getApplication() { return mApplication; }
     public Intent getIntent() { return mIntent; }
     public void setIntent(Intent newIntent) { mIntent = newIntent; }
-
-    public Window getWindow() {
-        getDecor();
-        return mWindow;
-    }
+    public ComponentName getComponentName() { return mComponent; }
+    public String getLocalClassName() { return getClass().getName().replace(getPackageName() + ".", ""); }
+    public String getCallingPackage() { return mCaller != null ? getPackageName() : null; }
+    public ComponentName getCallingActivity() { return mCaller != null ? mCaller.getComponentName() : null; }
+    public Window getWindow() { return mWindow; }
+    public WindowManager getWindowManager() { return mWindow.getWindowManager(); }
+    public View getCurrentFocus() { return mWindow.getCurrentFocus(); }
 
     public ActionBar getActionBar() {
         getDecor();
@@ -84,66 +105,123 @@ public class Activity extends ContextThemeWrapper implements KeyEvent.Callback {
 
     public final boolean requestWindowFeature(int featureId) {
         if (featureId == Window.FEATURE_NO_TITLE) {
-            if (mDecor != null) {
+            if (mWindow.peekDecorView() != null) {
                 throw new android.util.AndroidRuntimeException(
                         "requestFeature() must be called before adding content");
             }
             mNoTitle = true;
         }
-        return true;
+        return mWindow.requestFeature(featureId);
     }
 
-    protected void onCreate(Bundle savedInstanceState) {}
+    @Override
+    public Object getSystemService(String name) {
+        if (WINDOW_SERVICE.equals(name)) return mWindow.getWindowManager();
+        return super.getSystemService(name);
+    }
+
+    // ---------------------------------------------------------------- lifecycle
+
+    protected void onCreate(Bundle savedInstanceState) {
+        if (mApplication != null) mApplication.dispatchActivityCreated(this, savedInstanceState);
+    }
+    public void onCreate(Bundle savedInstanceState, android.os.PersistableBundle persistentState) { onCreate(savedInstanceState); }
     protected void onPostCreate(Bundle savedInstanceState) {}
-    protected void onStart() {}
+    protected void onStart() {
+        if (mApplication != null) mApplication.dispatchActivityStarted(this);
+    }
     protected void onRestart() {}
-    protected void onResume() {}
+    protected void onResume() {
+        if (mApplication != null) mApplication.dispatchActivityResumed(this);
+    }
     protected void onPostResume() {}
-    protected void onPause() {}
-    protected void onStop() {}
-    protected void onDestroy() {}
+    protected void onPause() {
+        if (mApplication != null) mApplication.dispatchActivityPaused(this);
+    }
+    protected void onStop() {
+        if (mApplication != null) mApplication.dispatchActivityStopped(this);
+    }
+    protected void onDestroy() {
+        if (mApplication != null) mApplication.dispatchActivityDestroyed(this);
+    }
     protected void onSaveInstanceState(Bundle outState) {}
     protected void onRestoreInstanceState(Bundle savedInstanceState) {}
     protected void onNewIntent(Intent intent) {}
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {}
-    public void onWindowFocusChanged(boolean hasFocus) {}
+    protected void onUserLeaveHint() {}
+    protected void onTitleChanged(CharSequence title, int color) {}
     public void onUserInteraction() {}
-    public void onContentChanged() {}
+    public void onConfigurationChanged(Configuration newConfig) {}
+    public void onLowMemory() {}
+    public void onTrimMemory(int level) {}
+    public void onMultiWindowModeChanged(boolean isInMultiWindowMode) {}
+    public void onMultiWindowModeChanged(boolean isInMultiWindowMode, Configuration newConfig) {}
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode) {}
+    public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {}
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {}
+    public void onBackPressed() { finish(); }
+    public Object onRetainNonConfigurationInstance() { return null; }
+    public Object getLastNonConfigurationInstance() { return null; }
+    public void reportFullyDrawn() {}
+    public boolean isInMultiWindowMode() { return false; }
+    public boolean isInPictureInPictureMode() { return false; }
+    public boolean isChangingConfigurations() { return false; }
+    public boolean hasWindowFocus() { return mResumed; }
+    public void setVolumeControlStream(int streamType) {}
+    public void setRequestedOrientation(int requestedOrientation) {}
+    public int getRequestedOrientation() { return -1; }
+    public void setDefaultKeyMode(int mode) {}
+    public int getTaskId() { return 1; }
+    public final boolean isChild() { return false; }
+    public final Activity getParent() { return null; }
+    public void dump(String prefix, java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {}
+
+    /** Permissions are granted to Mac apps at install; every request succeeds at once. */
+    public final void requestPermissions(String[] permissions, int requestCode) {
+        final int[] results = new int[permissions.length];
+        mHandler.post(() -> onRequestPermissionsResult(requestCode, permissions, results));
+    }
+
+    public boolean shouldShowRequestPermissionRationale(String permission) { return false; }
+
+    // ---------------------------------------------------------------- content
 
     public void setContentView(int layoutResID) {
-        ViewGroup content = getDecor().content();
-        content.removeAllViews();
-        getLayoutInflater().inflate(layoutResID, content, true);
-        onContentChanged();
+        mWindow.setContentView(layoutResID);
     }
 
     public void setContentView(View view) {
-        setContentView(view, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT));
+        mWindow.setContentView(view);
     }
 
     public void setContentView(View view, ViewGroup.LayoutParams params) {
-        ViewGroup content = getDecor().content();
-        content.removeAllViews();
-        content.addView(view, params);
-        onContentChanged();
+        mWindow.setContentView(view, params);
     }
 
     public void addContentView(View view, ViewGroup.LayoutParams params) {
-        getDecor().content().addView(view, params);
+        mWindow.addContentView(view, params);
     }
 
     public <T extends View> T findViewById(int id) {
-        return getDecor().findViewById(id);
+        return mWindow.findViewById(id);
+    }
+
+    public final <T extends View> T requireViewById(int id) {
+        return mWindow.requireViewById(id);
     }
 
     public LayoutInflater getLayoutInflater() {
         return LayoutInflater.from(this);
     }
 
+    public MenuInflater getMenuInflater() {
+        return new MenuInflater(this);
+    }
+
     public void setTitle(CharSequence title) {
         mTitle = title;
         if (mDecor != null) mDecor.setTitle(title);
+        onTitleChanged(title, 0);
         if (mThread != null) mThread.titleChanged(this);
     }
 
@@ -152,6 +230,7 @@ public class Activity extends ContextThemeWrapper implements KeyEvent.Callback {
     }
 
     public final CharSequence getTitle() { return mTitle; }
+    public void setTitleColor(int textColor) {}
 
     public final void runOnUiThread(Runnable action) {
         if (Looper.getMainLooper().isCurrentThread()) {
@@ -160,6 +239,8 @@ public class Activity extends ContextThemeWrapper implements KeyEvent.Callback {
             mHandler.post(action);
         }
     }
+
+    // ---------------------------------------------------------------- activities
 
     @Override
     public void startActivity(Intent intent) {
@@ -172,6 +253,24 @@ public class Activity extends ContextThemeWrapper implements KeyEvent.Callback {
 
     public void startActivityForResult(Intent intent, int requestCode) {
         mThread.startActivity(this, intent, requestCode);
+    }
+
+    public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
+        startActivityForResult(intent, requestCode);
+    }
+
+    public void startActivities(Intent[] intents) {
+        for (Intent i : intents) startActivity(i);
+    }
+
+    public void startIntentSenderForResult(IntentSender intent, int requestCode, Intent fillInIntent,
+            int flagsMask, int flagsValues, int extraFlags) throws IntentSender.SendIntentException {
+        throw new IntentSender.SendIntentException("IntentSenders are not supported yet");
+    }
+
+    public void startIntentSenderForResult(IntentSender intent, int requestCode, Intent fillInIntent,
+            int flagsMask, int flagsValues, int extraFlags, Bundle options) throws IntentSender.SendIntentException {
+        startIntentSenderForResult(intent, requestCode, fillInIntent, flagsMask, flagsValues, extraFlags);
     }
 
     public final void setResult(int resultCode) {
@@ -189,30 +288,107 @@ public class Activity extends ContextThemeWrapper implements KeyEvent.Callback {
         mThread.finishActivity(this);
     }
 
+    public void finishAffinity() { mThread.finishAll(); }
+    public void finishAndRemoveTask() { finishAffinity(); }
+    public void recreate() {}
     public boolean isFinishing() { return mFinishing; }
     public boolean isDestroyed() { return mDestroyed; }
     public boolean isTaskRoot() { return mThread.isRoot(this); }
     public boolean moveTaskToBack(boolean nonRoot) { return false; }
-
-    public void onBackPressed() {
-        finish();
-    }
-
     public void invalidateOptionsMenu() {}
     public void overridePendingTransition(int enterAnim, int exitAnim) {}
+    public void closeOptionsMenu() {}
+    public void openOptionsMenu() {}
 
-    // ---------------------------------------------------------------- keys
+    // ---------------------------------------------------------------- menus
+
+    public boolean onCreateOptionsMenu(Menu menu) { return true; }
+    public boolean onPrepareOptionsMenu(Menu menu) { return true; }
+    public boolean onOptionsItemSelected(MenuItem item) { return false; }
+    public void onOptionsMenuClosed(Menu menu) {}
+    public boolean onNavigateUp() { finish(); return true; }
+
+    // ---------------------------------------------------------------- Window.Callback
 
     /** The focused view first, then this Activity's onKeyDown/onKeyUp (Back finishes it). */
+    @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         onUserInteraction();
-        ViewRootImpl root = mThread.viewRoot();
-        View focused = root == null ? null : root.getFocusedView();
-        if (focused != null && focused.dispatchKeyEvent(event)) {
+        if (mWindow.superDispatchKeyEvent(event)) {
             return true;
         }
         return event.dispatch(this);
     }
+
+    @Override public boolean dispatchKeyShortcutEvent(KeyEvent event) { return false; }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) onUserInteraction();
+        return mWindow.superDispatchTouchEvent(ev) || onTouchEvent(ev);
+    }
+
+    public boolean onTouchEvent(MotionEvent event) { return false; }
+    @Override public boolean dispatchTrackballEvent(MotionEvent ev) { return false; }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent ev) {
+        return mWindow.superDispatchGenericMotionEvent(ev);
+    }
+
+    @Override public boolean dispatchPopulateAccessibilityEvent(AccessibilityEvent event) { return false; }
+    @Override public View onCreatePanelView(int featureId) { return null; }
+
+    @Override
+    public boolean onCreatePanelMenu(int featureId, Menu menu) {
+        return featureId == Window.FEATURE_OPTIONS_PANEL && onCreateOptionsMenu(menu);
+    }
+
+    @Override
+    public boolean onPreparePanel(int featureId, View view, Menu menu) {
+        return featureId != Window.FEATURE_OPTIONS_PANEL || onPrepareOptionsMenu(menu);
+    }
+
+    @Override public boolean onMenuOpened(int featureId, Menu menu) { return true; }
+
+    @Override
+    public boolean onMenuItemSelected(int featureId, MenuItem item) {
+        if (onOptionsItemSelected(item)) return true;
+        if (item.getItemId() == 0x0102002c && mActionBar != null) {  // android.R.id.home
+            return onNavigateUp();
+        }
+        return false;
+    }
+
+    @Override public void onWindowAttributesChanged(WindowManager.LayoutParams params) {}
+    @Override public void onContentChanged() {}
+    @Override public void onWindowFocusChanged(boolean hasFocus) {}
+    @Override public void onAttachedToWindow() {}
+    @Override public void onDetachedFromWindow() {}
+
+    @Override
+    public void onPanelClosed(int featureId, Menu menu) {
+        if (featureId == Window.FEATURE_OPTIONS_PANEL) onOptionsMenuClosed(menu);
+    }
+
+    @Override public boolean onSearchRequested() { return false; }
+    @Override public boolean onSearchRequested(SearchEvent searchEvent) { return onSearchRequested(); }
+    @Override public ActionMode onWindowStartingActionMode(ActionMode.Callback callback) { return null; }
+    @Override public ActionMode onWindowStartingActionMode(ActionMode.Callback callback, int type) { return null; }
+    @Override public void onActionModeStarted(ActionMode mode) {}
+    @Override public void onActionModeFinished(ActionMode mode) {}
+
+    // ---------------------------------------------------------------- LayoutInflater.Factory2
+
+    @Override
+    public View onCreateView(String name, Context context, android.util.AttributeSet attrs) { return null; }
+
+    @Override
+    public View onCreateView(View parent, String name, Context context, android.util.AttributeSet attrs) {
+        return null;
+    }
+
+    // ---------------------------------------------------------------- KeyEvent.Callback
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event) {
@@ -228,31 +404,59 @@ public class Activity extends ContextThemeWrapper implements KeyEvent.Callback {
         return false;
     }
 
-    @Override
-    public boolean onKeyLongPress(int keyCode, KeyEvent event) { return false; }
+    @Override public boolean onKeyLongPress(int keyCode, KeyEvent event) { return false; }
+    @Override public boolean onKeyMultiple(int keyCode, int count, KeyEvent event) { return false; }
+    public boolean onKeyShortcut(int keyCode, KeyEvent event) { return false; }
 
-    @Override
-    public boolean onKeyMultiple(int keyCode, int count, KeyEvent event) { return false; }
+    // Lifecycle entry points for ActivityThread; framework fragments follow the Activity.
+    private final FragmentManager mFragments = new FragmentManager(this);
 
-    // Lifecycle entry points for ActivityThread.
+    @Deprecated
+    public FragmentManager getFragmentManager() { return mFragments; }
+
+    public void registerActivityLifecycleCallbacks(Application.ActivityLifecycleCallbacks callback) {
+        mApplication.registerActivityLifecycleCallbacks(callback);
+    }
+
+    public void unregisterActivityLifecycleCallbacks(Application.ActivityLifecycleCallbacks callback) {
+        mApplication.unregisterActivityLifecycleCallbacks(callback);
+    }
+
     final void performCreate(Bundle state) {
+        mFragments.mState = Fragment.CREATED;
         onCreate(state);
+        mFragments.dispatch(Fragment.ACTIVITY_CREATED);
         onPostCreate(state);
     }
 
-    final void performStart() { onStart(); }
+    final void performStart() {
+        onStart();
+        mFragments.dispatch(Fragment.STARTED);
+    }
+
     final void performRestart() { onRestart(); }
 
     final void performResume() {
         onResume();
+        mResumed = true;
+        mFragments.dispatch(Fragment.RESUMED);
         onPostResume();
     }
 
-    final void performPause() { onPause(); }
-    final void performStop() { onStop(); }
+    final void performPause() {
+        mResumed = false;
+        mFragments.dispatch(Fragment.STARTED);
+        onPause();
+    }
+
+    final void performStop() {
+        mFragments.dispatch(Fragment.ACTIVITY_CREATED);
+        onStop();
+    }
 
     final void performDestroy() {
         mDestroyed = true;
+        mFragments.dispatch(Fragment.INITIALIZING);
         onDestroy();
     }
 }

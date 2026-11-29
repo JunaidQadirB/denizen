@@ -8,11 +8,38 @@ public class Build {
     public static final String DEVICE = "mac";
     public static final String PRODUCT = "apk-on-mac";
     public static final String HARDWARE = "arm64";
+    public static final String ID = "AOM";
+    public static final String DISPLAY = "apk-on-mac";
+    public static final String BOARD = "mac";
+    public static final String BOOTLOADER = "unknown";
+    public static final String HOST = "localhost";
+    public static final String TAGS = "release-keys";
+    public static final String TYPE = "user";
+    public static final String USER = "aom";
+    public static final String FINGERPRINT = "apple/apk-on-mac/mac:9/AOM/1:user/release-keys";
+    public static final String RADIO = "unknown";
+    public static final String SERIAL = "unknown";
+    public static final String CPU_ABI = "arm64-v8a";
+    public static final String CPU_ABI2 = "";
+    public static final String[] SUPPORTED_ABIS = {"arm64-v8a"};
+    public static final String[] SUPPORTED_64_BIT_ABIS = {"arm64-v8a"};
+    public static final String[] SUPPORTED_32_BIT_ABIS = {};
+    public static final long TIME = 0L;
+    public static final String UNKNOWN = "unknown";
+
+    public static String getSerial() { return UNKNOWN; }
+    public static String getRadioVersion() { return null; }
 
     public static class VERSION {
         public static final int SDK_INT = 28;
         public static final String RELEASE = "9";
         public static final String CODENAME = "REL";
+        public static final String INCREMENTAL = "1";
+        public static final String SDK = "28";
+        public static final String SECURITY_PATCH = "2026-11-01";
+        public static final String BASE_OS = "";
+        public static final int PREVIEW_SDK_INT = 0;
+        public static final String RELEASE_OR_CODENAME = "9";
     }
 
     public static class VERSION_CODES {

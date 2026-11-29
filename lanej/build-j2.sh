@@ -48,6 +48,9 @@ FIRST_FRAME_BUDGET_MS=300
 IDLE_BUDGET_CPU_S=0.03   # over 3 s: 1%
 DADOSD_URL="https://f-droid.org/repo/com.tmendes.dadosd_4.apk"
 DADOSD_SHA256="fc5b2785dabae3b824bf309764d99441ea2365db00b664eed25d7eb9b51ad2f7"
+# J4 step 1: the smallest F-Droid AppCompat app with only activities, a Toolbar and plain widgets.
+MINDFUL_URL="https://f-droid.org/repo/biz.binarysolutions.mindfulscale_9.apk"
+MINDFUL_SHA256="af8db5fa8b4cdf385725f06033e2831740c5eaeba4606c7660896c354a38923b"
 
 core_classes="$BUILD_DIR/java/core-oj-classes.jar:$BUILD_DIR/java/core-libart-classes.jar"
 for f in "$BUILD_DIR/java/core-oj-classes.jar" "$BUILD_DIR/java/core-libart-classes.jar" \
@@ -109,9 +112,10 @@ apk="$work/testapp/hello.apk"
 proof="$work/proof"
 apps_dir="$work/test-apps-data"
 
-# aom-art with test isolation: app data under the build dir, a private clipboard.
+# aom-art with test isolation: app data under the build dir, a private clipboard,
+# and URLs the app opens logged instead of opened in the browser.
 run_app() {
-  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 "$OUT_DIR/bin/aom-art" "$@"
+  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 "$OUT_DIR/bin/aom-art" "$@"
 }
 
 footprint_mb() { awk '/peak memory footprint/ {printf "%.1f", $1 / 1048576}' "$1"; }
@@ -132,7 +136,7 @@ first_frame_median() {
 # Runs one APK through a script under /usr/bin/time -l; log in $2.
 run_scripted() {
   local app="$1" log="$2" script="$3"
-  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_SCRIPT="$script" AOM_FIRST_FRAME_LOG=1 \
+  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_SCRIPT="$script" AOM_FIRST_FRAME_LOG=1 \
     /usr/bin/time -l "$OUT_DIR/bin/aom-art" "$app" \
     > /dev/null 2> "$log" < /dev/null || { cat "$log"; die "aom-art exited non-zero on $app"; }
 }
@@ -149,7 +153,7 @@ expect_log() {
 idle_check() {
   local app="$1" name="$2" pid t0 t1 children
   # The binary itself in the background (not run_app, whose subshell would be $!).
-  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_QUIT_AFTER_MS=6000 \
+  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_QUIT_AFTER_MS=6000 \
     "$OUT_DIR/bin/aom-art" "$app" > /dev/null 2>&1 &
   pid=$!
   sleep 2
@@ -189,7 +193,7 @@ down:310,232;wait:80;wsnap:$proof/hello-2-pressed.png;up:310,232;wait:400;\
 wsnap:$proof/hello-3-second.png;key:back;wait:300;wsnap:$proof/hello-4-after.png;\
 click:310,232;wait:300;click:240,449;wait:300;quit"
   expect_log "$work/hello-run.err" \
-    "resumed work.aom.hello.MainActivity" "greet: Hello, Ada!" "touch down at" "touch up at" \
+    "resumed work.aom.hello.MainActivity" " checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
     "next clicked" "resumed work.aom.hello.SecondActivity" "destroyed work.aom.hello.SecondActivity" \
     "back button clicked" "destroyed work.aom.hello.MainActivity"
   [[ "$(grep -c 'resumed work.aom.hello.SecondActivity' "$work/hello-run.err")" == 2 ]] \
@@ -224,6 +228,49 @@ wsnap:$proof/dadosd-4-back.png;quit"
     || die "Gerar dados did not change the screen"
   check_budgets "DadosD" "$work/dadosd-run.err" "$(first_frame_median "$dadosd")"
   idle_check "$dadosd" "DadosD"
+
+  step "test: Mindful Attention Awareness Scale (unmodified F-Droid AppCompat APK): Toolbar, radio buttons, dialogs, Back"
+  mindful="${AOM_MINDFUL_APK:-$lane_root/fdroid/apks/biz.binarysolutions.mindfulscale_9.apk}"
+  if [[ ! -f "$mindful" ]]; then
+    mkdir -p "$(dirname "$mindful")"
+    curl -fsSL -o "$mindful.part" "$MINDFUL_URL" || die "could not fetch $MINDFUL_URL"
+    mv "$mindful.part" "$mindful"
+  fi
+  [[ "$(shasum -a 256 "$mindful" | cut -d' ' -f1)" == "$MINDFUL_SHA256" ]] \
+    || die "$mindful does not match F-Droid's published SHA-256"
+  mindful_data="$apps_dir/biz.binarysolutions.mindfulscale"
+  # A fresh install opens on the intro; a finished test reopens on the score.
+  rm -rf "$mindful_data"
+  ff_mindful=$(first_frame_median "$mindful")
+  rm -rf "$mindful_data"
+  # Intro -> Start; Pretest -> Start; 15 questions: pick an answer (two clicks
+  # cover the answer row whether the question takes 1 to 4 lines), Next;
+  # Score -> "About the score" dialog -> Back closes it -> Back leaves the app.
+  answers=""
+  for q in $(seq 1 15); do
+    x=$(( (q % 6) * 80 + 40 ))
+    answers="$answers;click:$x,200;click:$x,245;wait:120"
+    [[ "$q" == 1 ]] && answers="$answers;wsnap:$proof/mindful-3-answer.png"
+    answers="$answers;click:390,776;wait:300"
+  done
+  run_scripted "$mindful" "$work/mindful-run.err" "wait:300;wsnap:$proof/mindful-1-intro.png;\
+click:240,776;wait:400;wsnap:$proof/mindful-2-pretest.png;click:240,776;wait:500$answers;\
+wait:400;wsnap:$proof/mindful-4-score.png;click:240,680;wait:500;wsnap:$proof/mindful-5-about.png;\
+key:back;wait:300;wsnap:$proof/mindful-6-back.png;key:back;wait:400;quit"
+  expect_log "$work/mindful-run.err" \
+    "resumed biz.binarysolutions.mindfulscale.IntroActivity" "resumed biz.binarysolutions.mindfulscale.PretestActivity" \
+    "resumed biz.binarysolutions.mindfulscale.TestActivity" "resumed biz.binarysolutions.mindfulscale.ScoreActivity" \
+    "destroyed biz.binarysolutions.mindfulscale.ScoreActivity"
+  [[ "$(grep -c 'resumed biz.binarysolutions.mindfulscale.TestActivity' "$work/mindful-run.err")" == 15 ]] \
+    || die "Mindful scale should have shown 15 questions"
+  ! grep -q "uncaught exception" "$work/mindful-run.err" || { cat "$work/mindful-run.err"; die "Mindful scale threw"; }
+  for s in 1-intro 2-pretest 3-answer 4-score 5-about 6-back; do
+    [[ -s "$proof/mindful-$s.png" ]] || die "no snapshot $proof/mindful-$s.png"
+  done
+  # The dialog draws over the score screen, and Back takes it away again.
+  ! cmp -s "$proof/mindful-4-score.png" "$proof/mindful-5-about.png" || die "the About dialog did not show"
+  check_budgets "Mindful scale" "$work/mindful-run.err" "$ff_mindful"
+  idle_check "$mindful" "Mindful scale"
 
   step "budgets: disk"
   disk_mb=$(du -sm "$OUT_DIR/bin" "$OUT_DIR/lib" | awk '{ s += $1 } END { print s }')

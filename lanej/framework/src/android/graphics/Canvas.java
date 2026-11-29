@@ -10,6 +10,22 @@ public class Canvas {
     private final long context;  // CGContextRef, valid only during a draw pass
     private int saveCount;
 
+    /** A canvas drawing into a mutable bitmap. */
+    public Canvas(Bitmap bitmap) {
+        this.context = bitmap.contextHandle();
+        this.mBitmapWidth = bitmap.getWidth();
+        this.mBitmapHeight = bitmap.getHeight();
+    }
+
+    private int mBitmapWidth;
+    private int mBitmapHeight;
+
+    public int getWidth() { return mBitmapWidth; }
+    public int getHeight() { return mBitmapHeight; }
+    public boolean isHardwareAccelerated() { return false; }
+    public void setDensity(int density) {}
+    public int getDensity() { return 0; }
+
     /** @hide Created by ViewRootImpl for one draw pass. */
     public Canvas(long cgContext) {
         this.context = cgContext;
@@ -36,12 +52,75 @@ public class Canvas {
         }
     }
 
+    /** @hide Draws what follows, up to endAlphaLayer, as one group at the given opacity. */
+    public void beginAlphaLayer(float alpha) {
+        nativeBeginLayer(context, alpha);
+    }
+
+    /** @hide */
+    public void endAlphaLayer() {
+        nativeEndLayer(context);
+    }
+
+    public int saveLayerAlpha(float left, float top, float right, float bottom, int alpha) {
+        int count = save();
+        clipRect(left, top, right, bottom);
+        return count;
+    }
+
+    public int saveLayer(float left, float top, float right, float bottom, Paint paint) {
+        return save();
+    }
+
     public void translate(float dx, float dy) {
         nativeTranslate(context, dx, dy);
     }
 
     public void scale(float sx, float sy) {
         nativeScale(context, sx, sy);
+    }
+
+    public void scale(float sx, float sy, float px, float py) {
+        translate(px, py);
+        scale(sx, sy);
+        translate(-px, -py);
+    }
+
+    public void rotate(float degrees) {
+        nativeRotate(context, (float) Math.toRadians(degrees));
+    }
+
+    public void rotate(float degrees, float px, float py) {
+        translate(px, py);
+        rotate(degrees);
+        translate(-px, -py);
+    }
+
+    /** Applies matrix's affine part to the current transform. */
+    public void concat(Matrix matrix) {
+        if (matrix == null || matrix.isIdentity()) return;
+        float[] v = matrix.v;
+        nativeConcat(context, v[Matrix.MSCALE_X], v[Matrix.MSKEW_Y], v[Matrix.MSKEW_X],
+                v[Matrix.MSCALE_Y], v[Matrix.MTRANS_X], v[Matrix.MTRANS_Y]);
+    }
+
+    public boolean clipPath(Path path) {
+        nativeClipPath(context, path.verbArray(), path.pointArray(), fillTypeCode(path));
+        return true;
+    }
+
+    public void drawPath(Path path, Paint paint) {
+        if (path.isEmpty()) return;
+        int style = paint.getStyle() == Paint.Style.STROKE ? 1
+                : paint.getStyle() == Paint.Style.FILL_AND_STROKE ? 2 : 0;
+        nativeDrawPath(context, path.verbArray(), path.pointArray(), fillTypeCode(path),
+                paint.getColor(), style, paint.getStrokeWidth(), paint.getStrokeCap().ordinal(),
+                paint.getStrokeJoin().ordinal(), paint.getStrokeMiter());
+    }
+
+    private static int fillTypeCode(Path path) {
+        Path.FillType t = path.getFillType();
+        return t == Path.FillType.EVEN_ODD || t == Path.FillType.INVERSE_EVEN_ODD ? 1 : 0;
     }
 
     public boolean clipRect(float left, float top, float right, float bottom) {
@@ -144,7 +223,22 @@ public class Canvas {
     private static native void nativeTranslate(long ctx, float dx, float dy);
     private static native void nativeScale(long ctx, float sx, float sy);
     private static native void nativeClipRect(long ctx, float l, float t, float r, float b);
+    private static native void nativeRotate(long ctx, float radians);
+    private static native void nativeBeginLayer(long ctx, float alpha);
+    private static native void nativeEndLayer(long ctx);
+    private static native void nativeConcat(long ctx, float a, float b, float c, float d, float tx,
+            float ty);
+    private static native void nativeClipPath(long ctx, int[] verbs, float[] points, int fillType);
+    private static native void nativeDrawPath(long ctx, int[] verbs, float[] points, int fillType,
+            int color, int style, float strokeWidth, int cap, int join, float miter);
     private static native void nativeDrawColor(long ctx, int color);
+    /** @hide Fills the clip with a gradient: type 0 linear (x0,y0)->(x1,y1), 1 radial at (x0,y0). */
+    public void drawGradient(int type, float x0, float y0, float x1, float y1, float radius, int[] colors, float[] positions) {
+        nativeDrawGradient(context, type, x0, y0, x1, y1, radius, colors, positions);
+    }
+
+    private static native void nativeDrawGradient(long ctx, int type, float x0, float y0, float x1, float y1,
+            float radius, int[] colors, float[] positions);
     private static native void nativeDrawRoundRect(long ctx, float l, float t, float r, float b,
             float rx, float ry, int color, int style, float strokeWidth);
     private static native void nativeDrawOval(long ctx, float l, float t, float r, float b,

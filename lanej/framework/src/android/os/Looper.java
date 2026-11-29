@@ -42,29 +42,45 @@ public final class Looper {
         }
     }
 
-    synchronized void remove(Handler handler, Runnable r) {
+    synchronized void remove(Handler handler, Runnable r, Object token) {
         for (int i = queue.size() - 1; i >= 0; i--) {
             Message m = queue.get(i);
-            if (m.target == handler && (r == null || m.callback == r)) {
+            if (m.target == handler && m.callback == r && (token == null || m.obj == token)) {
                 queue.remove(i);
             }
         }
     }
 
-    synchronized void removeMessages(Handler handler, int what) {
+    synchronized void removeAll(Handler handler, Object token) {
         for (int i = queue.size() - 1; i >= 0; i--) {
             Message m = queue.get(i);
-            if (m.target == handler && m.callback == null && m.what == what) {
+            if (m.target == handler && (token == null || m.obj == token)) {
                 queue.remove(i);
             }
         }
     }
 
-    synchronized boolean hasMessages(Handler handler, int what) {
+    synchronized void removeMessages(Handler handler, int what, Object object) {
+        for (int i = queue.size() - 1; i >= 0; i--) {
+            Message m = queue.get(i);
+            if (m.target == handler && m.callback == null && m.what == what && (object == null || m.obj == object)) {
+                queue.remove(i);
+            }
+        }
+    }
+
+    synchronized boolean hasMessages(Handler handler, int what, Object object) {
         for (Message m : queue) {
-            if (m.target == handler && m.callback == null && m.what == what) {
+            if (m.target == handler && m.callback == null && m.what == what && (object == null || m.obj == object)) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    synchronized boolean hasCallbacks(Handler handler, Runnable r) {
+        for (Message m : queue) {
+            if (m.target == handler && m.callback == r) return true;
         }
         return false;
     }

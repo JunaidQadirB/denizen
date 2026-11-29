@@ -56,6 +56,7 @@ public final class MotionEvent {
     public float getRawY() { return rawY; }
     public int getPointerCount() { return 1; }
     public int getPointerId(int pointerIndex) { return 0; }
+    public final int findPointerIndex(int pointerId) { return pointerId == 0 ? 0 : -1; }
     public long getDownTime() { return downTime; }
     public long getEventTime() { return eventTime; }
     public int getMetaState() { return metaState; }

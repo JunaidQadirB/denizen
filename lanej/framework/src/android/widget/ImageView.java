@@ -69,10 +69,60 @@ public class ImageView extends View {
             drawable.setCallback(this);
             if (mTint != null) drawable.setTintList(mTint);
             if (drawable.isStateful()) drawable.setState(getDrawableState());
+            drawable.setLevel(mLevel);
         }
         requestLayout();
         invalidate();
     }
+
+    private int mLevel;
+    private android.graphics.Matrix mMatrix = new android.graphics.Matrix();
+    private android.graphics.PorterDuff.Mode mTintMode;
+
+    /** file: and plain paths are decoded; android.resource: URIs load the resource. */
+    public void setImageURI(android.net.Uri uri) {
+        if (uri == null) {
+            setImageDrawable(null);
+            return;
+        }
+        String scheme = uri.getScheme();
+        if ("android.resource".equals(scheme)) {
+            String last = uri.getLastPathSegment();
+            try {
+                setImageResource(Integer.parseInt(last));
+                return;
+            } catch (NumberFormatException e) {
+                setImageResource(getContext().getResources().getIdentifier(last, "drawable", getContext().getPackageName()));
+                return;
+            }
+        }
+        if (scheme == null || "file".equals(scheme)) {
+            try (java.io.InputStream in = new java.io.FileInputStream(uri.getPath())) {
+                android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeStream(in);
+                setImageDrawable(b == null ? null : new android.graphics.drawable.BitmapDrawable(getResources(), b));
+            } catch (java.io.IOException e) {
+                android.util.Log.w("ImageView", "Unable to open " + uri, e);
+                setImageDrawable(null);
+            }
+            return;
+        }
+        android.util.Log.w("ImageView", "Unable to open content: " + uri);
+        setImageDrawable(null);
+    }
+
+    public void setImageLevel(int level) {
+        mLevel = level;
+        if (mDrawable != null && mDrawable.setLevel(level)) invalidate();
+    }
+
+    public android.graphics.Matrix getImageMatrix() { return mMatrix; }
+    public void setImageMatrix(android.graphics.Matrix matrix) { mMatrix = matrix == null ? new android.graphics.Matrix() : matrix; invalidate(); }
+    public ColorStateList getImageTintList() { return mTint; }
+    public void setImageTintMode(android.graphics.PorterDuff.Mode tintMode) { mTintMode = tintMode; }
+    public android.graphics.PorterDuff.Mode getImageTintMode() { return mTintMode; }
+
+    @Override
+    public boolean hasOverlappingRendering() { return getBackground() != null && mDrawable != null; }
 
     public void setImageResource(int resId) {
         setImageDrawable(resId == 0 ? null : getContext().getDrawable(resId));

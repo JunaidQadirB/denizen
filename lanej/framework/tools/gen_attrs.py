@@ -38,6 +38,24 @@ theme label name minSdkVersion targetSdkVersion actionBarTheme contentDescriptio
 disabledAlpha textAppearanceButton selectableItemBackground elevation editable cursorVisible
 maxLength ellipsize textColorHighlight windowFullscreen windowActionBarOverlay
 textColorSecondaryInverse layout_alignWithParentIfMissing windowIsTranslucent
+viewportWidth viewportHeight pathData fillColor strokeColor strokeWidth fillAlpha strokeAlpha
+fillType strokeLineCap strokeLineJoin strokeMiterLimit trimPathStart trimPathEnd trimPathOffset
+rotation pivotX pivotY scaleX scaleY translateX translateY tintMode animation
+title showAsAction orderInCategory checkable checked visible titleCondensed checkableBehavior
+versionCode versionName parentActivityName value resource launchMode screenOrientation configChanges
+dialogTheme windowIsFloating windowMinWidthMajor windowMinWidthMinor backgroundDimEnabled
+backgroundDimAmount windowCloseOnTouchOutside alertDialogTheme popupWindowStyle popupBackground
+popupElevation overlapAnchor dropDownHorizontalOffset dropDownVerticalOffset
+drawableLeft drawableTop drawableRight drawableBottom drawableStart drawableEnd drawablePadding
+ellipsize lineSpacingExtra lineSpacingMultiplier minLines textIsSelectable
+button buttonTint radioButtonStyle checkboxStyle checkedButton progressDrawable indeterminate max progress
+secondaryProgress min progressTint progressBackgroundTint indeterminateDrawable progressBarStyle
+progressBarStyleHorizontal clipOrientation scaleWidth scaleHeight scaleGravity indeterminateOnly mirrorForRtl
+minLevel maxLevel minWidth maxWidth maxHeight type centerX centerY gradientRadius
+dialogPreferredPadding buttonBarButtonStyle buttonBarStyle windowTitleStyle listPreferredItemHeightSmall
+textAppearanceListItemSmall listChoiceIndicatorSingle listChoiceIndicatorMultiple textColorAlertDialogListItem
+inflatedId layout listViewStyle divider dividerHeight listSelector choiceMode entries checkMark checkMarkTint
+drawSelectorOnTop checkedTextViewStyle
 """.split()
 
 STYLES = """
@@ -70,7 +88,7 @@ def main():
     print(" * @hide")
     print(" */")
     print("public final class Attrs {")
-    for n in sorted(ATTRS, key=lambda n: attrs[n]):
+    for n in sorted(set(ATTRS), key=lambda n: attrs[n]):
         print(f"    public static final int {n} = 0x{attrs[n]:08x};")
     print()
     for n in STYLES:

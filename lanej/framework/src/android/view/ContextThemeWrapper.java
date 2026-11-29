@@ -49,10 +49,30 @@ public class ContextThemeWrapper extends ContextWrapper {
     /** @hide */
     public int getThemeResId() { return themeResource; }
 
+    private android.content.res.Configuration overrideConfiguration;
+
+    /** Recorded; the configuration is fixed while an app runs here, so resources do not change. */
+    public void applyOverrideConfiguration(android.content.res.Configuration overrideConfiguration) {
+        if (this.overrideConfiguration != null) {
+            throw new IllegalStateException("Override configuration has already been set");
+        }
+        this.overrideConfiguration = new android.content.res.Configuration(overrideConfiguration);
+    }
+
+    /**
+     * Android's initializeTheme: a copy of the base context's theme with this
+     * wrapper's style applied on top, so an overlay style (a dialog's
+     * ThemeOverlay) keeps everything it does not set.
+     */
     @Override
     public Resources.Theme getTheme() {
         if (theme == null) {
             theme = getResources().newTheme();
+            Context base = getBaseContext();
+            Resources.Theme baseTheme = base == null ? null : base.getTheme();
+            if (baseTheme != null) {
+                theme.setTo(baseTheme);
+            }
             if (themeResource != 0) {
                 theme.applyStyle(themeResource, true);
             }
