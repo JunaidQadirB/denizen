@@ -19,6 +19,7 @@
 // Test hooks (environment):
 //   DENIZEN_SNAPSHOT=<file.png>   write the window's content after the first frame
 //   DENIZEN_QUIT_AFTER_MS=<n>     close the window n ms after the first frame
+//   DENIZEN_HEADLESS=1            no Dock icon, no focus, window off screen (scripted input still works)
 //   DENIZEN_FIRST_FRAME_LOG=1     log the first frame's time since process start
 //   DENIZEN_SCRIPT=<steps>        after the first frame, run ';'-separated steps:
 //       wait:<ms>  click:<x>,<y>  down:<x>,<y>  up:<x>,<y>  drag:<x0>,<y0>,<x1>,<y1>
@@ -142,11 +143,25 @@ void LogMemory(const char* where) {
 
 std::string gAppName;  // the app's label, once ActivityThread has read the manifest
 std::string gLogPath;  // where stderr goes when the app was not started from a terminal
+// Set once the app has stopped. The alert's modal loop still delivers redraws and timers,
+// and a broken app fails again in them; with this set they do nothing, so the second
+// failure cannot take the alert down before the person has read it.
+bool gStopping = false;
+
+// DENIZEN_HEADLESS=1: test runs (lanej/build-j2.sh) keep their window off screen.
+bool Headless() {
+  static const bool headless = [] {
+    const char* v = getenv("DENIZEN_HEADLESS");
+    return v != nullptr && *v != 0 && strcmp(v, "0") != 0;
+  }();
+  return headless;
+}
 
 // The app cannot go on. Someone who double-clicked it must see why: an alert with the
 // reason, pointing at the log, which has the whole trace. Automated runs (DENIZEN_SCRIPT,
 // DENIZEN_QUIT_AFTER_MS) print the alert's text instead of waiting for a click.
 [[noreturn]] void StopApp(const std::string& reason) {
+  gStopping = true;
   fflush(stderr);
   std::string title = (gAppName.empty() ? std::string("The app") : gAppName) + " stopped";
   std::string body = reason;
@@ -162,6 +177,8 @@ std::string gLogPath;  // where stderr goes when the app was not started from a 
   // Before [NSApp run] (an exception in onCreate) the app has not finished launching, and
   // the alert would stay off screen.
   if (!NSApp.isRunning) [NSApp finishLaunching];
+  // The app's half-drawn window would only sit behind the alert and keep asking to redraw.
+  for (NSWindow* w in NSApp.windows) [w orderOut:nil];
   [NSApp activateIgnoringOtherApps:YES];
   NSAlert* alert = [[NSAlert alloc] init];
   alert.alertStyle = NSAlertStyleCritical;
@@ -219,6 +236,10 @@ std::string DescribeThrowable(JNIEnv* env, jthrowable t) {
 // Finder) and stop the app, as an uncaught exception on Android's main thread does.
 void CheckJava(JNIEnv* env, const char* where) {
   if (!env->ExceptionCheck()) return;
+  if (gStopping) {  // the alert for the first failure is already up
+    env->ExceptionClear();
+    return;
+  }
   jthrowable t = env->ExceptionOccurred();
   fprintf(stderr, "denizen-art: uncaught exception in %s\n", where);
   env->ExceptionDescribe();  // prints the trace
@@ -1348,7 +1369,7 @@ CGContextRef SurfaceContext(IOSurfaceRef s) {
   NSSize size = self.bounds.size;
   size_t w = static_cast<size_t>(lround(size.width * gScale));
   size_t h = static_cast<size_t>(lround(size.height * gScale));
-  if (w == 0 || h == 0) return;
+  if (w == 0 || h == 0 || gStopping) return;
   double start = CFAbsoluteTimeGetCurrent();
   gInFrame = true;
   struct FrameScope {
@@ -1817,6 +1838,16 @@ bool IgnoresRealKeys() {
 }
 @end
 
+// AppKit pulls a titled window back until part of it is on a screen; a headless test
+// window must stay wholly off screen, so it keeps whatever frame it is given.
+@interface DZHeadlessWindow : NSWindow
+@end
+@implementation DZHeadlessWindow
+- (NSRect)constrainFrameRect:(NSRect)frameRect toScreen:(NSScreen*)screen {
+  return frameRect;
+}
+@end
+
 namespace {
 
 struct Window {
@@ -1852,7 +1883,7 @@ jfloat Root_screenScale(JNIEnv*, jclass) {
 jlong Root_createWindow(JNIEnv* env, jclass, jobject root, jstring title, jint w, jint h) {
   Window* win = new Window();
   NSRect frame = NSMakeRect(0, 0, w, h);
-  win->window = [[NSWindow alloc]
+  win->window = [[(Headless() ? [DZHeadlessWindow class] : [NSWindow class]) alloc]
       initWithContentRect:frame
                 styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                           NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
@@ -1953,8 +1984,18 @@ void Root_invalidate(JNIEnv*, jclass, jlong w) {
 }
 
 void Root_runUntilClosed(JNIEnv*, jclass, jlong w) {
-  [Win(w)->window makeKeyAndOrderFront:nil];
-  [NSApp activateIgnoringOtherApps:YES];
+  NSWindow* window = Win(w)->window;
+  [window makeKeyAndOrderFront:nil];
+  if (Headless()) {
+    // Off every screen, after ordering in (ordering in would pull it back on screen).
+    // Scripted input goes through sendEvent: and snapshots read the window itself,
+    // so neither needs it visible; the person at the Mac sees nothing and keeps focus.
+    NSRect all = NSZeroRect;
+    for (NSScreen* s in NSScreen.screens) all = NSUnionRect(all, s.frame);
+    [window setFrameOrigin:NSMakePoint(NSMaxX(all) + 4000, NSMaxY(all) + 4000)];
+  } else {
+    [NSApp activateIgnoringOtherApps:YES];
+  }
   // Draw the first frame now, before the run loop starts, so the window comes up with the
   // app's content in it rather than empty for the first display cycle.
   [Win(w)->view setNeedsDisplay:YES];
@@ -2203,7 +2244,9 @@ int main(int argc, char** argv) {
     if (getenv("DENIZEN_FIRST_FRAME_LOG") != nullptr) {
       fprintf(stderr, "denizen-art: appkit %.0f ms after process start\n", SecondsSinceProcessStart() * 1000);
     }
-    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    // Headless test runs get no Dock icon and never take focus.
+    [NSApp setActivationPolicy:Headless() ? NSApplicationActivationPolicyAccessory
+                                          : NSApplicationActivationPolicyRegular];
     NSScreen* screen = [NSScreen mainScreen];
     gScale = screen ? screen.backingScaleFactor : 1.0;
 

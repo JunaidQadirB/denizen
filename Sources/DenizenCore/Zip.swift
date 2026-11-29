@@ -17,12 +17,18 @@ enum Zip {
     static func list(_ path: String) throws -> [Entry] {
         // `unzip -Z1` gives names only; `-Zl`-style output varies, so use -Z -l
         // via zipinfo's machine-friendly columns: size is field 4, name is last.
-        let out = try run("/usr/bin/zipinfo", ["-l", path])
+        try parse(zipinfo: run("/usr/bin/zipinfo", ["-l", path]))
+    }
+
+    /// One entry per `zipinfo -l` line: perms ver os size type csize method date time name.
+    /// Permissions are 10 characters for Unix entries but 7 for "fat" (non-Unix) ones,
+    /// so a line is recognised by its shape, not the width of that field.
+    static func parse(zipinfo out: String) -> [Entry] {
         var entries: [Entry] = []
         for line in out.split(separator: "\n") {
             let cols = line.split(separator: " ", omittingEmptySubsequences: true)
-            // perms ver os size type csize method date time name
-            guard cols.count >= 10, cols[0].count == 10, let size = Int(cols[3]) else { continue }
+            guard cols.count >= 10, let kind = cols[0].first, "-dl?".contains(kind),
+                  cols[1].contains("."), let size = Int(cols[3]) else { continue }
             let name = cols[9...].joined(separator: " ")
             entries.append(Entry(name: name, size: size))
         }

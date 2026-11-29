@@ -31,7 +31,7 @@ public enum InstalledApps {
         list().map { app in
             let apk = paths.app(id: app.package).appendingPathComponent("app.apk")
             do {
-                _ = try MacAppBundle.install(apk: apk.path, paths: paths)
+                _ = try MacAppBundle.install(apk: apk.path, paths: paths, force: true)
                 return (app, nil)
             } catch {
                 return (app, error)

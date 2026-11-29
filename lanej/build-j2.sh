@@ -221,6 +221,9 @@ apk="$work/testapp/hello.apk"
 proof="$work/proof"
 apps_dir="$work/test-apps-data"
 
+# Test windows stay off screen and never take focus (DENIZEN_HEADLESS=0 to watch them).
+export DENIZEN_HEADLESS="${DENIZEN_HEADLESS:-1}"
+
 # denizen-art with test isolation: app data under the build dir, a private clipboard,
 # and URLs the app opens logged instead of opened in the browser.
 run_app() {

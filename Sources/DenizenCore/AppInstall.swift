@@ -153,9 +153,13 @@ public struct FlutterAppBundle {
 public enum RunError: Error, CustomStringConvertible {
     case notFlutter
     case noRuntime([String])
+    /// Denizen knows it can't run this app yet; the reason is for the person installing it.
+    case unsupported(String)
 
     public var description: String {
         switch self {
+        case let .unsupported(reason):
+            reason + " To try it anyway, add --force."
         case .notFlutter:
             "this APK has no arm64 libapp.so, so it isn't a Flutter app"
         case let .noRuntime(revs):

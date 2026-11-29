@@ -46,9 +46,15 @@
 }
 
 - (void)fail:(NSURL*)apk message:(NSString*)message {
+  // Opened from Finder, the installer is not frontmost; without this the alert can
+  // open behind other windows and the install looks like it silently did nothing.
+  [NSApp activateIgnoringOtherApps:YES];
   NSAlert* a = [NSAlert new];
   a.messageText = [NSString stringWithFormat:@"Couldn't install %@", apk.lastPathComponent];
-  a.informativeText = message.length ? message : @"Unknown error";
+  // The CLI's "add --force" hint is for the terminal; there is nothing to add here.
+  NSString* text = [message stringByReplacingOccurrencesOfString:@" To try it anyway, add --force." withString:@""];
+  text = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+  a.informativeText = text.length ? text : @"Unknown error";
   [a runModal];
 }
 

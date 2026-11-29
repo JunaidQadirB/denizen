@@ -8,9 +8,11 @@ public struct MacAppBundle {
     public let appURL: URL
 
     public static func install(apk: String, paths: DenizenPaths = DenizenPaths(),
-                               applications: URL = MacAppBundle.defaultApplications()) throws -> MacAppBundle {
+                               applications: URL = MacAppBundle.defaultApplications(),
+                               force: Bool = false) throws -> MacAppBundle {
         let fm = FileManager.default
         let probe = try ApkProbe(apk: apk, workDir: fm.temporaryDirectory)
+        if let reason = probe.unsupportedReason, !force { throw RunError.unsupported(reason) }
         if probe.lane == .java {
             return try JavaAppBundle.install(apk: apk, paths: paths, applications: applications)
         }

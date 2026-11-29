@@ -29,11 +29,30 @@ public struct ApkProbe {
     /// Dart packages compiled into the snapshot.
     public let dartPackages: [String]
 
+    /// Built with Jetpack Compose (from the library version files, which R8 keeps).
+    public let usesCompose: Bool
+    /// Why Denizen can't run this APK yet, in words for the person installing it.
+    public let unsupportedReason: String?
+
     public static let preferredABI = "arm64-v8a"
+
+    public static func usesCompose(entryNames: [String]) -> Bool {
+        entryNames.contains { $0.hasPrefix("META-INF/androidx.compose.") }
+    }
+
+    public static func unsupportedReason(lane: Lane, entryNames: [String]) -> String? {
+        guard lane == .java, usesCompose(entryNames: entryNames) else { return nil }
+        return "This app is built with Jetpack Compose, which Denizen can't run yet. "
+            + "Apps built with classic Android views, and Flutter apps, work. Compose support is planned."
+    }
 
     public init(apk path: String, workDir: URL) throws {
         apkPath = path
         let entries = try Zip.list(path)
+        let names = entries.map(\.name)
+        let isFlutter = names.contains("lib/\(ApkProbe.preferredABI)/libapp.so")
+        usesCompose = ApkProbe.usesCompose(entryNames: names)
+        unsupportedReason = ApkProbe.unsupportedReason(lane: isFlutter ? .flutter : .java, entryNames: names)
 
         dexCount = entries.filter { $0.name.hasPrefix("classes") && $0.name.hasSuffix(".dex") }.count
 

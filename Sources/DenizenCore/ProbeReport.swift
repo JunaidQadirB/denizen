@@ -28,6 +28,8 @@ public enum ProbeReport {
         if !p.dartPackages.isEmpty {
             lines.append("dart packages (\(p.dartPackages.count)): \(p.dartPackages.joined(separator: " "))")
         }
+        if p.usesCompose { lines.append("ui:       Jetpack Compose") }
+        if let reason = p.unsupportedReason { lines.append("status:   not supported yet. \(reason)") }
         return lines.joined(separator: "\n")
     }
 
@@ -40,6 +42,8 @@ public enum ProbeReport {
             "engineRevisions": p.engineRevisions,
             "channels": p.channels,
             "dartPackages": p.dartPackages,
+            "usesCompose": p.usesCompose,
+            "unsupportedReason": p.unsupportedReason ?? NSNull(),
             "nativeLibs": p.nativeLibs.map { ["abi": $0.abi, "name": $0.name, "size": $0.size, "policy": NativeLibPolicy.classify($0.name).rawValue] },
         ]
         if let s = p.snapshot {

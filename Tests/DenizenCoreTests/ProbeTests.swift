@@ -38,6 +38,38 @@ import Testing
         #expect(!ApkProbe.isGitSHA("371f772"))
     }
 
+    @Test func zipListingKeepsEntriesFromNonUnixArchivers() {
+        // zipinfo prints 7-character permissions for "fat" (non-Unix) entries.
+        let out = """
+        Archive:  app.apk
+        Zip file size: 100 bytes, number of entries: 2
+        -rw----     2.0 fat        7 b-        9 defN 81-Jan-01 01:01 META-INF/androidx.compose.ui_ui.version
+        -rw-r--r--  0.0 unx  2102928 b-  1073382 defN 81-Jan-01 01:01 classes.dex
+        2 files, 2102935 bytes uncompressed, 1073391 bytes compressed:  49.0%
+        """
+        let names = Zip.parse(zipinfo: out).map(\.name)
+        #expect(names == ["META-INF/androidx.compose.ui_ui.version", "classes.dex"])
+    }
+
+    @Test func detectsComposeFromVersionFiles() {
+        // R8 renames Compose's classes, but the library version files stay.
+        #expect(ApkProbe.usesCompose(entryNames: [
+            "classes.dex", "META-INF/androidx.compose.runtime_runtime.version",
+        ]))
+        #expect(!ApkProbe.usesCompose(entryNames: [
+            "classes.dex", "META-INF/androidx.appcompat_appcompat.version",
+        ]))
+    }
+
+    @Test func composeJavaAppsAreUnsupported() throws {
+        let compose = ["META-INF/androidx.compose.ui_ui.version"]
+        let reason = try #require(ApkProbe.unsupportedReason(lane: .java, entryNames: compose))
+        #expect(reason.contains("Jetpack Compose"))
+        #expect(ApkProbe.unsupportedReason(lane: .java, entryNames: ["classes.dex"]) == nil)
+        // Flutter apps never run Compose UI, whatever libraries they bundle.
+        #expect(ApkProbe.unsupportedReason(lane: .flutter, entryNames: compose) == nil)
+    }
+
     @Test func rejectsNonELF() {
         #expect(throws: ELFFile.Error.notELF) { try ELFFile(data: Data(repeating: 0, count: 128)) }
     }

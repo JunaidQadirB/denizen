@@ -6,8 +6,9 @@ denizen — run Android apps on macOS
 
 usage:
   denizen probe <app.apk> [--json]   what the APK is made of and which lane runs it
-  denizen run <app.apk>              launch an APK (Flutter, or Java/Kotlin on ART)
-  denizen install <app.apk>          make ~/Applications/<Name>.app for an APK
+  denizen run <app.apk> [--force]    launch an APK (Flutter, or Java/Kotlin on ART)
+  denizen install <app.apk> [--force]  make ~/Applications/<Name>.app for an APK
+                                     (--force: try apps Denizen knows it can't run yet)
   denizen list                       installed apps
   denizen upgrade                    refresh every installed app (after updating denizen)
   denizen setup                      make APK Installer.app (double-click .apk files)
@@ -18,7 +19,17 @@ func fail(_ msg: String) -> Never {
     exit(1)
 }
 
-let args = Array(CommandLine.arguments.dropFirst())
+/// An app Denizen knows it can't run is told plainly (APK Installer shows this
+/// text in its alert); anything else keeps the "<what> failed:" prefix.
+func failure(_ what: String, _ error: Error) -> String {
+    if case RunError.unsupported = error { return "\(error)" }
+    return "\(what): \(error)"
+}
+
+let rawArgs = Array(CommandLine.arguments.dropFirst())
+/// --force (try an app Denizen knows it can't run yet) may come anywhere on the line.
+let force = rawArgs.contains("--force")
+let args = rawArgs.filter { $0 != "--force" }
 guard let cmd = args.first else { print(usage); exit(0) }
 
 switch cmd {
@@ -39,6 +50,7 @@ case "run":
     do {
         let paths = DenizenPaths()
         let probe = try ApkProbe(apk: apk, workDir: FileManager.default.temporaryDirectory)
+        if let reason = probe.unsupportedReason, !force { throw RunError.unsupported(reason) }
         if probe.lane == .java {
             // Lane J: denizen-art runs the APK directly (manifest and resources are read from it).
             let launcher = try JavaAppBundle.launcher(paths: paths)
@@ -76,16 +88,16 @@ case "run":
         execv(host, cargs)
         fail("could not start \(host): \(String(cString: strerror(errno)))")
     } catch {
-        fail("run failed: \(error)")
+        fail(failure("run failed", error))
     }
 
 case "install":
     guard args.count >= 2 else { fail(usage) }
     do {
-        let app = try MacAppBundle.install(apk: args[1])
+        let app = try MacAppBundle.install(apk: args[1], force: force)
         print("installed: \(app.appURL.path)")
     } catch {
-        fail("install failed: \(error)")
+        fail(failure("install failed", error))
     }
 
 case "list":
