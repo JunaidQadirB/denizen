@@ -17,6 +17,10 @@ public class Process {
     public static boolean is64Bit() { return true; }
     public static long getElapsedCpuTime() { return SystemClock.elapsedRealtime(); }
     public static long getStartElapsedRealtime() { return 0; }
+    public static long getStartUptimeMillis() { return 0; }
+    public static long getStartRequestedUptimeMillis() { return 0; }
+    /** No isolated (sandboxed service) processes here: an app is one process. */
+    public static boolean isIsolated() { return false; }
     public static void setThreadPriority(int priority) {}
     public static void setThreadPriority(int tid, int priority) {}
     public static int getThreadPriority(int tid) { return THREAD_PRIORITY_DEFAULT; }

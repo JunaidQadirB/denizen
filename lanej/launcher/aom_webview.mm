@@ -2,9 +2,10 @@
 //
 // A WebView's native peer is an AOMWebView (a WKWebView). aom_art.mm places it in the window
 // as a native overlay (behind the drawn tiles, at the View's frame); this file creates it,
-// drives it, and calls the Java WebView back from WebKit's delegate methods. Everything runs
-// on the main thread, where the Java WebView lives, so the JNIEnv saved at creation is used for
-// callbacks. Each app has one website data store, derived from its package name.
+// drives it, and calls the Java WebView back from WebKit's delegate methods. WebKit is only
+// touched on the main thread, where WebViews live and WebKit calls back; CookieManager may be
+// called from any thread (as on Android), so its natives hand their WebKit work to the main
+// thread. Each app has one website data store, derived from its package name.
 
 #import <AppKit/AppKit.h>
 #import <CommonCrypto/CommonDigest.h>
@@ -17,7 +18,26 @@
 
 namespace {
 
-JNIEnv* gWebEnv = nullptr;  // the main thread's env (natives run there)
+JavaVM* gWebVm = nullptr;
+
+// The calling thread's env. WebKit calls back on the main thread; WebView natives run there
+// too, but CookieManager may be used from any thread, as on Android.
+JNIEnv* CurrentEnv() {
+  JNIEnv* env = nullptr;
+  gWebVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6);
+  return env;
+}
+#define gWebEnv CurrentEnv()
+
+// WebKit may only be touched on the main thread: runs work there, now when already on it.
+// Never synchronously from another thread, which would deadlock if the main thread waits on it.
+void RunOnMain(dispatch_block_t work) {
+  if ([NSThread isMainThread]) {
+    work();
+  } else {
+    dispatch_async(dispatch_get_main_queue(), work);
+  }
+}
 AomCheckJavaFn gCheckJava = nullptr;  // aom-art's handler, from AomRegisterWebKitNatives
 
 void AomCheckJava(JNIEnv* env, const char* where) {
@@ -372,7 +392,6 @@ NSString* gPackage = @"";
 AOMCookieObserver* gCookieObserver = nil;
 
 jlong WebView_create(JNIEnv* env, jclass, jobject self, jstring package, jboolean inspectable) {
-  gWebEnv = env;
   gPackage = ToNS(env, package) ?: @"";
   WKWebViewConfiguration* config = [[WKWebViewConfiguration alloc] init];
   config.websiteDataStore = StoreFor(gPackage);
@@ -553,16 +572,17 @@ jstring WebView_defaultUserAgent(JNIEnv* env, jclass) {
 // ---- CookieManager
 
 void Cookie_init(JNIEnv* env, jclass, jobject self, jstring package) {
-  gWebEnv = env;
   if (gCookieManager == nullptr) gCookieManager = env->NewGlobalRef(self);
   NSString* pkg = ToNS(env, package);
-  if (pkg.length > 0) gPackage = pkg;
-  WKHTTPCookieStore* store = StoreFor(gPackage).httpCookieStore;
-  if (gCookieObserver == nil) {
-    gCookieObserver = [[AOMCookieObserver alloc] init];
-    [store addObserver:gCookieObserver];
-  }
-  [gCookieObserver cookiesDidChangeInCookieStore:store];  // the mirror starts with what is stored
+  RunOnMain(^{
+    if (pkg.length > 0) gPackage = pkg;
+    WKHTTPCookieStore* store = StoreFor(gPackage).httpCookieStore;
+    if (gCookieObserver == nil) {
+      gCookieObserver = [[AOMCookieObserver alloc] init];
+      [store addObserver:gCookieObserver];
+    }
+    [gCookieObserver cookiesDidChangeInCookieStore:store];  // the mirror starts with what is stored
+  });
 }
 
 void Cookie_set(JNIEnv* env, jclass, jstring url, jstring header) {
@@ -570,17 +590,21 @@ void Cookie_set(JNIEnv* env, jclass, jstring url, jstring header) {
   if (u == nil) return;
   NSArray<NSHTTPCookie*>* cookies = [NSHTTPCookie cookiesWithResponseHeaderFields:@{@"Set-Cookie" : ToNS(env, header) ?: @""}
                                                                            forURL:u];
-  WKHTTPCookieStore* store = StoreFor(gPackage).httpCookieStore;
-  for (NSHTTPCookie* c : cookies) [store setCookie:c completionHandler:nil];
+  RunOnMain(^{
+    WKHTTPCookieStore* store = StoreFor(gPackage).httpCookieStore;
+    for (NSHTTPCookie* c : cookies) [store setCookie:c completionHandler:nil];
+  });
 }
 
 void Cookie_remove(JNIEnv*, jclass, jboolean sessionOnly) {
-  WKHTTPCookieStore* store = StoreFor(gPackage).httpCookieStore;
-  [store getAllCookies:^(NSArray<NSHTTPCookie*>* cookies) {
-    for (NSHTTPCookie* c : cookies) {
-      if (!sessionOnly || c.sessionOnly) [store deleteCookie:c completionHandler:nil];
-    }
-  }];
+  RunOnMain(^{
+    WKHTTPCookieStore* store = StoreFor(gPackage).httpCookieStore;
+    [store getAllCookies:^(NSArray<NSHTTPCookie*>* cookies) {
+      for (NSHTTPCookie* c : cookies) {
+        if (!sessionOnly || c.sessionOnly) [store deleteCookie:c completionHandler:nil];
+      }
+    }];
+  });
 }
 
 }  // namespace
@@ -589,7 +613,7 @@ void Cookie_remove(JNIEnv*, jclass, jboolean sessionOnly) {
 
 extern "C" __attribute__((visibility("default"))) void AomRegisterWebKitNatives(JNIEnv* env, AomCheckJavaFn checkJava) {
   gCheckJava = checkJava;
-  gWebEnv = env;
+  env->GetJavaVM(&gWebVm);
   jclass webView = env->FindClass("android/webkit/WebView");
   jclass cookies = env->FindClass("android/webkit/CookieManager");
   if (webView == nullptr || cookies == nullptr) {

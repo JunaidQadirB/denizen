@@ -12,3 +12,6 @@ using AomCheckJavaFn = void (*)(JNIEnv* env, const char* where);
 // libaom-webkit.dylib's entry point: registers android.webkit.WebView's and CookieManager's
 // natives. aom-art finds it with dlsym and passes its exception handler.
 extern "C" void AomRegisterWebKitNatives(JNIEnv* env, AomCheckJavaFn checkJava);
+
+// Registers android.database.sqlite's natives (aom_sqlite.mm, linked into aom-art).
+void AomRegisterSqliteNatives(JNIEnv* env, AomCheckJavaFn checkJava);

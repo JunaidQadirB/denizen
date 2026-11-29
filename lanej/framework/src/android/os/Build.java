@@ -2,6 +2,8 @@ package android.os;
 
 /** Device identity. SDK_INT is the API level apps may rely on from this framework. */
 public class Build {
+    /** @hide Whether this is a debuggable (userdebug or eng) build; an app on the Mac runs a release one. */
+    public static final boolean IS_DEBUGGABLE = false;
     public static final String MANUFACTURER = "Apple";
     public static final String BRAND = "apple";
     public static final String MODEL = "Mac";
@@ -67,5 +69,14 @@ public class Build {
         public static final int O = 26;
         public static final int O_MR1 = 27;
         public static final int P = 28;
+        public static final int Q = 29;
+        public static final int R = 30;
+        public static final int S = 31;
+        public static final int S_V2 = 32;
+        public static final int TIRAMISU = 33;
+        public static final int UPSIDE_DOWN_CAKE = 34;
+        public static final int VANILLA_ICE_CREAM = 35;
+        public static final int BAKLAVA = 36;
+        public static final int CUR_DEVELOPMENT = 10000;
     }
 }

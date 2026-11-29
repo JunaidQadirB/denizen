@@ -23,6 +23,17 @@ public abstract class Transition implements Cloneable {
     private TimeInterpolator mInterpolator;
     private final List<Integer> mTargetIds = new ArrayList<>();
     private final List<TransitionListener> mListeners = new ArrayList<>();
+    private final List<android.view.View> mTargets = new ArrayList<>();
+    private final List<String> mTargetNames = new ArrayList<>();
+    private final List<Class<?>> mTargetTypes = new ArrayList<>();
+    private EpicenterCallback mEpicenterCallback;
+
+    /** Gives a transition the point its motion centres on. */
+    public abstract static class EpicenterCallback {
+        public EpicenterCallback() {}
+
+        public abstract android.graphics.Rect onGetEpicenter(Transition transition);
+    }
 
     public Transition() {}
 
@@ -35,6 +46,32 @@ public abstract class Transition implements Cloneable {
     public Transition addTarget(int targetId) { mTargetIds.add(targetId); return this; }
     public Transition addListener(TransitionListener listener) { mListeners.add(listener); return this; }
     public Transition removeListener(TransitionListener listener) { mListeners.remove(listener); return this; }
+    public Transition addTarget(android.view.View target) { mTargets.add(target); return this; }
+    public Transition addTarget(String targetName) { mTargetNames.add(targetName); return this; }
+    public Transition addTarget(Class<?> targetType) { mTargetTypes.add(targetType); return this; }
+    public Transition removeTarget(android.view.View target) { mTargets.remove(target); return this; }
+    public Transition removeTarget(int targetId) { mTargetIds.remove(Integer.valueOf(targetId)); return this; }
+    public Transition excludeTarget(android.view.View target, boolean exclude) { return this; }
+    public Transition excludeTarget(int targetId, boolean exclude) { return this; }
+    public Transition excludeTarget(Class<?> type, boolean exclude) { return this; }
+    public Transition excludeChildren(android.view.View target, boolean exclude) { return this; }
+    public Transition excludeChildren(int targetId, boolean exclude) { return this; }
+    public List<Integer> getTargetIds() { return mTargetIds; }
+    public List<String> getTargetNames() { return mTargetNames; }
+    public List<android.view.View> getTargets() { return mTargets; }
+    public List<Class<?>> getTargetTypes() { return mTargetTypes; }
+    public void setEpicenterCallback(EpicenterCallback epicenterCallback) { mEpicenterCallback = epicenterCallback; }
+    public EpicenterCallback getEpicenterCallback() { return mEpicenterCallback; }
+    public String[] getTransitionProperties() { return null; }
+
+    /** Android's abstract capture steps: never called here, since transitions do not run. */
+    public void captureStartValues(TransitionValues transitionValues) {}
+    public void captureEndValues(TransitionValues transitionValues) {}
+
+    public android.animation.Animator createAnimator(android.view.ViewGroup sceneRoot, TransitionValues startValues,
+            TransitionValues endValues) {
+        return null;
+    }
 
     @Override
     public Transition clone() {

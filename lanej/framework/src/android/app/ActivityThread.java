@@ -111,6 +111,12 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         return sCurrent == null ? null : sCurrent.mApp;
     }
 
+    /** @hide */
+    public static ActivityThread currentActivityThread() { return sCurrent; }
+
+    /** @hide */
+    public Application getApplication() { return mApp; }
+
     public static String currentPackageName() {
         return sCurrent == null ? null : sCurrent.mManifest.pkg.packageName;
     }
@@ -119,11 +125,48 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
      * args: [0] APK path, [1] the directory holding every app's data
      * (&lt;pkg&gt;/data inside), [2] the framework resources APK.
      */
+    private static final String BOUNCY_CASTLE = "com.android.org.bouncycastle.jce.provider.BouncyCastleProvider";
+    private static final String HARMONY_CRYPTO = "org.apache.harmony.security.provider.crypto.CryptoProvider";
+
+    /**
+     * libcore lists BouncyCastle (2) before Harmony's Crypto provider (4). Looking up a default
+     * (SecureRandom, for every UUID.randomUUID) walks the list and would build BouncyCastle's
+     * provider, registering hundreds of algorithms, before the first frame. With the two swapped,
+     * defaults come from Crypto, as before BouncyCastle was on the boot class path, and
+     * BouncyCastle loads when an app asks for something only it has (AES/GCM, for one).
+     */
+    private static void preferLightSecurityProviders() {
+        // Slot 1 is WolfSSL, which this runtime does not have: a provider that says TLS is not
+        // available takes its place, as the default socket factories do.
+        String tls = java.security.Security.getProperty("security.provider.1");
+        if (tls != null && !classExists(tls)) {
+            java.security.Security.setProperty("security.provider.1", "com.android.internal.net.TlsUnavailableProvider");
+            java.security.Security.setProperty("ssl.SocketFactory.provider", "com.android.internal.net.TlsUnavailableSocketFactory");
+            java.security.Security.setProperty("ssl.ServerSocketFactory.provider",
+                    "com.android.internal.net.TlsUnavailableServerSocketFactory");
+        }
+        if (BOUNCY_CASTLE.equals(java.security.Security.getProperty("security.provider.2"))
+                && HARMONY_CRYPTO.equals(java.security.Security.getProperty("security.provider.4"))) {
+            java.security.Security.setProperty("security.provider.2", HARMONY_CRYPTO);
+            java.security.Security.setProperty("security.provider.4", BOUNCY_CASTLE);
+        }
+    }
+
+    private static boolean classExists(String name) {
+        try {
+            Class.forName(name, false, ActivityThread.class.getClassLoader());
+            return true;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         if (args.length < 3) {
             throw new IllegalArgumentException("usage: ActivityThread <apk> <data-dir> <framework-res.apk>");
         }
         Looper.prepareMainLooper();
+        preferLightSecurityProviders();
         // An uncaught exception on a background thread stops the app, as on Android, and says
         // why: the trace to stderr (the log, when started from Finder), the reason in an alert.
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {

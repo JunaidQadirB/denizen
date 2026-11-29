@@ -43,6 +43,14 @@ public class ContextWrapper extends Context {
     @Override public java.io.FileOutputStream openFileOutput(String name, int mode) throws java.io.FileNotFoundException { return base.openFileOutput(name, mode); }
     @Override public boolean deleteFile(String name) { return base.deleteFile(name); }
     @Override public java.io.File getFileStreamPath(String name) { return base.getFileStreamPath(name); }
+    @Override public android.database.sqlite.SQLiteDatabase openOrCreateDatabase(String name, int mode,
+            android.database.sqlite.SQLiteDatabase.CursorFactory factory) {
+        return base.openOrCreateDatabase(name, mode, factory);
+    }
+    @Override public android.database.sqlite.SQLiteDatabase openOrCreateDatabase(String name, int mode,
+            android.database.sqlite.SQLiteDatabase.CursorFactory factory, android.database.DatabaseErrorHandler errorHandler) {
+        return base.openOrCreateDatabase(name, mode, factory, errorHandler);
+    }
     @Override public String[] fileList() { return base.fileList(); }
     @Override public java.io.File getDataDir() { return base.getDataDir(); }
     @Override public java.io.File getNoBackupFilesDir() { return base.getNoBackupFilesDir(); }
@@ -78,6 +86,16 @@ public class ContextWrapper extends Context {
     @Override public void unbindService(ServiceConnection conn) { base.unbindService(conn); }
     @Override public void startActivity(Intent intent, android.os.Bundle options) { base.startActivity(intent, options); }
     @Override public void startActivities(Intent[] intents) { base.startActivities(intents); }
+    @Override public void startActivities(Intent[] intents, android.os.Bundle options) { base.startActivities(intents, options); }
+    @Override public Intent registerReceiver(BroadcastReceiver receiver, IntentFilter filter, String broadcastPermission,
+            android.os.Handler scheduler, int flags) {
+        return base.registerReceiver(receiver, filter, broadcastPermission, scheduler, flags);
+    }
+    @Override public android.view.Display getDisplay() { return base.getDisplay(); }
+    @Override public boolean isUiContext() { return base.isUiContext(); }
+    @Override public java.io.File[] getExternalMediaDirs() { return base.getExternalMediaDirs(); }
+    @Override public void grantUriPermission(String toPackage, android.net.Uri uri, int modeFlags) { base.grantUriPermission(toPackage, uri, modeFlags); }
+    @Override public void revokeUriPermission(android.net.Uri uri, int modeFlags) { base.revokeUriPermission(uri, modeFlags); }
     @Override public String getOpPackageName() { return base.getOpPackageName(); }
     @Override public java.util.concurrent.Executor getMainExecutor() { return base.getMainExecutor(); }
 }

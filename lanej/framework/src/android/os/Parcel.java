@@ -49,6 +49,34 @@ public final class Parcel {
         if (v instanceof RuntimeException) throw (RuntimeException) v;
         if (v instanceof Exception) throw new RuntimeException((Exception) v);
     }
+
+    /** @hide Android's reply codes, as DatabaseUtils writes them (writeInt(code); writeString(msg)). */
+    public static final int EX_SECURITY = -1;
+    public static final int EX_BAD_PARCELABLE = -2;
+    public static final int EX_ILLEGAL_ARGUMENT = -3;
+    public static final int EX_NULL_POINTER = -4;
+    public static final int EX_ILLEGAL_STATE = -5;
+    public static final int EX_NETWORK_MAIN_THREAD = -6;
+    public static final int EX_UNSUPPORTED_OPERATION = -7;
+    public static final int EX_SERVICE_SPECIFIC = -8;
+    public static final int EX_PARCELABLE = -9;
+
+    /** @hide The reply code an int-coded reply starts with: 0, or an EX_ code. */
+    public final int readExceptionCode() { return readInt(); }
+
+    /** @hide Throws the exception an EX_ code names, with msg. */
+    public final void readException(int code, String msg) {
+        switch (code) {
+            case EX_SECURITY: throw new SecurityException(msg);
+            case EX_BAD_PARCELABLE: throw new BadParcelableException(msg);
+            case EX_ILLEGAL_ARGUMENT: throw new IllegalArgumentException(msg);
+            case EX_NULL_POINTER: throw new NullPointerException(msg);
+            case EX_ILLEGAL_STATE: throw new IllegalStateException(msg);
+            case EX_NETWORK_MAIN_THREAD: throw new NetworkOnMainThreadException();
+            case EX_UNSUPPORTED_OPERATION: throw new UnsupportedOperationException(msg);
+            default: throw new RuntimeException("Unknown exception code: " + code + " msg " + msg);
+        }
+    }
     public void writeLong(long v) { put(v); }
     public void writeFloat(float v) { put(v); }
     public void writeDouble(double v) { put(v); }

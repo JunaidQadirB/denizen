@@ -120,6 +120,8 @@ public final class Settings {
     }
 
     public static final class Global extends NameValueTable {
+        /** @hide */
+        public static final String SQLITE_COMPATIBILITY_WAL_FLAGS = "sqlite_compatibility_wal_flags";
         public static final Uri CONTENT_URI = Uri.parse("content://settings/global");
         public static final String AIRPLANE_MODE_ON = "airplane_mode_on";
         public static final String AUTO_TIME = "auto_time";

@@ -13,4 +13,13 @@ public interface WindowInsetsController {
     int getSystemBarsAppearance();
     void setSystemBarsBehavior(int behavior);
     int getSystemBarsBehavior();
+
+    /** Told when which insets the app can control changes. */
+    interface OnControllableInsetsChangedListener {
+        void onControllableInsetsChanged(WindowInsetsController controller, int typeMask);
+    }
+
+    default void addOnControllableInsetsChangedListener(OnControllableInsetsChangedListener listener) {}
+
+    default void removeOnControllableInsetsChangedListener(OnControllableInsetsChangedListener listener) {}
 }

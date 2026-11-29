@@ -467,6 +467,9 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     }
 
     /** Pixels per AXIS_VSCROLL unit; the launcher reports wheel deltas in these units. */
+    /** Pixels per unit of a horizontal wheel or trackpad scroll, as the vertical factor. */
+    protected float getHorizontalScrollFactor() { return getVerticalScrollFactor(); }
+
     protected float getVerticalScrollFactor() {
         return 48 * getResources().getDisplayMetrics().density;
     }

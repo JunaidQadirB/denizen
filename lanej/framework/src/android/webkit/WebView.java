@@ -4,6 +4,8 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.util.AttributeSet;
 import android.util.Log;
 import android.util.SparseArray;
@@ -23,6 +25,11 @@ import java.util.Map;
  * opens the hole it shows through, so drawn views can overlap it and parents clip it as they
  * would any view. Each app has its own website data store (cookies, local storage, caches).
  *
+ * WebKit and the WKWebView come up after this view's first draw, so they never delay the
+ * window's first frame: calls made before that are queued and run in order once the WKWebView
+ * exists (a WebView that is never drawn gets it shortly after it is attached, or at once when
+ * it is used off-window).
+ *
  * Calls arrive and callbacks are made on the main thread. JavaScript interface methods run on
  * the main thread too (Android runs them on a binder thread); a method that blocks waiting for
  * the main thread would hang here.
@@ -30,14 +37,16 @@ import java.util.Map;
 public class WebView extends AbsoluteLayout {
     private static final String TAG = "WebView";
     private static final String BRIDGE_PREFIX = "aom-bridge:";
+    private static final long CREATE_FALLBACK_MS = 250;  // a WebView attached but not drawn
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static boolean sDebuggingEnabled;
 
-    static {
-        WebKitLoader.ensure();
-    }
-
-    private final long mNative;  // the WKWebView (an NSView), with callbacks into this object
-    private final NativeOverlay mOverlay;
+    private long mNative;  // the WKWebView (an NSView), with callbacks into this object; 0 until made
+    private NativeOverlay mOverlay;
+    private final List<Runnable> mPending = new ArrayList<>();  // calls made before the WKWebView existed
+    private final Runnable mCreate = this::ensureNative;
+    private boolean mAttached;
+    private boolean mDrawsBackground = true;
     private final Settings mSettings = new Settings();
     private WebViewClient mClient = new WebViewClient();
     private WebChromeClient mChrome;
@@ -54,8 +63,6 @@ public class WebView extends AbsoluteLayout {
 
     public WebView(Context context, AttributeSet attrs, int defStyleAttr) {
         super(context, attrs, defStyleAttr);
-        mNative = nativeCreate(this, context.getPackageName(), sDebuggingEnabled);
-        mOverlay = new NativeOverlay(this, mNative);
         setWillNotDraw(false);
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -69,7 +76,38 @@ public class WebView extends AbsoluteLayout {
     public static void setWebContentsDebuggingEnabled(boolean enabled) { sDebuggingEnabled = enabled; }
 
     /** @hide WebKit's own user agent string. */
-    static String defaultUserAgent() { return nativeDefaultUserAgent(); }
+    static String defaultUserAgent() {
+        WebKitLoader.ensure();
+        return nativeDefaultUserAgent();
+    }
+
+    /** Makes the WKWebView (loading WebKit first), applies what was set, runs the queued calls. */
+    private void ensureNative() {
+        if (mNative != 0 || mDestroyed) return;
+        WebKitLoader.ensure();
+        mNative = nativeCreate(this, getContext().getPackageName(), sDebuggingEnabled);
+        mOverlay = new NativeOverlay(this, mNative);
+        mSettings.apply();
+        if (!mDrawsBackground) nativeSetDrawsBackground(mNative, false);
+        if (mAttached) {
+            mOverlay.attach();
+            invalidate();  // the next frame opens the hole
+        }
+        List<Runnable> pending = new ArrayList<>(mPending);
+        mPending.clear();
+        for (Runnable op : pending) op.run();
+    }
+
+    /** Runs op on the WKWebView now, or once it exists. */
+    private void whenNative(Runnable op) {
+        checkAlive();
+        if (mNative != 0) {
+            op.run();
+            return;
+        }
+        mPending.add(op);
+        if (!mAttached) MAIN.post(mCreate);  // used off-window: loads at once, as on Android
+    }
 
     // ---------------------------------------------------------------- view
 
@@ -82,18 +120,31 @@ public class WebView extends AbsoluteLayout {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (!mDestroyed) mOverlay.attach();
+        mAttached = true;
+        if (mDestroyed) return;
+        if (mNative != 0) {
+            mOverlay.attach();
+        } else {
+            MAIN.postDelayed(mCreate, CREATE_FALLBACK_MS);  // in case it is never drawn (hidden)
+        }
     }
 
     @Override
     protected void onDetachedFromWindow() {
-        mOverlay.detach();
+        mAttached = false;
+        MAIN.removeCallbacks(mCreate);
+        if (mOverlay != null) mOverlay.detach();
         super.onDetachedFromWindow();
     }
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (!mDestroyed) mOverlay.punch(canvas);
+        if (mDestroyed) return;
+        if (mNative == 0) {
+            MAIN.post(mCreate);  // runs after this frame is shown
+            return;
+        }
+        mOverlay.punch(canvas);
     }
 
     // ---------------------------------------------------------------- loading
@@ -115,13 +166,14 @@ public class WebView extends AbsoluteLayout {
                 headers.add(e.getValue());
             }
         }
-        nativeLoadUrl(mNative, url, headers.toArray(new String[0]), null);
+        String[] flat = headers.toArray(new String[0]);
+        whenNative(() -> nativeLoadUrl(mNative, url, flat, null));
     }
 
     public void postUrl(String url, byte[] postData) {
         checkAlive();
         mOriginalUrl = url;
-        nativeLoadUrl(mNative, url, new String[0], postData);
+        whenNative(() -> nativeLoadUrl(mNative, url, new String[0], postData));
     }
 
     public void loadData(String data, String mimeType, String encoding) {
@@ -132,28 +184,35 @@ public class WebView extends AbsoluteLayout {
         checkAlive();
         mOriginalUrl = baseUrl != null ? baseUrl : "about:blank";
         boolean base64 = "base64".equalsIgnoreCase(encoding);
-        nativeLoadData(mNative, data == null ? "" : data, mimeType == null ? "text/html" : mimeType, base64, baseUrl);
+        String body = data == null ? "" : data;
+        String mime = mimeType == null ? "text/html" : mimeType;
+        whenNative(() -> nativeLoadData(mNative, body, mime, base64, baseUrl));
     }
 
-    public void reload() { checkAlive(); nativeNavigate(mNative, NAV_RELOAD); }
-    public void stopLoading() { checkAlive(); nativeNavigate(mNative, NAV_STOP); }
-    public boolean canGoBack() { return !mDestroyed && nativeCanGo(mNative, -1); }
-    public boolean canGoForward() { return !mDestroyed && nativeCanGo(mNative, 1); }
-    public void goBack() { checkAlive(); nativeNavigate(mNative, NAV_BACK); }
-    public void goForward() { checkAlive(); nativeNavigate(mNative, NAV_FORWARD); }
-    public boolean canGoBackOrForward(int steps) { return !mDestroyed && nativeCanGo(mNative, steps); }
-    public void goBackOrForward(int steps) { checkAlive(); nativeGoBy(mNative, steps); }
+    public void reload() { whenNative(() -> nativeNavigate(mNative, NAV_RELOAD)); }
+    public void stopLoading() { whenNative(() -> nativeNavigate(mNative, NAV_STOP)); }
+    public boolean canGoBack() { return mNative != 0 && !mDestroyed && nativeCanGo(mNative, -1); }
+    public boolean canGoForward() { return mNative != 0 && !mDestroyed && nativeCanGo(mNative, 1); }
+    public void goBack() { whenNative(() -> nativeNavigate(mNative, NAV_BACK)); }
+    public void goForward() { whenNative(() -> nativeNavigate(mNative, NAV_FORWARD)); }
+    public boolean canGoBackOrForward(int steps) { return mNative != 0 && !mDestroyed && nativeCanGo(mNative, steps); }
+    public void goBackOrForward(int steps) { whenNative(() -> nativeGoBy(mNative, steps)); }
 
-    public String getUrl() { return mDestroyed ? null : nativeGetString(mNative, STRING_URL); }
+    /** Before the WKWebView exists, the URL being loaded. */
+    public String getUrl() {
+        if (mDestroyed) return null;
+        return mNative == 0 ? mOriginalUrl : nativeGetString(mNative, STRING_URL);
+    }
+
     public String getOriginalUrl() { return mOriginalUrl; }
-    public String getTitle() { return mDestroyed ? null : nativeGetString(mNative, STRING_TITLE); }
+    public String getTitle() { return mDestroyed || mNative == 0 ? null : nativeGetString(mNative, STRING_TITLE); }
     public int getProgress() { return mProgress; }
     public Bitmap getFavicon() { return null; }
     public float getScale() { return 1f; }
     public int getContentHeight() { return getHeight(); }
 
     public WebBackForwardList copyBackForwardList() {
-        String[] flat = mDestroyed ? new String[0] : nativeBackForwardList(mNative);
+        String[] flat = mDestroyed || mNative == 0 ? new String[0] : nativeBackForwardList(mNative);
         // flat: current index, then url, title per entry
         List<WebHistoryItem> items = new ArrayList<>();
         int current = flat.length > 0 ? Integer.parseInt(flat[0]) : -1;
@@ -165,7 +224,7 @@ public class WebView extends AbsoluteLayout {
     public void clearHistory() {}
 
     public void clearCache(boolean includeDiskFiles) {
-        if (!mDestroyed) nativeClearCache(mNative, includeDiskFiles);
+        if (!mDestroyed) whenNative(() -> nativeClearCache(mNative, includeDiskFiles));
     }
 
     public void clearFormData() {}
@@ -180,7 +239,8 @@ public class WebView extends AbsoluteLayout {
             id = mNextCallback++;
             mEvalCallbacks.put(id, resultCallback);
         }
-        nativeEvaluate(mNative, script, id);
+        int callbackId = id;
+        whenNative(() -> nativeEvaluate(mNative, script, callbackId));
     }
 
     /**
@@ -206,12 +266,12 @@ public class WebView extends AbsoluteLayout {
                 + "o[k]=function(){var r=prompt(" + Json.quote(BRIDGE_PREFIX) + "+JSON.stringify("
                 + "{o:n,m:k,a:Array.prototype.slice.call(arguments)}));return r===null?undefined:JSON.parse(r).v;};});"
                 + "window[n]=o;})();";
-        nativeAddUserScript(mNative, script);
+        whenNative(() -> nativeAddUserScript(mNative, script));
     }
 
     public void removeJavascriptInterface(String name) {
         mInterfaces.remove(name);
-        if (!mDestroyed) nativeEvaluate(mNative, "delete window[" + Json.quote(name) + "];", 0);
+        if (!mDestroyed) whenNative(() -> nativeEvaluate(mNative, "delete window[" + Json.quote(name) + "];", 0));
     }
 
     // ---------------------------------------------------------------- clients and settings
@@ -223,10 +283,22 @@ public class WebView extends AbsoluteLayout {
     public WebChromeClient getWebChromeClient() { return mChrome; }
     public void setDownloadListener(DownloadListener listener) { mDownloadListener = listener; }
 
+    /** Told about find-in-page matches. */
+    public interface FindListener {
+        void onFindResultReceived(int activeMatchOrdinal, int numberOfMatches, boolean isDoneCounting);
+    }
+
+    /** Find in page is not wired to WebKit yet: no results are reported. */
+    public void setFindListener(FindListener listener) {}
+    public void findAllAsync(String find) {}
+    public void findNext(boolean forward) {}
+    public void clearMatches() {}
+
     @Override
     public void setBackgroundColor(int color) {
         super.setBackgroundColor(color);
-        if (!mDestroyed) nativeSetDrawsBackground(mNative, (color >>> 24) == 0xff);
+        mDrawsBackground = (color >>> 24) == 0xff;
+        if (!mDestroyed && mNative != 0) nativeSetDrawsBackground(mNative, mDrawsBackground);
     }
 
     public void onPause() {}
@@ -241,11 +313,14 @@ public class WebView extends AbsoluteLayout {
     /** Releases the WKWebView. The WebView must not be used afterwards, as on Android. */
     public void destroy() {
         if (mDestroyed) return;
-        mOverlay.detach();
         mDestroyed = true;
+        MAIN.removeCallbacks(mCreate);
+        mPending.clear();
         mEvalCallbacks.clear();
-        nativeDestroy(mNative);
+        if (mOverlay != null) mOverlay.detach();
+        if (mNative != 0) nativeDestroy(mNative);
     }
+
 
     private void checkAlive() {
         if (mDestroyed) throw new IllegalStateException("Calling View methods on a destroyed WebView");
@@ -351,6 +426,13 @@ public class WebView extends AbsoluteLayout {
     // ---------------------------------------------------------------- settings
 
     private final class Settings extends WebSettings {
+        /** Sends what was set before the WKWebView existed. */
+        void apply() {
+            if (mJavaScript) nativeSetJavaScriptEnabled(mNative, true);
+            if (mUserAgent != null) nativeSetUserAgent(mNative, mUserAgent);
+            if (mTextZoom != 100) nativeSetTextZoom(mNative, mTextZoom);
+        }
+
         private boolean mJavaScript;
         private String mUserAgent;
         private int mTextZoom = 100;
@@ -380,7 +462,7 @@ public class WebView extends AbsoluteLayout {
         @Override
         public void setJavaScriptEnabled(boolean flag) {
             mJavaScript = flag;
-            if (!mDestroyed) nativeSetJavaScriptEnabled(mNative, flag);
+            if (!mDestroyed && mNative != 0) nativeSetJavaScriptEnabled(mNative, flag);
         }
 
         @Override public boolean getJavaScriptEnabled() { return mJavaScript; }
@@ -388,7 +470,7 @@ public class WebView extends AbsoluteLayout {
         @Override
         public void setUserAgentString(String ua) {
             mUserAgent = ua == null || ua.isEmpty() ? null : ua;
-            if (!mDestroyed) nativeSetUserAgent(mNative, mUserAgent);
+            if (!mDestroyed && mNative != 0) nativeSetUserAgent(mNative, mUserAgent);
         }
 
         @Override public String getUserAgentString() { return mUserAgent != null ? mUserAgent : defaultUserAgent(); }
@@ -396,7 +478,7 @@ public class WebView extends AbsoluteLayout {
         @Override
         public void setTextZoom(int textZoom) {
             mTextZoom = textZoom;
-            if (!mDestroyed) nativeSetTextZoom(mNative, textZoom);
+            if (!mDestroyed && mNative != 0) nativeSetTextZoom(mNative, textZoom);
         }
 
         @Override public int getTextZoom() { return mTextZoom; }

@@ -1,16 +1,19 @@
 package android.content;
 
-import java.util.LinkedHashMap;
+import android.util.ArrayMap;
 import java.util.Map;
 import java.util.Set;
 
 /** Column values for a row, as insert and update take them. */
 public final class ContentValues {
-    private final Map<String, Object> mValues;
+    private final ArrayMap<String, Object> mValues;  // as Android since API 29
 
-    public ContentValues() { mValues = new LinkedHashMap<>(); }
-    public ContentValues(int size) { mValues = new LinkedHashMap<>(size); }
-    public ContentValues(ContentValues from) { mValues = new LinkedHashMap<>(from.mValues); }
+    public ContentValues() { mValues = new ArrayMap<>(); }
+    public ContentValues(int size) { mValues = new ArrayMap<>(size); }
+    public ContentValues(ContentValues from) { mValues = new ArrayMap<>(from.mValues); }
+
+    /** @hide The backing map, as AOSP's SQLiteQueryBuilder reads it. */
+    public ArrayMap<String, Object> getValues() { return mValues; }
 
     public void put(String key, String value) { mValues.put(key, value); }
     public void put(String key, Byte value) { mValues.put(key, value); }

@@ -35,6 +35,7 @@ import android.view.accessibility.AccessibilityEvent;
  */
 public class Activity extends ContextThemeWrapper
         implements KeyEvent.Callback, Window.Callback, LayoutInflater.Factory2 {
+    private final java.util.List<Object[]> mBackCallbacks = new java.util.ArrayList<>();  // {priority, callback}
     public static final int RESULT_CANCELED = 0;
     public static final int RESULT_OK = -1;
     public static final int RESULT_FIRST_USER = 1;
@@ -293,6 +294,49 @@ public class Activity extends ContextThemeWrapper
         mResultCode = resultCode;
         mResultData = data;
     }
+
+    @Override
+    public boolean isUiContext() { return true; }
+
+    /** The app that started this one; apps start each other only from the Mac here, so none is known. */
+    public android.net.Uri getReferrer() { return null; }
+
+    public android.view.DragAndDropPermissions requestDragAndDropPermissions(android.view.DragEvent event) {
+        return android.view.DragAndDropPermissions.empty();
+    }
+
+    /** API 33 Back callbacks: kept in priority order (the framework's Back still goes to onBackPressed). */
+    public android.window.OnBackInvokedDispatcher getOnBackInvokedDispatcher() {
+        return new android.window.OnBackInvokedDispatcher() {
+            @Override
+            public void registerOnBackInvokedCallback(int priority, android.window.OnBackInvokedCallback callback) {
+                int i = 0;
+                while (i < mBackCallbacks.size() && (Integer) mBackCallbacks.get(i)[0] >= priority) i++;
+                mBackCallbacks.add(i, new Object[] {priority, callback});
+            }
+
+            @Override
+            public void unregisterOnBackInvokedCallback(android.window.OnBackInvokedCallback callback) {
+                mBackCallbacks.removeIf(e -> e[1] == callback);
+            }
+        };
+    }
+
+    /** Window translucency cannot change after creation here. */
+    public boolean setTranslucent(boolean translucent) { return false; }
+
+    /** Shared-element transitions do not run here: this finishes at once. */
+    public void finishAfterTransition() { finish(); }
+
+    public void postponeEnterTransition() {}
+    public void startPostponedEnterTransition() {}
+    public void overrideActivityTransition(int overrideType, int enterAnim, int exitAnim) {}
+    public void overrideActivityTransition(int overrideType, int enterAnim, int exitAnim, int backgroundColor) {}
+    public void clearOverrideActivityTransition(int overrideType) {}
+    public void onPictureInPictureUiStateChanged(android.app.PictureInPictureUiState pipState) {}
+
+    public void onCreateContextMenu(android.view.ContextMenu menu, android.view.View v,
+            android.view.ContextMenu.ContextMenuInfo menuInfo) {}
 
     public void finish() {
         if (mFinishing) return;

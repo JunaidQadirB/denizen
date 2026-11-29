@@ -1,6 +1,6 @@
 package android.os;
 
-/** Posts work to a Looper (only the main looper exists on this framework). */
+/** Posts work to a Looper. */
 public class Handler {
     public interface Callback {
         boolean handleMessage(Message msg);
@@ -10,11 +10,17 @@ public class Handler {
     private final Callback callback;
 
     public Handler() {
-        this(Looper.getMainLooper(), null);
+        this(currentOrMainLooper(), null);
     }
 
     public Handler(Callback callback) {
-        this(Looper.getMainLooper(), callback);
+        this(currentOrMainLooper(), callback);
+    }
+
+    /** This thread's looper. Android throws on a thread without one; the main looper is used here. */
+    private static Looper currentOrMainLooper() {
+        Looper mine = Looper.myLooper();
+        return mine != null ? mine : Looper.getMainLooper();
     }
 
     public Handler(Looper looper) {

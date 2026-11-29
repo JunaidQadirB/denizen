@@ -6,7 +6,6 @@ import java.util.Map;
 
 /** File extensions and MIME types, both ways (the common web types). */
 public class MimeTypeMap {
-    private static final MimeTypeMap SINGLETON = new MimeTypeMap();
     private static final String[] PAIRS = {
         "html", "text/html", "htm", "text/html", "css", "text/css", "js", "text/javascript",
         "json", "application/json", "txt", "text/plain", "xml", "text/xml", "csv", "text/csv",
@@ -17,6 +16,8 @@ public class MimeTypeMap {
         "woff", "font/woff", "woff2", "font/woff2", "ttf", "font/ttf", "otf", "font/otf",
         "wasm", "application/wasm", "doc", "application/msword", "epub", "application/epub+zip",
     };
+    // After PAIRS: static fields initialise in order, and the constructor reads PAIRS.
+    private static final MimeTypeMap SINGLETON = new MimeTypeMap();
 
     private final Map<String, String> mByExtension = new HashMap<>();
     private final Map<String, String> mByMime = new HashMap<>();

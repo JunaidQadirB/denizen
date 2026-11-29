@@ -31,6 +31,8 @@ public class ViewConfiguration {
     public static int getWindowTouchSlop() { return 16; }
     public static int getTouchSlop() { return 8; }
     public int getScaledTouchSlop() { return dp(8); }
+    /** The span (distance between two fingers) a pinch must reach to count as scaling, as AOSP's config_minScalingSpan. */
+    public int getScaledMinimumScalingSpan() { return dp(27); }
     public int getScaledPagingTouchSlop() { return dp(16); }
     public int getScaledDoubleTapSlop() { return dp(100); }
     public int getScaledWindowTouchSlop() { return dp(16); }

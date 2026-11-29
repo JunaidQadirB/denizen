@@ -20,6 +20,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * as on a device without that provider: queries return null, streams throw.
  */
 public class ContentResolver {
+    /** @hide The user this resolver acts for: there is one user here. */
+    public int getUserId() { return 0; }
+
     public static final String SCHEME_CONTENT = "content";
     public static final String SCHEME_FILE = "file";
     public static final String SCHEME_ANDROID_RESOURCE = "android.resource";
@@ -157,6 +160,15 @@ public class ContentResolver {
     public void releasePersistableUriPermission(Uri uri, int modeFlags) {}
 
     public final void registerContentObserver(Uri uri, boolean notifyForDescendants, ContentObserver observer) {}
+    /** @hide For a user other than the app's own; there is one user here. */
+    public final void registerContentObserver(Uri uri, boolean notifyForDescendants, ContentObserver observer, int userHandle) {
+        registerContentObserver(uri, notifyForDescendants, observer);
+    }
+
+    /** @hide Android reports database corruption to the system; here it goes to the log. */
+    public static void onDbCorruption(String tag, String message, Throwable stacktrace) {
+        android.util.Log.e(tag, "database corruption: " + message, stacktrace);
+    }
     public final void unregisterContentObserver(ContentObserver observer) {}
     public void notifyChange(Uri uri, ContentObserver observer) {}
     public void notifyChange(Uri uri, ContentObserver observer, boolean syncToNetwork) {}

@@ -18,11 +18,28 @@ public class ParcelFileDescriptor implements Closeable {
     public static final int MODE_TRUNCATE = 0x04000000;
     public static final int MODE_APPEND = 0x02000000;
 
-    private final RandomAccessFile mFile;
+    private final RandomAccessFile mFile;  // an opened file, or null for an adopted descriptor
+    private final FileDescriptor mFd;      // an adopted descriptor (adoptFd), or null
 
     private ParcelFileDescriptor(RandomAccessFile file) {
         mFile = file;
+        mFd = null;
     }
+
+    private ParcelFileDescriptor(FileDescriptor fd) {
+        mFile = null;
+        mFd = fd;
+    }
+
+    /** Takes ownership of a raw descriptor: closing this closes it. */
+    public static ParcelFileDescriptor adoptFd(int fd) {
+        FileDescriptor descriptor = new FileDescriptor();
+        descriptor.setInt$(fd);
+        return new ParcelFileDescriptor(descriptor);
+    }
+
+    /** The raw descriptor number. */
+    public int getFd() { return getFileDescriptor().getInt$(); }
 
     public static ParcelFileDescriptor open(File file, int mode) throws FileNotFoundException {
         if ((mode & MODE_READ_WRITE) == 0) throw new IllegalArgumentException("Bad mode: " + mode);
@@ -57,6 +74,7 @@ public class ParcelFileDescriptor implements Closeable {
     }
 
     public FileDescriptor getFileDescriptor() {
+        if (mFd != null) return mFd;
         try {
             return mFile.getFD();
         } catch (IOException e) {
@@ -66,15 +84,23 @@ public class ParcelFileDescriptor implements Closeable {
 
     public long getStatSize() {
         try {
-            return mFile.length();
-        } catch (IOException e) {
+            return mFd != null ? android.system.Os.fstat(mFd).st_size : mFile.length();
+        } catch (IOException | android.system.ErrnoException e) {
             return -1;
         }
     }
 
     @Override
     public void close() throws IOException {
-        mFile.close();
+        if (mFd == null) {
+            mFile.close();
+            return;
+        }
+        try {
+            android.system.Os.close(mFd);
+        } catch (android.system.ErrnoException e) {
+            throw new IOException(e);
+        }
     }
 
     public static class AutoCloseInputStream extends FileInputStream {

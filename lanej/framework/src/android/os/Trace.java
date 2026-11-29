@@ -8,6 +8,8 @@ package android.os;
 public final class Trace {
     /** @hide */
     public static final long TRACE_TAG_APP = 1L << 12;
+    /** @hide */
+    public static final long TRACE_TAG_DATABASE = 1L << 20;
 
     private Trace() {}
 

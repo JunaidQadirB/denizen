@@ -17,6 +17,14 @@ public abstract class Context {
     public static final int MODE_PRIVATE = 0;
 
     public static final String ACTIVITY_SERVICE = "activity";
+    public static final String APP_OPS_SERVICE = "appops";
+    public static final String LOCALE_SERVICE = "locale";
+    public static final String ROLE_SERVICE = "role";
+    public static final String APPWIDGET_SERVICE = "appwidget";
+    public static final String BIOMETRIC_SERVICE = "biometric";
+    public static final String INPUT_SERVICE = "input";
+    public static final String PRINT_SERVICE = "print";
+    public static final String STORAGE_SERVICE = "storage";
     public static final String NOTIFICATION_SERVICE = "notification";
     public static final String AUDIO_SERVICE = "audio";
     public static final String UI_MODE_SERVICE = "uimode";
@@ -43,6 +51,7 @@ public abstract class Context {
     public static final int MODE_WORLD_WRITEABLE = 2;
     public static final int MODE_APPEND = 0x8000;
     public static final int MODE_MULTI_PROCESS = 4;
+    public static final int MODE_ENABLE_WRITE_AHEAD_LOGGING = 0x0008;
     public static final int MODE_NO_LOCALIZED_COLLATORS = 0x0010;
     public static final int BIND_AUTO_CREATE = 0x0001;
     public static final int RECEIVER_EXPORTED = 0x2;
@@ -60,6 +69,13 @@ public abstract class Context {
     public abstract java.io.FileOutputStream openFileOutput(String name, int mode) throws java.io.FileNotFoundException;
     public abstract boolean deleteFile(String name);
     public abstract java.io.File getFileStreamPath(String name);
+    public abstract android.database.sqlite.SQLiteDatabase openOrCreateDatabase(String name, int mode,
+            android.database.sqlite.SQLiteDatabase.CursorFactory factory);
+    public abstract android.database.sqlite.SQLiteDatabase openOrCreateDatabase(String name, int mode,
+            android.database.sqlite.SQLiteDatabase.CursorFactory factory, android.database.DatabaseErrorHandler errorHandler);
+
+    /** @hide The app's user: there is one user here. */
+    public int getUserId() { return 0; }
     public abstract String[] fileList();
     public abstract java.io.File getDataDir();
     public abstract java.io.File getNoBackupFilesDir();
@@ -96,6 +112,27 @@ public abstract class Context {
     public abstract void unbindService(ServiceConnection conn);
     public abstract void startActivity(Intent intent, android.os.Bundle options);
     public abstract void startActivities(Intent[] intents);
+    public void startActivities(Intent[] intents, android.os.Bundle options) { startActivities(intents); }
+
+    public Intent registerReceiver(BroadcastReceiver receiver, IntentFilter filter, String broadcastPermission,
+            android.os.Handler scheduler, int flags) {
+        return registerReceiver(receiver, filter, broadcastPermission, scheduler);
+    }
+
+    /** The display this context shows on: the Mac's window. */
+    public android.view.Display getDisplay() {
+        return ((android.view.WindowManager) getSystemService(WINDOW_SERVICE)).getDefaultDisplay();
+    }
+
+    /** Whether this context may show UI (an Activity); an Application is not. */
+    public boolean isUiContext() { return false; }
+
+    /** Media directories; here the app's external files directories. */
+    public java.io.File[] getExternalMediaDirs() { return getExternalFilesDirs(null); }
+
+    /** Another app's access to a content: URI. There are no other apps here, so there is nothing to grant. */
+    public void grantUriPermission(String toPackage, android.net.Uri uri, int modeFlags) {}
+    public void revokeUriPermission(android.net.Uri uri, int modeFlags) {}
     public abstract String getOpPackageName();
     public abstract java.util.concurrent.Executor getMainExecutor();
 
@@ -115,6 +152,23 @@ public abstract class Context {
             case "android.os.Vibrator": return VIBRATOR_SERVICE;
             case "android.app.AlarmManager": return ALARM_SERVICE;
             case "android.os.PowerManager": return POWER_SERVICE;
+            case "android.app.ActivityManager": return ACTIVITY_SERVICE;
+            case "android.app.job.JobScheduler": return JOB_SCHEDULER_SERVICE;
+            case "android.net.ConnectivityManager": return CONNECTIVITY_SERVICE;
+            case "android.location.LocationManager": return LOCATION_SERVICE;
+            case "android.media.AudioManager": return AUDIO_SERVICE;
+            case "android.os.UserManager": return USER_SERVICE;
+            case "android.telephony.TelephonyManager": return TELEPHONY_SERVICE;
+            case "android.app.KeyguardManager": return KEYGUARD_SERVICE;
+            case "android.app.AppOpsManager": return APP_OPS_SERVICE;
+            case "android.app.LocaleManager": return LOCALE_SERVICE;
+            case "android.app.role.RoleManager": return ROLE_SERVICE;
+            case "android.appwidget.AppWidgetManager": return APPWIDGET_SERVICE;
+            case "android.content.pm.ShortcutManager": return SHORTCUT_SERVICE;
+            case "android.hardware.biometrics.BiometricManager": return BIOMETRIC_SERVICE;
+            case "android.hardware.input.InputManager": return INPUT_SERVICE;
+            case "android.hardware.SensorManager": return SENSOR_SERVICE;
+            case "android.print.PrintManager": return PRINT_SERVICE;
             case "android.view.autofill.AutofillManager": return AUTOFILL_SERVICE;
             case "android.app.NotificationManager": return NOTIFICATION_SERVICE;
             default: return null;

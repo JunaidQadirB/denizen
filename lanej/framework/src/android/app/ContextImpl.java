@@ -56,6 +56,9 @@ final class ContextImpl extends Context {
     private android.os.Vibrator vibrator;
     private AlarmManager alarms;
     private android.os.PowerManager power;
+    private ActivityManager activityManager;
+    private android.app.job.JobScheduler jobScheduler;
+    private android.net.ConnectivityManager connectivity;
     private android.view.autofill.AutofillManager autofill;
     private final Map<String, SharedPreferencesImpl> preferences = new HashMap<>();
 
@@ -202,6 +205,15 @@ final class ContextImpl extends Context {
             case AUTOFILL_SERVICE:
                 if (autofill == null) autofill = new android.view.autofill.AutofillManager();
                 return autofill;
+            case JOB_SCHEDULER_SERVICE:
+                if (jobScheduler == null) jobScheduler = android.app.job.JobScheduler.create();
+                return jobScheduler;
+            case CONNECTIVITY_SERVICE:
+                if (connectivity == null) connectivity = new android.net.ConnectivityManager();
+                return connectivity;
+            case ACTIVITY_SERVICE:
+                if (activityManager == null) activityManager = new ActivityManager();
+                return activityManager;
             case POWER_SERVICE:
                 if (power == null) power = new android.os.PowerManager();
                 return power;
@@ -214,8 +226,35 @@ final class ContextImpl extends Context {
             case WINDOW_SERVICE:
                 return thread().windowManager();
             default:
-                return null;
+                return simpleService(name);
         }
+    }
+
+    private final java.util.Map<String, Object> simpleServices = new java.util.HashMap<>();
+
+    /** Services with no state shared with the rest of the framework: made once per context, on first use. */
+    private synchronized Object simpleService(String name) {
+        Object service = simpleServices.get(name);
+        if (service != null) return service;
+        switch (name) {
+            case LOCATION_SERVICE: service = new android.location.LocationManager(); break;
+            case AUDIO_SERVICE: service = new android.media.AudioManager(); break;
+            case USER_SERVICE: service = new android.os.UserManager(); break;
+            case TELEPHONY_SERVICE: service = new android.telephony.TelephonyManager(); break;
+            case KEYGUARD_SERVICE: service = new KeyguardManager(); break;
+            case APP_OPS_SERVICE: service = new AppOpsManager(); break;
+            case LOCALE_SERVICE: service = new LocaleManager(); break;
+            case ROLE_SERVICE: service = new android.app.role.RoleManager(); break;
+            case APPWIDGET_SERVICE: service = android.appwidget.AppWidgetManager.getInstance(this); break;
+            case SHORTCUT_SERVICE: service = new android.content.pm.ShortcutManager(); break;
+            case BIOMETRIC_SERVICE: service = new android.hardware.biometrics.BiometricManager(); break;
+            case INPUT_SERVICE: service = new android.hardware.input.InputManager(); break;
+            case SENSOR_SERVICE: service = android.hardware.SensorManager.create(); break;
+            case PRINT_SERVICE: service = new android.print.PrintManager(); break;
+            default: return null;
+        }
+        simpleServices.put(name, service);
+        return service;
     }
 
     // ---------------------------------------------------------------- files
@@ -234,19 +273,6 @@ final class ContextImpl extends Context {
     @Override public File getFileStreamPath(String name) { return new File(getFilesDir(), checkName(name)); }
 
     @Override
-    public File getDatabasePath(String name) {
-        return name.startsWith(File.separator) ? new File(name) : new File(ensureDir(new File(dataDir, "databases")), name);
-    }
-
-    @Override public boolean deleteDatabase(String name) { return getDatabasePath(name).delete(); }
-
-    @Override
-    public String[] databaseList() {
-        String[] list = new File(dataDir, "databases").list();
-        return list == null ? new String[0] : list;
-    }
-
-    @Override
     public FileInputStream openFileInput(String name) throws FileNotFoundException {
         return new FileInputStream(getFileStreamPath(name));
     }
@@ -257,6 +283,46 @@ final class ContextImpl extends Context {
     }
 
     @Override public boolean deleteFile(String name) { return getFileStreamPath(name).delete(); }
+
+    /** name is a file in the app's databases directory, or an absolute path (as Android allows). */
+    @Override
+    public File getDatabasePath(String name) {
+        if (name.startsWith(File.separator)) {
+            File f = new File(name);
+            ensureDir(f.getParentFile());
+            return f;
+        }
+        if (name.indexOf(File.separatorChar) >= 0) {
+            throw new IllegalArgumentException("File " + name + " contains a path separator");
+        }
+        return new File(ensureDir(new File(dataDir, "databases")), name);
+    }
+
+    @Override
+    public android.database.sqlite.SQLiteDatabase openOrCreateDatabase(String name, int mode,
+            android.database.sqlite.SQLiteDatabase.CursorFactory factory) {
+        return openOrCreateDatabase(name, mode, factory, null);
+    }
+
+    @Override
+    public android.database.sqlite.SQLiteDatabase openOrCreateDatabase(String name, int mode,
+            android.database.sqlite.SQLiteDatabase.CursorFactory factory, android.database.DatabaseErrorHandler errorHandler) {
+        int flags = android.database.sqlite.SQLiteDatabase.CREATE_IF_NECESSARY;
+        if ((mode & MODE_ENABLE_WRITE_AHEAD_LOGGING) != 0) flags |= android.database.sqlite.SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING;
+        if ((mode & MODE_NO_LOCALIZED_COLLATORS) != 0) flags |= android.database.sqlite.SQLiteDatabase.NO_LOCALIZED_COLLATORS;
+        return android.database.sqlite.SQLiteDatabase.openDatabase(getDatabasePath(name).getPath(), factory, flags, errorHandler);
+    }
+
+    @Override
+    public boolean deleteDatabase(String name) {
+        return android.database.sqlite.SQLiteDatabase.deleteDatabase(getDatabasePath(name));
+    }
+
+    @Override
+    public String[] databaseList() {
+        String[] names = new File(dataDir, "databases").list();
+        return names == null ? new String[0] : names;
+    }
 
     @Override
     public String[] fileList() {

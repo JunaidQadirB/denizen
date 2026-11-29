@@ -53,6 +53,8 @@ public class TextUtils {
     private TextUtils() {}
 
     public static boolean isEmpty(CharSequence str) { return str == null || str.length() == 0; }
+    /** @hide */
+    public static String emptyIfNull(String str) { return str == null ? "" : str; }
     public static int getTrimmedLength(CharSequence s) { return s.toString().trim().length(); }
     public static String substring(CharSequence source, int start, int end) { return source.subSequence(start, end).toString(); }
     public static boolean isGraphic(CharSequence str) { return !str.toString().trim().isEmpty(); }

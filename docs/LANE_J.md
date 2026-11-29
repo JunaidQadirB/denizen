@@ -892,9 +892,10 @@ and the link, and checks:
 - a click on the page reaches WebKit at the right page point (`mousedown at 100,94`), a click on
   the drawn button reaches the button only (the page logs exactly one click), and the link goes
   to `shouldOverrideUrlLoading`;
-- budgets, for the app's own process (suite run of 2026-11-29): first frame 198 ms (median of
-  3 warm; WebKit loads and the WKWebView is created before the first frame, so this sits close
-  to the 200 ms budget), peak footprint 42.2 MB, idle CPU 0.00 s;
+- budgets, for the app's own process: first frame about 150 ms (median of 3 warm), peak
+  footprint about 43 MB, idle CPU 0.01 s. The WKWebView, and WebKit itself, come up after the
+  WebView's first draw (calls made before that are queued and run in order); made in the
+  constructor, they put the first frame at 198-206 ms, over the 200 ms budget;
 - `libaom-webkit.dylib` is opened by webtest and not by hello.
 
 Two things the first runs taught:
@@ -916,6 +917,59 @@ SafariServices and WebKit. That predates WebView support and is already inside t
 footprints.)
 
 **Still to prove:** DuckDuckGo reaching its first page.
+
+### DuckDuckGo: the ladder so far
+
+DuckDuckGo (`com.duckduckgo.mobile.android`, 103 MB, Kotlin, Room, WorkManager, its own DI) is
+the WebView proof's real app. R8's TraceReferences over its dex against our framework lists
+9,030 missing references (`java -cp d8.jar com.android.tools.r8.tracereferences.TraceReferences
+--check --lib <core and framework jars> --source <apk>`); most are off the path to its first
+page, so it is climbed at runtime, filling each class from that list when it is first touched.
+It now gets through `Application.onCreate` and its dependency graph, resumes its launch activity
+and draws a first frame. What that took:
+
+- **android.database.sqlite** (Room). AOSP's Java layer is copied (SQLiteDatabase, the
+  connection pool and sessions, cursors, CursorWindow, DatabaseUtils, the exceptions; listed in
+  `THIRD_PARTY_NOTICES.md`); the natives are our own, over macOS's libsqlite3
+  (`lanej/launcher/aom_sqlite.mm`): AOSP's result-code-to-exception mapping, its rules for
+  filling a CursorWindow page by page, its field conversions, LOCALIZED and UNICODE collations.
+  A CursorWindow here is an in-process row store capped at its size (Android's is shared memory,
+  for crossing processes). hello's background self-test opens a database through
+  SQLiteOpenHelper, inserts in a transaction and reads about 4 MB back across window refills.
+- **Background loopers**: `Looper.prepare()`/`loop()` on any thread and HandlerThread; a
+  background looper waits on itself, the main one stays on the Mac run loop.
+- **Crypto**: the ART tree's stripped-down BouncyCastle is built and put on the boot class path
+  (`bouncycastle-hostdex.jar`), the provider libcore's `security.properties` names. Measured
+  lesson: with BouncyCastle second in the provider list, finding a default SecureRandom (every
+  `UUID.randomUUID()`, which androidx Fragments call) built BouncyCastle's provider before the
+  first frame, 25 ms on BmiCalc. Providers 2 and 4 are swapped at startup, so defaults come from
+  Harmony's light provider and BouncyCastle loads when something only it has is asked for.
+- **http:** URLs: `java.net.URL` hands `http:` to `com.android.okhttp.HttpHandler`, which did not
+  exist, so every `Cipher.init` crashed (javax.crypto's JceSecurity makes an `http:` URL). The ART
+  tree's okhttp is built onto the boot class path. There is no TLS provider yet: a small provider
+  gives SSLContext "TLS" (okhttp builds one even for `http:`) whose handshakes fail with
+  "TLS is not available in this runtime yet". Web pages are unaffected (WKWebView has its own
+  networking); Java HTTPS is the gap.
+- **System services**, each saying what a Mac cannot do: ActivityManager, ConnectivityManager
+  (one network, always on), JobScheduler (jobs recorded, not run; WorkManager's in-process
+  scheduler still runs work), LocationManager (location off), AudioManager, UserManager,
+  TelephonyManager (no phone), KeyguardManager, AppOpsManager, LocaleManager, RoleManager,
+  AppWidgetManager and ShortcutManager (no home screen), BiometricManager (no hardware),
+  InputManager, SensorManager (no sensors), PrintManager (jobs fail).
+- **Types DDG's classes extend**, found in one pass by listing every android.* superclass and
+  interface in its dex that we lacked: IntentService, VpnService, TileService, AutofillService
+  and its request types, FileObserver, RemoteCallbackList, ImageDecoder, ShapeDrawable, the
+  replacement and paragraph spans, Transition's Visibility and Scene, InputConnectionWrapper,
+  ScaleGestureDetector (AOSP), TouchDelegate, HorizontalScrollView, and the listener types of
+  Camera, MediaPlayer, SurfaceHolder, TextureView, PixelCopy and WindowInsetsAnimation.
+- **CookieManager off the main thread**: DDG calls it from a worker, which WebKit forbids (a
+  trap in WebKit's own initialisation); the cookie natives hand their WebKit work to the main
+  thread.
+
+Next on its path: TaskStackBuilder, AndroidKeyStore (its autofill storage keys), and what its
+browser activity's views need; the widgets it extends that are still missing (AutoCompleteTextView,
+GridView, SeekBar, RatingBar, GridLayout, ToggleButton, CursorAdapter, Filter) get real
+implementations when a screen inflates them.
 
 ## Known hard parts
 

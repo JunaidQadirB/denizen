@@ -20,7 +20,7 @@
 #   <out>/bin/aom-art                              launcher: aom-art <app.apk>
 #   <out>/lib/java/dex/art/aom-framework.jar       android.* (our own framework), dex
 #   <out>/lib/java/res/aom-framework-res.apk       @android: resources (from the SDK's android.jar)
-#   <out>/lib/java/dex/art/oat/arm64/boot*         boot image of core-oj, core-libart, aom-framework
+#   <out>/lib/java/dex/art/oat/arm64/boot*         boot image of core-oj, core-libart, bouncycastle, okhttp, aom-framework
 #   <out>/bin/aom-compile                          aom-compile <app.apk>: verify its dex ahead of time
 set -euo pipefail
 
@@ -74,6 +74,62 @@ d8="$(ls -d "$sdk"/build-tools/*/d8 2> /dev/null | sort -V | tail -1)"
 work="$BUILD_DIR/lanej"
 mkdir -p "$work"
 
+step "crypto: external/bouncycastle -> bouncycastle-hostdex.jar (com.android.org.bouncycastle)"
+# libcore's security.properties names com.android.org.bouncycastle.jce.provider.BouncyCastleProvider
+# for ciphers, digests, MACs and key factories (AES/GCM, SHA-256, HMAC, RSA, EC). The ART tree
+# carries AOSP's stripped-down BouncyCastle; AOSP's one jarjar rule (org.bouncycastle.** ->
+# com.android.@0) is applied to the sources here, code and class-name strings alike.
+bc_root="$ART_SRC/external/bouncycastle/bcprov/src/main/java"
+[[ -d "$bc_root/org/bouncycastle" ]] || die "no BouncyCastle sources under $bc_root"
+rm -rf "$work/bc-src" "$work/bc-classes" "$work/bc-dex"
+mkdir -p "$work/bc-src/com/android" "$work/bc-classes" "$work/bc-dex"
+# OpenSSLDigest needs Conscrypt, which this runtime does not have (as ATL's host build).
+rsync -a --exclude AndroidDigestFactoryOpenSSL.java --exclude OpenSSLDigest.java \
+  "$bc_root/org" "$work/bc-src/com/android/"
+find "$work/bc-src" -name '*.java' -print0 | xargs -0 perl -pi -e \
+  's/(?<![\w.])org\.bouncycastle/com.android.org.bouncycastle/g; s/(?<![\w\/])org\/bouncycastle/com\/android\/org\/bouncycastle/g'
+"$JAVA_HOME/bin/javac" -source 8 -target 8 -encoding UTF-8 -nowarn -Xlint:-options \
+  -bootclasspath "$core_classes" -d "$work/bc-classes" \
+  $(find "$work/bc-src" -name '*.java') > "$work/bc-javac.log" 2>&1 \
+  || { cat "$work/bc-javac.log"; die "BouncyCastle javac failed"; }
+"$d8" --min-api 28 --classpath "$BUILD_DIR/java/core-oj-classes.jar" \
+  --classpath "$BUILD_DIR/java/core-libart-classes.jar" --output "$work/bc-dex" \
+  $(find "$work/bc-classes" -name '*.class')
+rm -f "$work/bc-unaligned.jar"
+(cd "$work/bc-dex" && zip -q -0 -X "$work/bc-unaligned.jar" classes*.dex)
+"$(dirname "$d8")/zipalign" -f -p 4 "$work/bc-unaligned.jar" "$OUT_DIR/lib/java/dex/art/bouncycastle-hostdex.jar"
+
+step "http: external/okhttp -> okhttp-hostdex.jar (com.android.okhttp)"
+# libcore's java.net.URL hands http: and https: to com.android.okhttp.HttpHandler and HttpsHandler
+# (HttpURLConnection; javax.crypto's JceSecurity makes an http: URL the first time a Cipher is
+# initialised). The ART tree carries Android's okhttp; its jarjar rules (com.squareup.** ->
+# com.android.@1, okio.** -> com.android.okhttp.okio.@1) are applied to the sources here, and its
+# Android Platform.java replaces the common one, as AOSP's build does. https needs a TLS provider,
+# which this runtime does not have yet: https connections fail when they handshake.
+ok_root="$ART_SRC/external/okhttp"
+[[ -d "$ok_root/android/main/java" ]] || die "no okhttp sources under $ok_root"
+rm -rf "$work/ok-src" "$work/ok-classes" "$work/ok-dex"
+mkdir -p "$work/ok-src/plain" "$work/ok-src/com/android/okhttp/okio" "$work/ok-classes" "$work/ok-dex"
+for d in okhttp/src/main/java okhttp-urlconnection/src/main/java okhttp-android-support/src/main/java \
+         okio/okio/src/main/java android/main/java; do  # android/ last: its Platform.java wins
+  rsync -a "$ok_root/$d/" "$work/ok-src/plain/"
+done
+rsync -a "$work/ok-src/plain/com/squareup/" "$work/ok-src/com/android/"
+rsync -a "$work/ok-src/plain/okio/" "$work/ok-src/com/android/okhttp/okio/"
+rm -rf "$work/ok-src/plain"
+find "$work/ok-src" -name '*.java' -print0 | xargs -0 perl -pi -e \
+  's/(?<![\w.])com\.squareup\./com.android./g; s/(?<![\w.])okio\./com.android.okhttp.okio./g; s/^package okio;/package com.android.okhttp.okio;/'
+"$JAVA_HOME/bin/javac" -source 8 -target 8 -encoding UTF-8 -nowarn -Xlint:-options \
+  -bootclasspath "$core_classes" -d "$work/ok-classes" \
+  $(find "$work/ok-src" -name '*.java') > "$work/ok-javac.log" 2>&1 \
+  || { cat "$work/ok-javac.log"; die "okhttp javac failed"; }
+"$d8" --min-api 28 --classpath "$BUILD_DIR/java/core-oj-classes.jar" \
+  --classpath "$BUILD_DIR/java/core-libart-classes.jar" --output "$work/ok-dex" \
+  $(find "$work/ok-classes" -name '*.class')
+rm -f "$work/ok-unaligned.jar"
+(cd "$work/ok-dex" && zip -q -0 -X "$work/ok-unaligned.jar" classes*.dex)
+"$(dirname "$d8")/zipalign" -f -p 4 "$work/ok-unaligned.jar" "$OUT_DIR/lib/java/dex/art/okhttp-hostdex.jar"
+
 step "framework: android.* -> aom-framework.jar"
 rm -rf "$work/fw-classes" "$work/fw-dex"
 mkdir -p "$work/fw-classes" "$work/fw-dex"
@@ -107,7 +163,7 @@ mkdir -p "$work/fwres" "$OUT_DIR/lib/java/res"
 "$(dirname "$d8")/zipalign" -f -p 4 "$work/fwres-unaligned.apk" "$OUT_DIR/lib/java/res/aom-framework-res.apk"
 
 
-step "boot image: core-oj + core-libart + aom-framework -> lib/java/dex/art/oat/arm64"
+step "boot image: core-oj + core-libart + bouncycastle + okhttp + aom-framework -> lib/java/dex/art/oat/arm64"
 # Every aom-framework class and the core classes in framework/preloaded-classes
 # go into the boot image: verified, their strings and types resolved and, where
 # dex2oat can do it safely, initialised. The image maps at the address it was
@@ -129,6 +185,8 @@ mkdir -p "$jars/oat/arm64"
 "$dex2oat" --runtime-arg -Xms64m --runtime-arg -Xmx1g \
   --dex-file="$jars/core-oj-hostdex.jar" --dex-location=/aom/art/core-oj-hostdex.jar \
   --dex-file="$jars/core-libart-hostdex.jar" --dex-location=/aom/art/core-libart-hostdex.jar \
+  --dex-file="$jars/bouncycastle-hostdex.jar" --dex-location=/aom/art/bouncycastle-hostdex.jar \
+  --dex-file="$jars/okhttp-hostdex.jar" --dex-location=/aom/art/okhttp-hostdex.jar \
   --dex-file="$jars/aom-framework.jar" --dex-location=/aom/art/aom-framework.jar \
   --image="$jars/oat/arm64/boot.art" --oat-file="$jars/oat/arm64/boot.oat" \
   --oat-location="$jars/oat/arm64/boot.oat" --base=0x200070000000 --instruction-set=arm64 \
@@ -140,8 +198,8 @@ install -m 755 "$here/launcher/aom-compile" "$OUT_DIR/bin/aom-compile"
 step "launcher: aom-art"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \
   -I"$ART_SRC/libnativehelper/include/nativehelper" -I"$ART_SRC/libandroidfw/include" \
-  "$here/launcher/aom_art.mm" -o "$OUT_DIR/bin/aom-art" \
-  -L"$OUT_DIR/lib/art" -lart -landroidfw -Wl,-rpath,@executable_path/../lib/art \
+  "$here/launcher/aom_art.mm" "$here/launcher/aom_sqlite.mm" -o "$OUT_DIR/bin/aom-art" \
+  -L"$OUT_DIR/lib/art" -lart -landroidfw -lsqlite3 -Wl,-rpath,@executable_path/../lib/art \
   -framework AppKit -framework CoreText -framework CoreGraphics -framework ImageIO -framework QuartzCore -framework IOSurface
 
 step "launcher: libaom-webkit.dylib (android.webkit on WKWebView, opened on first use)"
@@ -283,7 +341,7 @@ down:310,232;wait:80;wsnap:$proof/hello-2-pressed.png;up:310,232;wait:400;\
 wsnap:$proof/hello-3-second.png;key:back;wait:300;wsnap:$proof/hello-4-after.png;\
 click:310,232;wait:300;click:240,449;wait:300;quit"
   expect_log "$work/hello-run.err" \
-    "resumed work.aom.hello.MainActivity" "J4 selftest: 64 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
+    "resumed work.aom.hello.MainActivity" "J4 selftest: 64 checks passed" "J4 background selftest: 19 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
     "next clicked" "resumed work.aom.hello.SecondActivity" "destroyed work.aom.hello.SecondActivity" \
     "back button clicked" "destroyed work.aom.hello.MainActivity"
   [[ "$(grep -c 'resumed work.aom.hello.SecondActivity' "$work/hello-run.err")" == 2 ]] \

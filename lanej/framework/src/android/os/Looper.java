@@ -4,17 +4,20 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The main thread's message loop, driven by the macOS run loop: the launcher
- * calls dispatch() from a CFRunLoopTimer when the earliest message is due, so
- * an idle app has no timer and uses no CPU. Only the main looper exists.
+ * A thread's message loop. The main looper is driven by the macOS run loop: the launcher
+ * calls dispatch() from a CFRunLoopTimer when the earliest message is due, so an idle app has
+ * no timer and uses no CPU. Other threads (HandlerThread, or prepare() and loop() in app code)
+ * run loop(), which waits on the looper until its earliest message is due.
  */
 public final class Looper {
     private static final Looper MAIN = new Looper();
+    private static final ThreadLocal<Looper> sThreadLocal = new ThreadLocal<>();
 
     private final List<Message> queue = new ArrayList<>();
     private Thread thread;
     private long nextSeq = 1;
     private long scheduledWake = Long.MAX_VALUE;  // uptime of the pending native wake, if any
+    private boolean quitting;  // a background looper asked to stop (quit or quitSafely)
 
     private Looper() {}
 
@@ -26,7 +29,47 @@ public final class Looper {
     public static Looper getMainLooper() { return MAIN; }
 
     public static Looper myLooper() {
-        return MAIN.thread == Thread.currentThread() ? MAIN : null;
+        return MAIN.thread == Thread.currentThread() ? MAIN : sThreadLocal.get();
+    }
+
+    /** Gives this thread a looper; loop() then runs it. */
+    public static void prepare() {
+        if (myLooper() != null) throw new RuntimeException("Only one Looper may be created per thread");
+        Looper looper = new Looper();
+        looper.thread = Thread.currentThread();
+        sThreadLocal.set(looper);
+    }
+
+    /**
+     * Runs this thread's looper until quit() or quitSafely(). The main looper never runs here:
+     * the Mac run loop drives it.
+     */
+    public static void loop() {
+        Looper me = myLooper();
+        if (me == null) throw new RuntimeException("No Looper; Looper.prepare() wasn't called on this thread.");
+        if (me == MAIN) throw new IllegalStateException("The main looper is driven by the Mac run loop");
+        me.loopBackground();
+    }
+
+    /** Stops a background looper; messages still queued are dropped. */
+    public void quit() {
+        if (this == MAIN) throw new IllegalStateException("Main thread not allowed to quit.");
+        synchronized (this) {
+            quitting = true;
+            queue.clear();
+            notifyAll();
+        }
+    }
+
+    /** Stops a background looper once the messages already due have run; later ones are dropped. */
+    public void quitSafely() {
+        if (this == MAIN) throw new IllegalStateException("Main thread not allowed to quit.");
+        synchronized (this) {
+            quitting = true;
+            long now = SystemClock.uptimeMillis();
+            queue.removeIf(m -> m.when > now);
+            notifyAll();
+        }
     }
 
     public Thread getThread() { return thread; }
@@ -34,13 +77,18 @@ public final class Looper {
     public boolean isCurrentThread() { return thread == Thread.currentThread(); }
 
     synchronized void enqueue(Message msg) {
+        if (quitting) return;  // as Android: a quitting looper takes no more messages
         msg.seq = nextSeq++;
         int i = 0;
         while (i < queue.size() && queue.get(i).when <= msg.when) {
             i++;
         }
         queue.add(i, msg);
-        if (msg.when < scheduledWake) scheduleWake(msg.when);
+        if (this != MAIN) {
+            notifyAll();  // loopBackground re-reads the earliest message
+        } else if (msg.when < scheduledWake) {
+            scheduleWake(msg.when);
+        }
     }
 
     /** Sets the native wake for {@code when} (uptime ms); callers hold the lock. */
@@ -128,6 +176,33 @@ public final class Looper {
                         if (first < scheduledWake) scheduleWake(first);
                     }
                     return;
+                }
+            }
+            next.target.dispatchMessage(next);
+        }
+    }
+
+    /** A background looper: runs each message when due, waiting on this looper in between. */
+    private void loopBackground() {
+        while (true) {
+            Message next;
+            synchronized (this) {
+                while (true) {
+                    long now = SystemClock.uptimeMillis();
+                    if (!queue.isEmpty() && queue.get(0).when <= now) {
+                        next = queue.remove(0);
+                        break;
+                    }
+                    if (quitting) return;
+                    try {
+                        if (queue.isEmpty()) {
+                            wait();
+                        } else {
+                            wait(Math.max(1, queue.get(0).when - now));
+                        }
+                    } catch (InterruptedException e) {
+                        // Woken early: look at the queue again.
+                    }
                 }
             }
             next.target.dispatchMessage(next);

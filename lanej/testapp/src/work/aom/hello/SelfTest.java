@@ -1,11 +1,19 @@
 package work.aom.hello;
 
+import android.content.ContentValues;
 import android.content.Context;
+import android.database.Cursor;
+import android.database.DatabaseUtils;
+import android.database.sqlite.SQLiteConstraintException;
+import android.database.sqlite.SQLiteDatabase;
+import android.database.sqlite.SQLiteOpenHelper;
+import android.database.sqlite.SQLiteStatement;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.text.Html;
 import android.text.InputFilter;
@@ -30,6 +38,9 @@ import android.widget.RadioGroup;
 import android.widget.TextView;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 
 /**
@@ -77,6 +88,146 @@ final class SelfTest {
         } else {
             for (String f : t.failures) Log.e(TAG, "J4 selftest FAILED: " + f);
         }
+        // SQLite and a HandlerThread take real time: off the main thread, so the first frame does not wait.
+        new Thread(() -> {
+            SelfTest b = new SelfTest(context);
+            b.sqlite();
+            b.handlerThread();
+            b.crypto();
+            if (b.failures.isEmpty()) {
+                Log.i(TAG, "J4 background selftest: " + b.checks + " checks passed");
+            } else {
+                for (String f : b.failures) Log.e(TAG, "J4 background selftest FAILED: " + f);
+            }
+        }, "selftest").start();
+    }
+
+    /** android.database.sqlite: open helper, inserts in a transaction, a cursor crossing windows. */
+    private void sqlite() {
+        context.deleteDatabase("selftest.db");
+        SQLiteOpenHelper helper = new SQLiteOpenHelper(context, "selftest.db", null, 2) {
+            @Override
+            public void onCreate(SQLiteDatabase db) {
+                db.execSQL("CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT, score REAL, data BLOB)");
+            }
+
+            @Override
+            public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {}
+        };
+        SQLiteDatabase db = helper.getWritableDatabase();
+        equal("sqlite version", 2, db.getVersion());
+        ContentValues v = new ContentValues();
+        v.put("name", "Ada");
+        v.put("score", 1.5);
+        v.put("data", new byte[] {1, 2, 3});
+        long id = db.insert("t", null, v);
+        check("sqlite insert id", id > 0);
+        db.beginTransaction();
+        try {
+            for (int i = 0; i < 500; i++) db.execSQL("INSERT INTO t (name, score) VALUES (?, ?)", new Object[] {"n" + i, i});
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        equal("sqlite count", 501L, DatabaseUtils.queryNumEntries(db, "t"));
+        Cursor c = db.query("t", new String[] {"name", "score", "data"}, "id = ?", new String[] {String.valueOf(id)},
+                null, null, null);
+        check("sqlite row", c.moveToFirst());
+        equal("sqlite string", "Ada", c.getString(0));
+        equal("sqlite double", 1.5, c.getDouble(1));
+        equal("sqlite blob", "[1, 2, 3]", Arrays.toString(c.getBlob(2)));
+        c.close();
+        // 501 rows of 8 KB are about 4 MB: past one 2 MB CursorWindow, so the cursor refills.
+        Cursor all = db.rawQuery("SELECT name, zeroblob(8192) FROM t ORDER BY id", null);
+        int n = 0;
+        boolean ordered = true;
+        while (all.moveToNext()) {
+            if (n > 0 && !all.getString(0).equals("n" + (n - 1))) ordered = false;
+            n++;
+        }
+        all.close();
+        equal("sqlite rows across windows", 501, n);
+        check("sqlite order across windows", ordered);
+        SQLiteStatement st = db.compileStatement("SELECT name FROM t WHERE score = ?");
+        st.bindDouble(1, 7);
+        equal("sqlite statement", "n7", st.simpleQueryForString());
+        st.close();
+        boolean constraint = false;
+        try {
+            db.execSQL("INSERT INTO t (id) VALUES (?)", new Object[] {id});
+        } catch (SQLiteConstraintException e) {
+            constraint = true;
+        }
+        check("sqlite constraint exception", constraint);
+        helper.close();
+        context.deleteDatabase("selftest.db");
+    }
+
+    /** JCA: the default SecureRandom comes from the light provider; AES/GCM (BouncyCastle) round-trips. */
+    private void crypto() {
+        try {
+            java.security.SecureRandom random = new java.security.SecureRandom();
+            check("crypto default SecureRandom is not BouncyCastle", !"BC".equals(random.getProvider().getName()));
+            byte[] key = new byte[16];
+            byte[] iv = new byte[12];
+            random.nextBytes(key);
+            random.nextBytes(iv);
+            javax.crypto.spec.SecretKeySpec k = new javax.crypto.spec.SecretKeySpec(key, "AES");
+            javax.crypto.Cipher enc = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            enc.init(javax.crypto.Cipher.ENCRYPT_MODE, k, new javax.crypto.spec.GCMParameterSpec(128, iv));
+            byte[] sealed = enc.doFinal("secret".getBytes("UTF-8"));
+            javax.crypto.Cipher dec = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            dec.init(javax.crypto.Cipher.DECRYPT_MODE, k, new javax.crypto.spec.GCMParameterSpec(128, iv));
+            equal("crypto AES/GCM round trip", "secret", new String(dec.doFinal(sealed), "UTF-8"));
+            equal("crypto SHA-256", 32, java.security.MessageDigest.getInstance("SHA-256").digest(key).length);
+            // http: URLs (the http handler is okhttp's): HttpURLConnection, which opening needs no network for.
+            check("url http handler", new java.net.URL("http://example.com/").openConnection()
+                    instanceof java.net.HttpURLConnection);
+            // No TLS yet: a TLS socket fails at once, with the reason.
+            String tlsError = null;
+            try {
+                javax.net.ssl.SSLContext.getInstance("TLS").getSocketFactory()
+                        .createSocket(new java.net.Socket(), "example.com", 443, true);
+            } catch (javax.net.ssl.SSLHandshakeException e) {
+                tlsError = e.getMessage();
+            }
+            check("tls unavailable says so", tlsError != null && tlsError.contains("TLS is not available"));
+        } catch (Exception e) {
+            check("crypto: " + e, false);
+        }
+    }
+
+    /** A HandlerThread runs posts on its own looper, in time order, and quits. */
+    private void handlerThread() {
+        HandlerThread thread = new HandlerThread("selftest");
+        thread.start();
+        Handler handler = new Handler(thread.getLooper());
+        final List<String> order = new ArrayList<>();
+        final boolean[] onThread = {false};
+        final CountDownLatch done = new CountDownLatch(1);
+        handler.postDelayed(() -> {
+            order.add("late");
+            done.countDown();
+        }, 60);
+        handler.post(() -> {
+            onThread[0] = Thread.currentThread() == thread && Looper.myLooper() == thread.getLooper();
+            order.add("early");
+        });
+        boolean ran = false;
+        try {
+            ran = done.await(2, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        check("handler thread runs posts on its looper", ran && onThread[0]);
+        equal("handler thread order", "[early, late]", order.toString());
+        thread.quitSafely();
+        try {
+            thread.join(2000);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        check("handler thread quits", !thread.isAlive());
     }
 
     private void check(String name, boolean ok) {

@@ -2,6 +2,13 @@ package android.os;
 
 /** Policy checks for slow work on the main thread; not enforced here. */
 public final class StrictMode {
+    /** @hide Whether a leaked (unclosed) SQLite object is reported; it is not, as with no VmPolicy. */
+    public static boolean vmSqliteObjectLeaksEnabled() { return false; }
+
+    /** @hide */
+    public static void onSqliteObjectLeaked(String message, Throwable originStack) {
+        android.util.Log.w("StrictMode", message, originStack);
+    }
     private StrictMode() {}
 
     /** A thread policy (ignored). */

@@ -67,9 +67,9 @@
 typedef off_t off64_t;
 extern "C" {
 #include <androidfw/androidfw_c_api.h>
+}
 
 #include "aom_launcher.h"
-}
 
 extern "C" jint JNI_CreateJavaVM(JavaVM** p_vm, JNIEnv** p_env, void* vm_args);
 
@@ -2176,11 +2176,12 @@ int main(int argc, char** argv) {
     std::string root = InstallRoot();
     std::string jars = root + "/lib/java/dex/art/";
     std::string bootcp = "-Xbootclasspath:" + jars + "core-oj-hostdex.jar:" + jars +
-                         "core-libart-hostdex.jar:" + jars + "aom-framework.jar";
+                         "core-libart-hostdex.jar:" + jars + "bouncycastle-hostdex.jar:" + jars + "okhttp-hostdex.jar:" + jars + "aom-framework.jar";
     // The boot image records the boot jars under fixed names (lanej/build-j2.sh), so it and the
     // app odex files match wherever this runtime is installed.
     std::string bootcpLocations = "-Xbootclasspath-locations:/aom/art/core-oj-hostdex.jar:"
-                                  "/aom/art/core-libart-hostdex.jar:/aom/art/aom-framework.jar";
+                                  "/aom/art/core-libart-hostdex.jar:/aom/art/bouncycastle-hostdex.jar:"
+                                  "/aom/art/okhttp-hostdex.jar:/aom/art/aom-framework.jar";
     std::string classpath = std::string("-Djava.class.path=") + apk;
     const char* resEnv = getenv("AOM_FRAMEWORK_RES");
     std::string frameworkRes = (resEnv != nullptr && resEnv[0] != '\0')
@@ -2231,6 +2232,7 @@ int main(int argc, char** argv) {
     }
 
     RegisterNatives(gEnv);
+    AomRegisterSqliteNatives(gEnv, CheckJava);
 
     jclass thread = gEnv->FindClass("android/app/ActivityThread");
     if (thread == nullptr) {
