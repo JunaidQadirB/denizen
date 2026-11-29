@@ -27,7 +27,7 @@ As of 2026-11-29 05:15 PKT. Ordered by value to you, then effort.
 
 | Gap | Plan |
 |---|---|
-| **Java/Kotlin apps (lane J)** | ART built for macOS + a reimplemented `android.*` framework. J1-J3 done: plain-widget apps run (an unmodified F-Droid app, DadosD). Next, J4: AndroidX/AppCompat apps. See [LANE_J.md](LANE_J.md) |
+| **Java/Kotlin apps (lane J)** | ART built for macOS + a reimplemented `android.*` framework. J1-J3 done: plain-widget apps run (an unmodified F-Droid app, DadosD). J4 step 1 done: an unmodified F-Droid AppCompat app runs (Mindful scale). Next: Fragments, then RecyclerView. See [LANE_J.md](LANE_J.md) |
 | **Google Play Services / Firebase** | Map firebase_* plugins onto Firebase's Apple SDK (Auth, Firestore, Messaging) where an equivalent exists. No Play Billing or Play Integrity |
 | **Background work** | `workmanager`, alarms and services while the app is closed: a launchd agent per app that starts a headless engine |
 | **Distribution** | Today `aom` needs your Flutter SDK (aapt2, impellerc) and the engine checkout. To share it: bundle the runtime + tools into one signed, notarized `APK Installer.app` with prebuilt engines |

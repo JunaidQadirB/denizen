@@ -4,9 +4,10 @@ Status:
 - **J1 done:** ART runs dex natively on macOS arm64 ([ART_PORT.md](ART_PORT.md), `art/build-macos.sh`).
 - **J2 done:** an APK's Activity inflates a layout and draws a TextView in a Mac window, as one native process.
 - **J3 done:** an unmodified F-Droid APK (DadosD) runs: mouse clicks, Toasts, a second Activity and Back. Our test app adds typing into an EditText, OnTouchListener, `layout_weight`, shape drawables and an Intent extra.
-- **Real apps:** apps built on AndroidX/AppCompat do not run yet. That is J4; the sizing is at the end of this page.
+- **J4 step 1 done:** an unmodified F-Droid AppCompat app (Mindful Attention Awareness Scale) runs end to end: AppCompatActivity, its Toolbar, radio buttons, a gradient progress bar, two AppCompat AlertDialogs and Back.
+- **Next:** J4 step 2 (Fragments), then step 3 (RecyclerView). The sizing is at the end of this page.
 
-**Budgets, per app** (enforced by `lanej/build-j2.sh` on both APKs):
+**Budgets, per app** (enforced by `lanej/build-j2.sh` on all three APKs):
 - peak memory footprint under 60 MB (the number Activity Monitor shows);
 - first frame under 300 ms after exec (median of 3 warm launches);
 - idle CPU under 1%;
@@ -19,6 +20,95 @@ lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone      # framework, resources
 out-macos/bin/aom-art app.apk                              # or: aom run app.apk
 aom install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
 ```
+
+## J4 step 1: an AppCompat app
+
+![Mindful scale: intro, pretest, an answer picked, the score, "About the score" dialog, after Back](images/lane-j4-mindful-sequence.png)
+
+That is **Mindful Attention Awareness Scale** 1.0.8 (`biz.binarysolutions.mindfulscale_9.apk`)
+exactly as F-Droid serves it; the build checks its SHA-256 against F-Droid's
+index on every run. It is the smallest F-Droid app I found that uses AndroidX
+AppCompat with only activities, a Toolbar and plain widgets:
+- 899 KB, minSdk 21, targetSdk 35, R8-obfuscated (AppCompatActivity is `d.n`);
+- five AppCompatActivity screens, `Theme.AppCompat.Light.DarkActionBar` with its own colors;
+- a RadioGroup of six RadioButtons whose circles are the theme's `listChoiceIndicatorSingle` (an animated-selector of vector drawables), as `drawableBottom`;
+- a ProgressBar with a `layer-list`/`clip` gradient drawable, `SharedPreferences`, and AppCompat `AlertDialog`s.
+
+Smaller AppCompat candidates (Night Light, MicroPinner) use the old support
+library, and Wattz extends `android.app.Activity`, so none of them tests AppCompat.
+
+The six frames are window captures from the build test, which drives the app
+with scripted input:
+1. the intro, with the AppCompat Toolbar in the app's purple;
+2. **Measure** opens the pretest screen;
+3. **Start** opens question 1 of 15; picking an answer checks it in the accent color and enables **Next**;
+4. after all 15 answers, the score screen (it animates for about half a second, 31 frames, then the frame clock stops);
+5. **About the score** opens an AppCompat AlertDialog over a dimmed window;
+6. Back closes the dialog. A second Back finishes the app.
+
+The test also checks the log for each screen, exactly 15 question screens, and no uncaught exception.
+
+**Numbers** (same Mac; two full `build-j2.sh` runs):
+
+| | Mindful scale | hello.apk | DadosD | budget |
+|---|---|---|---|---|
+| First frame after exec, median of 3 warm | 226-249 ms | 215-224 ms | 213-215 ms | 300 ms |
+| Peak footprint, scripted run with 6 window captures | 50.8-53.1 MB | 44.5-44.7 MB | 44.0 MB | 60 MB |
+| Peak footprint, the same run without captures | 49.0 MB | | | 60 MB |
+| Peak footprint at launch: intro / score screen | 37.9 / 50.4 MB | | | 60 MB |
+| CPU from 2 s to 5 s after launch | 0.00 s | 0.00 s | 0.00 s | 0.03 s |
+| Processes | 1 | 1 | 1 | 1 |
+| Runtime on disk | 62 MB | | | 100 MB |
+
+Two costs moved since J3. First frames are 25-30 ms slower for every app,
+because the framework jar grew from 207 KB to 639 KB and ART runs without a
+boot image, so more of it is loaded and verified at startup. About 12 MB of
+the score screen's footprint is the two IOSurface frame buffers, which only
+exist once a second frame is drawn; marking the idle back buffer purgeable is
+the obvious lever if the budget gets tight.
+
+### How it was driven
+
+I ran the app under `-verbose:verifier` and implemented what failed, in the
+order it failed: each `NoClassDefFoundError`, `NoSuchMethodError` or wrong
+class hierarchy that ART reported while the app ran, plus the soft verifier
+failures in classes that actually loaded. When one member of a class failed,
+I filled in that class's members from the static reference list, not one at
+a time. Some classes came in because AndroidX checks for them on the way:
+`instanceof Dialog`/`Service` in AppCompatDelegate, the framework `Fragment` for
+lifecycle's ReportFragment. The framework went from 83 files and 10.8k lines
+after J3 to 297 files and 26.8k lines.
+
+What the app needed, by area:
+- **AppCompat's window:** `Window.Callback` on Activity, LayoutInflater `Factory2`, ContextThemeWrapper copying its base theme before applying its own (a dialog's ThemeOverlay lost `colorBackground` without it), `onFinishInflate`, ViewStub, Space, menus, the Toolbar's TextView API.
+- **Text:** Spanned/Spannable/SpannableStringBuilder with spans that move with edits and honour point/mark flags, InputFilter, TransformationMethod, Layout/StaticLayout, TextUtils, a small `Html.fromHtml`, compound drawables on TextView.
+- **Widgets:** CompoundButton, RadioButton, RadioGroup, CheckBox, ProgressBar, ListView with ArrayAdapter (AppCompat's AlertController links against it), CheckedTextView, EdgeEffect.
+- **Layout:** LinearLayout now follows Android's weighted measurement for apps targeting API 24+, where 0dp weighted children in a wrap_content parent share their natural size; a row whose children are all `match_parent` takes their height.
+- **Drawables:** vector drawables (done first, as asked), `animated-selector`, `clip`, `scale`, `level-list`, `transition`, levels through LayerDrawable, linear and radial gradients (Core Graphics), and `android:tint` on shapes (Material's grey buttons).
+- **Dialogs:** framework `AlertDialog` and its Builder (the app uses AppCompat's, which now works on our `Dialog`).
+- **OS:** Handler/Message with tokens (`obtainMessage`, `removeCallbacksAndMessages(token)`), Binder tokens for windows, a real `Uri` parser and builder.
+- **Animation:** ValueAnimator and the Choreographer run only while a callback is pending. The score screen draws 31 frames as it opens, then nothing: idle CPU stays at 0.00 s.
+
+**Self-test.** `lanej/testapp`'s `SelfTest` runs 38 checks of these additions
+inside the test app (Uri parsing, span movement, LengthFilter, Html,
+Handler tokens, weighted wrap_content rows, RadioGroup, ProgressBar levels,
+SparseIntArray, LruCache, ListView layout/selection/choice, compound padding,
+theme overlays). It is compiled against the SDK's `android.jar`, so every call
+is the real signature, and the build fails unless it logs "38 checks passed".
+
+**Test hook.** `AOM_TEST_NO_OPEN_URL=1` logs URLs an app opens instead of
+opening them in the Mac's browser. The build sets it on every test launch.
+While I was exploring by hand, without it, the app's donation dialog opened
+its donation page in the default browser once.
+
+### Not exercised yet
+
+- ListView drag and wheel scrolling, headers and footers, and the framework `AlertDialog` (its layout is built in code, not from `alert_dialog_material`).
+- CheckBox, CheckedTextView, ScaleDrawable, LevelListDrawable and TransitionDrawable.
+- Indeterminate ProgressBars draw their drawable still: no spinner animation.
+- Spans are kept and measured as plain text: no bold, colors or underlines yet.
+- List rows show no pressed selector. EdgeEffect draws nothing.
+- Custom font files load as the default face, with a warning.
 
 ## J3: a real F-Droid app, with input
 
@@ -170,20 +260,17 @@ These exist in code, and no test drives them yet, so treat them as unverified:
 - ScrollView scrolling by wheel or drag (DadosD's About page fits the window, so nothing scrolls);
 - Tab focus traversal, `startActivityForResult`/`onActivityResult`, `ACTION_VIEW` of a URL;
 - Cmd-V/C/X in an EditText;
-- vector drawables drawing empty, `<include>`, `<merge>` and `android:theme` on a view.
+- `<include>`, `<merge>` and `android:theme` on a view. (Vector drawables now draw: the test app shows one, and Mindful scale's radio circles are vectors.)
 
 ### Not done yet
 
-These are the next things a plain-widget app is likely to hit:
+These are the next things a plain-widget app is likely to hit (J4 step 1
+since added dialogs, ListView, compound drawables, vector drawables, the
+animation classes and SharedPreferences):
 - text selection, IME composition and the soft keyboard's editor info;
-- spans (links show as plain text);
-- ellipsis, compound drawables;
-- ListView/GridView/Spinner and adapters;
-- menus and the options menu;
-- dialogs;
-- vector drawables;
-- animations and ViewPropertyAnimator;
-- SharedPreferences, SQLite, notifications, services and receivers.
+- drawing spans (they are kept, but drawn as plain text);
+- GridView, Spinner, the options menu;
+- SQLite, real notifications, services and receivers beyond in-process calls.
 
 Window sizes are fixed at 480x800 dp. The window can be resized and the app
 reflows, but there is no configuration change or rotation model.
@@ -324,7 +411,7 @@ classes.dex ──► ART (AOSP, built for darwin-arm64)
 | J1 | ART runs `HelloWorld.dex` on darwin-arm64 and prints | done |
 | J2 | An Activity with one TextView renders in a Mac window | done |
 | J3 | A real F-Droid app (plain widgets) runs; touch, keyboard, drawables, themes, Intents | done |
-| J4 | AndroidX/AppCompat apps: a ladder of real F-Droid apps | next |
+| J4 | AndroidX/AppCompat apps: a ladder of real F-Droid apps | step 1 done (AppCompat activities); Fragments, RecyclerView next |
 
 ## Known hard parts
 
