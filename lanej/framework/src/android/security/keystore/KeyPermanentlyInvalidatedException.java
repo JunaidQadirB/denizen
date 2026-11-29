@@ -1,0 +1,9 @@
+package android.security.keystore;
+
+import java.security.InvalidKeyException;
+
+/** A key can no longer be used (its authentication was reset). */
+public class KeyPermanentlyInvalidatedException extends InvalidKeyException {
+    public KeyPermanentlyInvalidatedException() { super("Key permanently invalidated"); }
+    public KeyPermanentlyInvalidatedException(String message) { super(message); }
+}

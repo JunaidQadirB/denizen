@@ -26,7 +26,8 @@ public final class PendingIntent {
 
     private final Context mContext;
     private final Intent mIntent;
-    private final int mKind;  // 0 activity, 1 broadcast, 2 service
+    private final int mKind;  // 0 activity, 1 broadcast, 2 service, 3 activities (a task stack)
+    private Intent[] mIntents;  // kind 3: every activity, the last on top
     private final int mRequestCode;
 
     private PendingIntent(Context context, Intent intent, int kind, int requestCode) {
@@ -42,6 +43,18 @@ public final class PendingIntent {
 
     public static PendingIntent getActivity(Context context, int requestCode, Intent intent, int flags, Bundle options) {
         return getActivity(context, requestCode, intent, flags);
+    }
+
+    /** A task stack: sending starts every activity, the last on top. */
+    public static PendingIntent getActivities(Context context, int requestCode, Intent[] intents, int flags) {
+        PendingIntent p = new PendingIntent(context, intents[intents.length - 1], 3, requestCode);
+        p.mIntents = new Intent[intents.length];
+        for (int i = 0; i < intents.length; i++) p.mIntents[i] = new Intent(intents[i]);
+        return p;
+    }
+
+    public static PendingIntent getActivities(Context context, int requestCode, Intent[] intents, int flags, Bundle options) {
+        return getActivities(context, requestCode, intents, flags);
     }
 
     public static PendingIntent getBroadcast(Context context, int requestCode, Intent intent, int flags) {
@@ -60,6 +73,7 @@ public final class PendingIntent {
         switch (mKind) {
             case 0: mContext.startActivity(mIntent); break;
             case 1: mContext.sendBroadcast(mIntent); break;
+            case 3: mContext.startActivities(mIntents); break;
             default: mContext.startService(mIntent); break;
         }
     }

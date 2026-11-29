@@ -966,10 +966,25 @@ and draws a first frame. What that took:
   trap in WebKit's own initialisation); the cookie natives hand their WebKit work to the main
   thread.
 
-Next on its path: TaskStackBuilder, AndroidKeyStore (its autofill storage keys), and what its
-browser activity's views need; the widgets it extends that are still missing (AutoCompleteTextView,
-GridView, SeekBar, RatingBar, GridLayout, ToggleButton, CursorAdapter, Filter) get real
-implementations when a screen inflates them.
+- **Android Keystore**: an "AndroidKeyStore" provider (KeyStore and AES/HMAC KeyGenerators taking
+  KeyGenParameterSpec), registered in libcore's first free provider slot by property (adding it
+  with `Security.addProvider` would build every provider at startup). Keys live in one file in
+  the app's data directory, mode 0600: unlike Android, they are not in secure hardware and their
+  bytes are readable by the app. StrongBox requests fail as on devices without one (androidx's
+  MasterKey then retries without it).
+
+**Where it stops: native code.** With TaskStackBuilder and the keystore in, DuckDuckGo's browser
+starts its omnibar and calls `System.loadLibrary("url_predictor")`. The APK ships ten Android
+native libraries (`lib/arm64-v8a`: url_predictor, sqlcipher, ddgcrypto, https-bloom-lib, netguard,
+wg-go, crashpad, crashkit and two small androidx/DataStore helpers). They are Linux ELF objects
+built against bionic, and lane J runs an app's Java and Kotlin code only, so DuckDuckGo cannot
+reach its first page here as it is. The crash alert says so: "This app uses Android native code
+(liburl_predictor.so), which apk-on-mac cannot run yet." Getting further would take macOS builds
+of those libraries with the same JNI entry points (DuckDuckGo is open source), a per-app effort.
+
+The widgets DuckDuckGo extends that are still missing (AutoCompleteTextView, GridView, SeekBar,
+RatingBar, GridLayout, ToggleButton, CursorAdapter, Filter) get real implementations when a
+screen that runs inflates them.
 
 ## Known hard parts
 

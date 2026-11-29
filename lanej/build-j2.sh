@@ -341,7 +341,7 @@ down:310,232;wait:80;wsnap:$proof/hello-2-pressed.png;up:310,232;wait:400;\
 wsnap:$proof/hello-3-second.png;key:back;wait:300;wsnap:$proof/hello-4-after.png;\
 click:310,232;wait:300;click:240,449;wait:300;quit"
   expect_log "$work/hello-run.err" \
-    "resumed work.aom.hello.MainActivity" "J4 selftest: 64 checks passed" "J4 background selftest: 19 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
+    "resumed work.aom.hello.MainActivity" "J4 selftest: 64 checks passed" "J4 background selftest: 24 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
     "next clicked" "resumed work.aom.hello.SecondActivity" "destroyed work.aom.hello.SecondActivity" \
     "back button clicked" "destroyed work.aom.hello.MainActivity"
   [[ "$(grep -c 'resumed work.aom.hello.SecondActivity' "$work/hello-run.err")" == 2 ]] \

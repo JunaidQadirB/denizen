@@ -145,6 +145,11 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
             java.security.Security.setProperty("ssl.ServerSocketFactory.provider",
                     "com.android.internal.net.TlsUnavailableServerSocketFactory");
         }
+        // The Android Keystore provider in the first free slot, by property: Security.addProvider
+        // would build every provider in the list, BouncyCastle included, at startup.
+        int slot = 1;
+        while (java.security.Security.getProperty("security.provider." + slot) != null) slot++;
+        java.security.Security.setProperty("security.provider." + slot, "com.android.internal.keystore.AndroidKeyStoreProvider");
         if (BOUNCY_CASTLE.equals(java.security.Security.getProperty("security.provider.2"))
                 && HARMONY_CRYPTO.equals(java.security.Security.getProperty("security.provider.4"))) {
             java.security.Security.setProperty("security.provider.2", HARMONY_CRYPTO);
@@ -191,6 +196,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         metrics.xdpi = metrics.ydpi = metrics.densityDpi;
         metrics.widthPixels = Math.round(WINDOW_WIDTH_DP * scale);
         metrics.heightPixels = Math.round(WINDOW_HEIGHT_DP * scale);
+        sApkPath = args[0];
         AssetManager assets = new AssetManager(args[2], args[0]);
         assets.setConfiguration(metrics.densityDpi, Build.VERSION.SDK_INT, WINDOW_WIDTH_DP,
                 WINDOW_HEIGHT_DP);
@@ -936,12 +942,38 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
     }
 
     /** "Outer: message", plus the innermost cause when there is one (as the native side does). */
+    private static String sApkPath;  // the running APK (main's first argument)
+
     private static String describe(Throwable e) {
         Throwable root = e;
         for (int depth = 0; depth < 16 && root.getCause() != null && root.getCause() != root; depth++) {
             root = root.getCause();
         }
-        return root == e ? e.toString() : e + "\nCaused by: " + root;
+        String text = root == e ? e.toString() : e + "\nCaused by: " + root;
+        String nativeLib = shippedNativeLibrary(root);
+        return nativeLib == null ? text
+                : "This app uses Android native code (" + nativeLib + "), which apk-on-mac cannot run yet.\n" + text;
+    }
+
+    /**
+     * For an UnsatisfiedLinkError naming a library the APK ships (lib/<abi>/libX.so): that file
+     * name. Lane J runs an app's Java and Kotlin code; Android native libraries do not load here.
+     */
+    private static String shippedNativeLibrary(Throwable t) {
+        if (!(t instanceof UnsatisfiedLinkError) || t.getMessage() == null || sApkPath == null) return null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"lib([^\"/]+?)\\.(?:dylib|so)\"").matcher(t.getMessage());
+        if (!m.find()) return null;
+        String file = "lib" + m.group(1) + ".so";
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(sApkPath)) {
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                String name = entries.nextElement().getName();
+                if (name.startsWith("lib/") && name.endsWith("/" + file)) return file;
+            }
+        } catch (java.io.IOException ignored) {
+            // an unreadable APK: report the error as it is
+        }
+        return null;
     }
 
     private static native void nativeOpenUrl(String url);

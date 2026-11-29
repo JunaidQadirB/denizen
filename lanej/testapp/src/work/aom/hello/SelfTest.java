@@ -94,6 +94,7 @@ final class SelfTest {
             b.sqlite();
             b.handlerThread();
             b.crypto();
+            b.keystore();
             if (b.failures.isEmpty()) {
                 Log.i(TAG, "J4 background selftest: " + b.checks + " checks passed");
             } else {
@@ -194,6 +195,44 @@ final class SelfTest {
             check("tls unavailable says so", tlsError != null && tlsError.contains("TLS is not available"));
         } catch (Exception e) {
             check("crypto: " + e, false);
+        }
+    }
+
+    /** The Android Keystore: a generated AES key is stored, read back, used and deleted. */
+    private void keystore() {
+        String alias = "selftest-key";
+        try {
+            javax.crypto.KeyGenerator generator = javax.crypto.KeyGenerator.getInstance("AES", "AndroidKeyStore");
+            generator.init(new android.security.keystore.KeyGenParameterSpec.Builder(alias,
+                    android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256).build());
+            generator.generateKey();
+            java.security.KeyStore store = java.security.KeyStore.getInstance("AndroidKeyStore");
+            store.load(null);
+            check("keystore holds the generated key", store.containsAlias(alias));
+            java.security.Key key = store.getKey(alias, null);
+            javax.crypto.Cipher enc = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            enc.init(javax.crypto.Cipher.ENCRYPT_MODE, key);
+            byte[] sealed = enc.doFinal("kept".getBytes("UTF-8"));
+            javax.crypto.Cipher dec = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            dec.init(javax.crypto.Cipher.DECRYPT_MODE, key, new javax.crypto.spec.GCMParameterSpec(128, enc.getIV()));
+            equal("keystore key round trip", "kept", new String(dec.doFinal(sealed), "UTF-8"));
+            equal("keystore key size", 32, key.getEncoded().length);
+            store.deleteEntry(alias);
+            check("keystore deletes", !store.containsAlias(alias));
+            boolean strongBoxRefused = false;
+            try {
+                generator.init(new android.security.keystore.KeyGenParameterSpec.Builder(alias + "-sb",
+                        android.security.keystore.KeyProperties.PURPOSE_ENCRYPT).setIsStrongBoxBacked(true).build());
+                generator.generateKey();
+            } catch (android.security.keystore.StrongBoxUnavailableException e) {
+                strongBoxRefused = true;
+            }
+            check("keystore has no StrongBox", strongBoxRefused);
+        } catch (Exception e) {
+            check("keystore: " + e, false);
         }
     }
 
