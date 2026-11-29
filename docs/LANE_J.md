@@ -5,9 +5,10 @@ Status:
 - **J2 done:** an APK's Activity inflates a layout and draws a TextView in a Mac window, as one native process.
 - **J3 done:** an unmodified F-Droid APK (DadosD) runs: mouse clicks, Toasts, a second Activity and Back. Our test app adds typing into an EditText, OnTouchListener, `layout_weight`, shape drawables and an Intent extra.
 - **J4 step 1 done:** an unmodified F-Droid AppCompat app (Mindful Attention Awareness Scale) runs end to end: AppCompatActivity, its Toolbar, radio buttons, a gradient progress bar, two AppCompat AlertDialogs and Back.
-- **Next:** J4 step 2 (Fragments), then step 3 (RecyclerView). The sizing is at the end of this page.
+- **J4 step 2 done:** an unmodified F-Droid app built on AndroidX Fragments (BmiCalc) runs: two `<fragment>` tags, one replaced at run time, in a ConstraintLayout with a CalendarView, Spinners, a TableLayout, the overflow menu and Up navigation.
+- **Next:** J4 step 3 (RecyclerView). The sizing is at the end of this page.
 
-**Budgets, per app** (enforced by `lanej/build-j2.sh` on all three APKs):
+**Budgets, per app** (enforced by `lanej/build-j2.sh` on all four APKs):
 - peak memory footprint under 60 MB (the number Activity Monitor shows);
 - first frame under 300 ms after exec (median of 3 warm launches);
 - idle CPU under 1%;
@@ -20,6 +21,79 @@ lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone      # framework, resources
 out-macos/bin/aom-art app.apk                              # or: aom run app.apk
 aom install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
 ```
+
+## J4 step 2: Fragments
+
+![BmiCalc: start, after Calculate, the units drop-down, metric (the height fragment replaced), the overflow menu, About, after Up](images/lane-j4-bmicalc-sequence.png)
+
+That is **BmiCalc** 1.0 (`com.ei.bmicalc_1.apk`) as F-Droid serves it; the
+build checks its SHA-256 against F-Droid's index. I scanned the F-Droid
+AppCompat APKs for app classes that extend AndroidX `Fragment` (`dexdump`,
+not resource names, since every AppCompat app ships the fragment library).
+BmiCalc is the smallest non-minified one without RecyclerView or Material
+Components whose UI does not depend on audio, sensors or a server:
+- 1.9 MB, targetSdk 28, AndroidX AppCompat, Fragment and ConstraintLayout;
+- its main screen is a ScrollView holding a ConstraintLayout with two `<fragment>` tags: a TableFragment (a TableLayout of saved results) and the height entry, whose fragment is swapped between imperial (ft and in) and metric (cm) when the units Spinner changes;
+- a CalendarView, two Spinners with `android:entries`, an options menu in the Toolbar's overflow, and an About activity with an Up arrow.
+
+The seven frames come from the build test's scripted input:
+1. the start screen, today selected;
+2. after picking the 17th, typing 5 ft 9 in and 70 kg and **Calculate**: a row (Nov 17, 70, 22.79, Healthy weight) joins the table fragment;
+3. the units Spinner's drop-down, a popup with an elevation shadow;
+4. **metric** picked: the height fragment is replaced and shows 175 cm, converted from 5 ft 9 in;
+5. the overflow menu;
+6. **About BmiCalc**, with the Toolbar's Up arrow (a vector drawable);
+7. after Up, back on the main screen. A Back then leaves the app.
+
+The test also checks the log for both activities and no uncaught exception,
+and that frames 1 to 5 each differ from the one before.
+
+**Numbers** (one full `build-j2.sh` run after step 2; all four apps):
+
+| | BmiCalc | Mindful scale | hello.apk | DadosD | budget |
+|---|---|---|---|---|---|
+| First frame after exec, median of 3 warm | 277 ms | 230 ms | 226 ms | 214 ms | 300 ms |
+| Peak footprint, scripted run with window captures | 55.6 MB (7 captures) | 54.4 MB (6) | 46.1 MB | 43.9 MB | 60 MB |
+| Peak footprint, the BmiCalc run without captures | 53.0 MB | | | | 60 MB |
+| CPU from 2 s to 5 s after launch | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.03 s |
+| Processes | 1 | 1 | 1 | 1 | 1 |
+| Runtime on disk | 62 MB | | | | 100 MB |
+
+All four pass, but BmiCalc is close on two budgets: 23 ms under the first
+frame budget and 4-5 MB under the footprint budget. Its dex (2.7 MB, not
+minified) is four times Mindful's, and every class is verified at startup because ART runs without
+a boot image or compiled app code. Mindful's footprint rose about 1 MB with
+step 2's elevation shadows. Two levers I tried did not pay off: marking the
+idle IOSurface back buffer purgeable made the window server hold more
+buffers (peak went up to 58 MB, so I took it out), and
+`-XX:HeapTargetUtilization=0.75` moved the peak by less than run-to-run noise.
+The lever with real room is compiling or at least verifying the app's dex
+once at install, so launches skip verification.
+
+### What step 2 needed
+
+Driven the same way as step 1, from what failed while the app ran.
+
+- **Fragments:** LayoutInflater now asks the Activity as its private factory after the app's factory (that is where AndroidX FragmentActivity inflates `<fragment>`), and a cloned inflater may set its own factory, which is asked before the inherited one. Without those two Android rules, fragment views could not inflate.
+- **ConstraintLayout:** `View` now calls `LayoutParams.resolveLayoutDirection` when params are set and before measuring. ConstraintLayout turns start/end into left/right there; without it every horizontal constraint was dropped and all views stacked at the left edge. ViewGroup gained `onViewAdded`/`onViewRemoved` and hierarchy listeners.
+- **Widgets:** CalendarView (drawn as a Material month view), Spinner and AbsSpinner (selection reported after layout, as Android does), PopupWindow (drop-downs and menus as panels, Back and outside touches dismiss), TableLayout/TableRow (shared column widths, stretch/shrink/collapse), more of AbsListView for AppCompat's DropDownListView.
+- **Drawables:** layer-list items with `gravity`, `width`, `height`, `start`/`end` and the layer-list's own padding and `paddingMode` (Material's spinner arrow); tint modes MULTIPLY and SRC_ATOP besides SRC_IN (AppCompat tints its popup nine-patch with MULTIPLY); outlines for shapes, colors and wrappers.
+- **Elevation shadows:** a view with elevation casts a soft shadow from its outline, drawn outside the outline. The Toolbar (4 dp), popups and menus now have shadows as on Android.
+- **Activity and OS:** Up navigation (`getParentActivityIntent`, `navigateUpTo`; the parent instance is kept, as with singleTop), `getPreferences`, `Environment` (its external storage is a directory beside the app's data, never the Mac user's home), `getResourcesForApplication`, the 3-argument `Resources` constructor.
+
+The self-test grew to 48 checks:
+- table column widths;
+- layer gravity and padding;
+- MULTIPLY tint read back from pixels;
+- factory order in cloned inflaters;
+- CalendarView dates.
+
+### Not done in step 2
+
+- **Load and Save:** they open Android's document picker through `Intent.createChooser`, which has no Mac counterpart yet (an NSOpenPanel/NSSavePanel mapping is the natural fit). The tap throws ActivityNotFoundException; the launcher logs it and the app keeps running, so the test does not tap them.
+- **Framework `<fragment>`:** `android.app.Fragment` in a `<fragment>` tag throws a clear InflateException. AndroidX fragments, the kind apps use, work.
+- **Up navigation** keeps the parent instance even when Android would recreate it (a standard launch mode with CLEAR_TOP).
+- **CalendarView** pages by its arrows only: no swipe, no year picker.
 
 ## J4 step 1: an AppCompat app
 
@@ -411,7 +485,7 @@ classes.dex ──► ART (AOSP, built for darwin-arm64)
 | J1 | ART runs `HelloWorld.dex` on darwin-arm64 and prints | done |
 | J2 | An Activity with one TextView renders in a Mac window | done |
 | J3 | A real F-Droid app (plain widgets) runs; touch, keyboard, drawables, themes, Intents | done |
-| J4 | AndroidX/AppCompat apps: a ladder of real F-Droid apps | step 1 done (AppCompat activities); Fragments, RecyclerView next |
+| J4 | AndroidX/AppCompat apps: a ladder of real F-Droid apps | steps 1 (AppCompat activities) and 2 (Fragments) done; RecyclerView next |
 
 ## Known hard parts
 
