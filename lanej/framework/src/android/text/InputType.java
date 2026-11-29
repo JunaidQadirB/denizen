@@ -1,0 +1,13 @@
+package android.text;
+
+/** android:inputType bits. */
+public interface InputType {
+    int TYPE_MASK_CLASS = 0x0000000f;
+    int TYPE_CLASS_TEXT = 0x00000001;
+    int TYPE_CLASS_NUMBER = 0x00000002;
+    int TYPE_CLASS_PHONE = 0x00000003;
+    int TYPE_TEXT_FLAG_MULTI_LINE = 0x00020000;
+    int TYPE_TEXT_VARIATION_PASSWORD = 0x00000080;
+    int TYPE_NUMBER_FLAG_DECIMAL = 0x00002000;
+    int TYPE_NUMBER_FLAG_SIGNED = 0x00001000;
+}

@@ -1,19 +1,81 @@
 package android.content.res;
 
+import android.graphics.drawable.Drawable;
+import android.util.AttributeSet;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Map;
 
-/** Access to an APK's resources. No themes or configuration qualifiers yet (lane J2). */
+/**
+ * Access to the app's and the framework's resources: values, arrays, layouts,
+ * drawables and color state lists, styled through Themes (libandroidfw's
+ * Theme and ApplyStyle do the resolution).
+ */
 public class Resources {
     /** Thrown when a resource ID does not exist. */
     public static class NotFoundException extends RuntimeException {
+        public NotFoundException() {
+            super();
+        }
+
         public NotFoundException(String name) {
             super(name);
+        }
+
+        public NotFoundException(String name, Exception cause) {
+            super(name, cause);
+        }
+    }
+
+    /** A set of attribute values applied from styles; one per Context. */
+    public final class Theme {
+        private final long nativeTheme;
+
+        Theme() {
+            nativeTheme = assets.newTheme();
+        }
+
+        public void applyStyle(int resId, boolean force) {
+            AssetManager.themeApplyStyle(nativeTheme, resId, force);
+        }
+
+        public void setTo(Theme other) {
+            AssetManager.themeCopy(nativeTheme, other.nativeTheme);
+        }
+
+        public Resources getResources() {
+            return Resources.this;
+        }
+
+        public TypedArray obtainStyledAttributes(int[] attrs) {
+            return obtainStyledAttributes(null, attrs, 0, 0);
+        }
+
+        public TypedArray obtainStyledAttributes(int resId, int[] attrs) {
+            return obtainStyledAttributes(null, attrs, 0, resId);
+        }
+
+        public TypedArray obtainStyledAttributes(AttributeSet set, int[] attrs, int defStyleAttr,
+                int defStyleRes) {
+            XmlBlock.Parser parser = set instanceof XmlBlock.Parser ? (XmlBlock.Parser) set : null;
+            int[] data = new int[attrs.length * TypedArray.STYLE_NUM_ENTRIES];
+            int[] indices = new int[attrs.length + 1];
+            AssetManager.applyStyle(nativeTheme, parser != null ? parser.nativeParser() : 0,
+                    defStyleAttr, defStyleRes, attrs, data, indices);
+            return new TypedArray(Resources.this, this, attrs, data, parser);
+        }
+
+        public boolean resolveAttribute(int resid, TypedValue outValue, boolean resolveRefs) {
+            return assets.themeGetAttribute(nativeTheme, resid, outValue, resolveRefs);
         }
     }
 
     private final AssetManager assets;
     private final DisplayMetrics metrics;
+    private final Map<Long, Drawable.ConstantState> drawableCache = new HashMap<>();
 
     /** @hide */
     public Resources(AssetManager assets, DisplayMetrics metrics) {
@@ -24,10 +86,30 @@ public class Resources {
     public final AssetManager getAssets() { return assets; }
     public DisplayMetrics getDisplayMetrics() { return metrics; }
 
+    public final Theme newTheme() {
+        return new Theme();
+    }
+
     public void getValue(int id, TypedValue outValue, boolean resolveRefs) {
         if (!assets.getResourceValue(id, outValue, resolveRefs)) {
             throw new NotFoundException("Resource ID #0x" + Integer.toHexString(id));
         }
+    }
+
+    public TypedArray obtainAttributes(AttributeSet set, int[] attrs) {
+        return obtainAttributes(null, set, attrs);
+    }
+
+    /** The element's attributes resolved against theme (or without one when theme is null). */
+    TypedArray obtainAttributes(Theme theme, AttributeSet set, int[] attrs) {
+        if (theme != null) {
+            return theme.obtainStyledAttributes(set, attrs, 0, 0);
+        }
+        XmlBlock.Parser parser = (XmlBlock.Parser) set;
+        int[] data = new int[attrs.length * TypedArray.STYLE_NUM_ENTRIES];
+        int[] indices = new int[attrs.length + 1];
+        assets.retrieveAttributes(parser.nativeParser(), attrs, data, indices);
+        return new TypedArray(this, null, attrs, data, parser);
     }
 
     public CharSequence getText(int id) {
@@ -39,6 +121,14 @@ public class Resources {
         throw new NotFoundException("String resource ID #0x" + Integer.toHexString(id));
     }
 
+    public CharSequence getText(int id, CharSequence def) {
+        TypedValue value = new TypedValue();
+        if (assets.getResourceValue(id, value, true) && value.string != null) {
+            return value.string;
+        }
+        return def;
+    }
+
     public String getString(int id) {
         return getText(id).toString();
     }
@@ -47,14 +137,68 @@ public class Resources {
         return String.format(getString(id), formatArgs);
     }
 
+    public CharSequence[] getTextArray(int id) {
+        TypedValue[] values = assets.getArrayValues(id);
+        if (values == null) {
+            throw new NotFoundException("Array resource ID #0x" + Integer.toHexString(id));
+        }
+        CharSequence[] out = new CharSequence[values.length];
+        for (int i = 0; i < values.length; i++) {
+            out[i] = values[i].coerceToString();
+        }
+        return out;
+    }
+
+    public String[] getStringArray(int id) {
+        CharSequence[] text = getTextArray(id);
+        String[] out = new String[text.length];
+        for (int i = 0; i < text.length; i++) {
+            out[i] = text[i] == null ? null : text[i].toString();
+        }
+        return out;
+    }
+
+    public int[] getIntArray(int id) {
+        TypedValue[] values = assets.getArrayValues(id);
+        if (values == null) {
+            throw new NotFoundException("Array resource ID #0x" + Integer.toHexString(id));
+        }
+        int[] out = new int[values.length];
+        for (int i = 0; i < values.length; i++) {
+            out[i] = values[i].data;
+        }
+        return out;
+    }
+
     public int getColor(int id) {
+        return getColor(id, null);
+    }
+
+    public int getColor(int id, Theme theme) {
         TypedValue value = new TypedValue();
         getValue(id, value, true);
-        if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT
-                && value.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+        if (value.type >= TypedValue.TYPE_FIRST_INT && value.type <= TypedValue.TYPE_LAST_INT) {
             return value.data;
         }
+        ColorStateList csl = loadColorStateList(value, theme);
+        if (csl != null) {
+            return csl.getDefaultColor();
+        }
         throw new NotFoundException("Color resource ID #0x" + Integer.toHexString(id));
+    }
+
+    public ColorStateList getColorStateList(int id) {
+        return getColorStateList(id, null);
+    }
+
+    public ColorStateList getColorStateList(int id, Theme theme) {
+        TypedValue value = new TypedValue();
+        getValue(id, value, true);
+        ColorStateList csl = loadColorStateList(value, theme);
+        if (csl == null) {
+            throw new NotFoundException("Color resource ID #0x" + Integer.toHexString(id));
+        }
+        return csl;
     }
 
     public float getDimension(int id) {
@@ -75,6 +219,10 @@ public class Resources {
         throw new NotFoundException("Dimension resource ID #0x" + Integer.toHexString(id));
     }
 
+    public int getDimensionPixelOffset(int id) {
+        return (int) getDimension(id);
+    }
+
     public int getInteger(int id) {
         TypedValue value = new TypedValue();
         getValue(id, value, true);
@@ -88,8 +236,44 @@ public class Resources {
         return getInteger(id) != 0;
     }
 
+    public Drawable getDrawable(int id) {
+        return getDrawable(id, null);
+    }
+
+    public Drawable getDrawable(int id, Theme theme) {
+        TypedValue value = new TypedValue();
+        getValue(id, value, true);
+        Drawable d = loadDrawable(value, theme);
+        if (d == null) {
+            throw new NotFoundException("Drawable resource ID #0x" + Integer.toHexString(id));
+        }
+        return d;
+    }
+
     public int getIdentifier(String name, String defType, String defPackage) {
         return assets.getResourceIdentifier(name, defType, defPackage);
+    }
+
+    public String getResourceName(int resid) {
+        String name = assets.getResourceName(resid);
+        if (name == null) {
+            throw new NotFoundException("Unable to find resource ID #0x" + Integer.toHexString(resid));
+        }
+        return name;
+    }
+
+    public String getResourceEntryName(int resid) {
+        String name = getResourceName(resid);
+        return name.substring(name.lastIndexOf('/') + 1);
+    }
+
+    public InputStream openRawResource(int id) {
+        TypedValue value = new TypedValue();
+        getValue(id, value, true);
+        if (value.type != TypedValue.TYPE_STRING || value.string == null) {
+            throw new NotFoundException("Raw resource ID #0x" + Integer.toHexString(id));
+        }
+        return new ByteArrayInputStream(assets.readFile(value.assetCookie, value.string.toString()));
     }
 
     /** Opens the compiled XML of a layout (or xml) resource. */
@@ -99,35 +283,71 @@ public class Resources {
         if (value.type != TypedValue.TYPE_STRING || value.string == null) {
             throw new NotFoundException("Layout resource ID #0x" + Integer.toHexString(id));
         }
-        return assets.openXmlResourceParser(value.string.toString());
+        return assets.openXmlBlock(value.assetCookie, value.string.toString());
     }
 
     public XmlResourceParser getXml(int id) {
         return getLayout(id);
     }
 
-    /**
-     * @hide Resolves an attribute of a compiled-XML element: references are
-     * followed; false when the element does not have the attribute.
-     */
-    public boolean resolveAttribute(XmlResourceParser parser, int attrResId, TypedValue out) {
-        if (!(parser instanceof XmlBlock.Parser)) {
-            return false;
+    public XmlResourceParser getAnimation(int id) {
+        return getLayout(id);
+    }
+
+    // ---- loading of file-backed values (drawables, color state lists)
+
+    /** @hide A drawable from a resolved value: a color or a file (.xml / .png). */
+    public Drawable loadDrawable(TypedValue value, Theme theme) {
+        if (value.type >= TypedValue.TYPE_FIRST_COLOR_INT
+                && value.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+            return new android.graphics.drawable.ColorDrawable(value.data);
         }
-        XmlBlock.Parser p = (XmlBlock.Parser) parser;
-        int index = p.indexOfAttr(attrResId);
-        if (index < 0) {
-            return false;
+        if (value.type != TypedValue.TYPE_STRING || value.string == null) {
+            return null;
         }
-        out.type = p.getAttributeDataType(index);
-        out.data = p.getAttributeData(index);
-        out.string = p.getAttributeRawString(index);
-        out.resourceId = 0;
-        if (out.type == TypedValue.TYPE_REFERENCE && out.data != 0) {
-            int ref = out.data;
-            getValue(ref, out, true);
-            out.resourceId = ref;
+        String file = value.string.toString();
+        try {
+            if (file.endsWith(".xml")) {
+                XmlResourceParser parser = assets.openXmlBlock(value.assetCookie, file);
+                try {
+                    return Drawable.createFromXml(this, parser, theme);
+                } finally {
+                    parser.close();
+                }
+            }
+            long key = ((long) value.assetCookie << 32) | (value.resourceId & 0xffffffffL);
+            Drawable.ConstantState cached = value.resourceId != 0 ? drawableCache.get(key) : null;
+            if (cached != null) {
+                return cached.newDrawable(this);
+            }
+            byte[] bytes = assets.readFile(value.assetCookie, file);
+            Drawable d = Drawable.createFromImageBytes(this, bytes, value.density);
+            if (d != null && value.resourceId != 0 && d.getConstantState() != null) {
+                drawableCache.put(key, d.getConstantState());
+            }
+            return d;
+        } catch (Exception e) {
+            throw new NotFoundException("File " + file + " from drawable resource ID #0x"
+                    + Integer.toHexString(value.resourceId), e);
         }
-        return true;
+    }
+
+    /** @hide A color state list from a resolved value: a color or a <selector> file. */
+    public ColorStateList loadColorStateList(TypedValue value, Theme theme) {
+        if (value.type >= TypedValue.TYPE_FIRST_INT && value.type <= TypedValue.TYPE_LAST_INT) {
+            return ColorStateList.valueOf(value.data);
+        }
+        if (value.type != TypedValue.TYPE_STRING || value.string == null
+                || !value.string.toString().endsWith(".xml")) {
+            return null;
+        }
+        XmlResourceParser parser = assets.openXmlBlock(value.assetCookie, value.string.toString());
+        try {
+            return ColorStateList.inflate(this, parser, theme);
+        } catch (Exception e) {
+            throw new NotFoundException("Color state list " + value.string, e);
+        } finally {
+            parser.close();
+        }
     }
 }

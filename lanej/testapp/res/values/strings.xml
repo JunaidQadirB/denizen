@@ -2,4 +2,11 @@
 <resources>
     <string name="app_name">Hello ART</string>
     <string name="title">Hello from an Android Activity</string>
+    <string name="name_hint">Your name</string>
+    <string name="greet">Greet</string>
+    <string name="next">Next screen</string>
+    <string name="greeting">Hello, %1$s!</string>
+    <string name="touch_hint">Drag here (OnTouchListener)</string>
+    <string name="second_title">Second screen</string>
+    <string name="back">Back</string>
 </resources>

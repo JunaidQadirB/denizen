@@ -16,7 +16,16 @@ public class Paint {
         public float leading;
     }
 
+    /** How shapes are drawn. */
+    public enum Style { FILL, STROKE, FILL_AND_STROKE }
+
+    /** Horizontal text alignment relative to the drawText x. */
+    public enum Align { LEFT, CENTER, RIGHT }
+
     private int color = Color.BLACK;
+    private Style style = Style.FILL;
+    private float strokeWidth = 0f;
+    private Align textAlign = Align.LEFT;
     private float textSize = 12f;
     private Typeface typeface = Typeface.DEFAULT;
     private int flags;
@@ -28,6 +37,28 @@ public class Paint {
     }
 
     public void setColor(int color) { this.color = color; }
+    public void setAlpha(int a) { color = (color & 0x00FFFFFF) | ((a & 0xff) << 24); }
+    public int getAlpha() { return color >>> 24; }
+    public void setStyle(Style style) { this.style = style; }
+    public Style getStyle() { return style; }
+    public void setStrokeWidth(float width) { strokeWidth = width; }
+    public float getStrokeWidth() { return strokeWidth; }
+    public void setTextAlign(Align align) { textAlign = align; }
+    public Align getTextAlign() { return textAlign; }
+
+    public Paint(Paint other) {
+        set(other);
+    }
+
+    public void set(Paint other) {
+        color = other.color;
+        style = other.style;
+        strokeWidth = other.strokeWidth;
+        textAlign = other.textAlign;
+        textSize = other.textSize;
+        typeface = other.typeface;
+        flags = other.flags;
+    }
     public int getColor() { return color; }
     public void setTextSize(float textSize) { this.textSize = textSize; }
     public float getTextSize() { return textSize; }
@@ -41,10 +72,10 @@ public class Paint {
 
     public Typeface getTypeface() { return typeface; }
 
-    int getTypefaceStyle() { return typeface.getStyle(); }
+    int getTypefaceStyle() { return typeface.nativeKey(); }
 
     public float measureText(String text) {
-        return nativeMeasureText(text, textSize, typeface.getStyle());
+        return nativeMeasureText(text, textSize, typeface.nativeKey());
     }
 
     public float measureText(CharSequence text, int start, int end) {
@@ -53,7 +84,7 @@ public class Paint {
 
     public float getFontMetrics(FontMetrics metrics) {
         float[] m = new float[3];
-        nativeGetFontMetrics(textSize, typeface.getStyle(), m);
+        nativeGetFontMetrics(textSize, typeface.nativeKey(), m);
         if (metrics != null) {
             metrics.ascent = m[0];
             metrics.descent = m[1];

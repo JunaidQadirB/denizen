@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the lane J2 test APK with the Android SDK: aapt2 (resources, manifest),
+# Build the lane J test APK with the Android SDK: aapt2 (resources, manifest),
 # javac against android.jar, d8, zipalign, apksigner (a throwaway debug key).
 #
 #   lanej/testapp/build-apk.sh <out-dir>     -> <out-dir>/hello.apk

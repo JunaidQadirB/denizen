@@ -45,6 +45,11 @@ public class TypedValue {
     public int data;
     public int assetCookie;
     public int resourceId;
+    /** Density of the configuration the value came from (dpi; 0 = default, 0xffff = none). */
+    public int density;
+
+    public static final int DENSITY_DEFAULT = 0;
+    public static final int DENSITY_NONE = 0xffff;
 
     public static float complexToFloat(int complex) {
         return (complex & (COMPLEX_MANTISSA_MASK << COMPLEX_MANTISSA_SHIFT))

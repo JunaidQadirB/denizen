@@ -51,6 +51,24 @@ public final class Looper {
         }
     }
 
+    synchronized void removeMessages(Handler handler, int what) {
+        for (int i = queue.size() - 1; i >= 0; i--) {
+            Message m = queue.get(i);
+            if (m.target == handler && m.callback == null && m.what == what) {
+                queue.remove(i);
+            }
+        }
+    }
+
+    synchronized boolean hasMessages(Handler handler, int what) {
+        for (Message m : queue) {
+            if (m.target == handler && m.callback == null && m.what == what) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** @hide Runs every due message; called by the launcher on the main thread. */
     public static void dispatch() {
         MAIN.dispatchDue();

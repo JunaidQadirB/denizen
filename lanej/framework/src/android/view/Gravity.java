@@ -1,15 +1,103 @@
 package android.view;
 
-/** Gravity constants (layout gravity is not applied yet, lane J2). */
+import android.graphics.Rect;
+
+/** Gravity constants and placement, as Android's (left-to-right only: START is LEFT). */
 public class Gravity {
     public static final int NO_GRAVITY = 0x0000;
-    public static final int LEFT = 0x03;
-    public static final int RIGHT = 0x05;
-    public static final int TOP = 0x30;
-    public static final int BOTTOM = 0x50;
-    public static final int CENTER_VERTICAL = 0x10;
-    public static final int CENTER_HORIZONTAL = 0x01;
-    public static final int CENTER = 0x11;
-    public static final int START = 0x00800003;
-    public static final int END = 0x00800005;
+    public static final int AXIS_SPECIFIED = 0x0001;
+    public static final int AXIS_PULL_BEFORE = 0x0002;
+    public static final int AXIS_PULL_AFTER = 0x0004;
+    public static final int AXIS_CLIP = 0x0008;
+    public static final int AXIS_X_SHIFT = 0;
+    public static final int AXIS_Y_SHIFT = 4;
+    public static final int TOP = (AXIS_PULL_BEFORE | AXIS_SPECIFIED) << AXIS_Y_SHIFT;
+    public static final int BOTTOM = (AXIS_PULL_AFTER | AXIS_SPECIFIED) << AXIS_Y_SHIFT;
+    public static final int LEFT = (AXIS_PULL_BEFORE | AXIS_SPECIFIED) << AXIS_X_SHIFT;
+    public static final int RIGHT = (AXIS_PULL_AFTER | AXIS_SPECIFIED) << AXIS_X_SHIFT;
+    public static final int CENTER_VERTICAL = AXIS_SPECIFIED << AXIS_Y_SHIFT;
+    public static final int FILL_VERTICAL = TOP | BOTTOM;
+    public static final int CENTER_HORIZONTAL = AXIS_SPECIFIED << AXIS_X_SHIFT;
+    public static final int FILL_HORIZONTAL = LEFT | RIGHT;
+    public static final int CENTER = CENTER_VERTICAL | CENTER_HORIZONTAL;
+    public static final int FILL = FILL_VERTICAL | FILL_HORIZONTAL;
+    public static final int CLIP_VERTICAL = AXIS_CLIP << AXIS_Y_SHIFT;
+    public static final int CLIP_HORIZONTAL = AXIS_CLIP << AXIS_X_SHIFT;
+    public static final int RELATIVE_LAYOUT_DIRECTION = 0x00800000;
+    public static final int HORIZONTAL_GRAVITY_MASK = (AXIS_SPECIFIED | AXIS_PULL_BEFORE | AXIS_PULL_AFTER) << AXIS_X_SHIFT;
+    public static final int VERTICAL_GRAVITY_MASK = (AXIS_SPECIFIED | AXIS_PULL_BEFORE | AXIS_PULL_AFTER) << AXIS_Y_SHIFT;
+    public static final int DISPLAY_CLIP_VERTICAL = 0x10000000;
+    public static final int DISPLAY_CLIP_HORIZONTAL = 0x01000000;
+    public static final int START = RELATIVE_LAYOUT_DIRECTION | LEFT;
+    public static final int END = RELATIVE_LAYOUT_DIRECTION | RIGHT;
+    public static final int RELATIVE_HORIZONTAL_GRAVITY_MASK = START | END;
+
+    /** START/END become LEFT/RIGHT (left-to-right layout). */
+    public static int getAbsoluteGravity(int gravity, int layoutDirection) {
+        return gravity & ~RELATIVE_LAYOUT_DIRECTION;
+    }
+
+    /** Places a w x h box inside container by gravity, writing outRect. */
+    public static void apply(int gravity, int w, int h, Rect container, Rect outRect) {
+        apply(gravity, w, h, container, 0, 0, outRect);
+    }
+
+    public static void apply(int gravity, int w, int h, Rect container, int xAdj, int yAdj,
+            Rect outRect) {
+        gravity = getAbsoluteGravity(gravity, 0);
+        switch (gravity & ((AXIS_PULL_BEFORE | AXIS_PULL_AFTER) << AXIS_X_SHIFT)) {
+            case 0:
+                outRect.left = container.left + ((container.right - container.left - w) / 2) + xAdj;
+                outRect.right = outRect.left + w;
+                break;
+            case AXIS_PULL_BEFORE << AXIS_X_SHIFT:
+                outRect.left = container.left + xAdj;
+                outRect.right = outRect.left + w;
+                break;
+            case AXIS_PULL_AFTER << AXIS_X_SHIFT:
+                outRect.right = container.right - xAdj;
+                outRect.left = outRect.right - w;
+                break;
+            default:
+                outRect.left = container.left + xAdj;
+                outRect.right = container.right + xAdj;
+                break;
+        }
+        switch (gravity & ((AXIS_PULL_BEFORE | AXIS_PULL_AFTER) << AXIS_Y_SHIFT)) {
+            case 0:
+                outRect.top = container.top + ((container.bottom - container.top - h) / 2) + yAdj;
+                outRect.bottom = outRect.top + h;
+                break;
+            case AXIS_PULL_BEFORE << AXIS_Y_SHIFT:
+                outRect.top = container.top + yAdj;
+                outRect.bottom = outRect.top + h;
+                break;
+            case AXIS_PULL_AFTER << AXIS_Y_SHIFT:
+                outRect.bottom = container.bottom - yAdj;
+                outRect.top = outRect.bottom - h;
+                break;
+            default:
+                outRect.top = container.top + yAdj;
+                outRect.bottom = container.bottom + yAdj;
+                break;
+        }
+    }
+
+    /** @hide The x offset of a w-wide box in a space-wide area, by horizontal gravity (LTR). */
+    public static int offsetX(int gravity, int space, int w) {
+        switch (getAbsoluteGravity(gravity, 0) & HORIZONTAL_GRAVITY_MASK) {
+            case CENTER_HORIZONTAL: return (space - w) / 2;
+            case RIGHT: return space - w;
+            default: return 0;
+        }
+    }
+
+    /** @hide The y offset of an h-tall box in a space-tall area, by vertical gravity. */
+    public static int offsetY(int gravity, int space, int h) {
+        switch (gravity & VERTICAL_GRAVITY_MASK) {
+            case CENTER_VERTICAL: return (space - h) / 2;
+            case BOTTOM: return space - h;
+            default: return 0;
+        }
+    }
 }

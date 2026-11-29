@@ -21,12 +21,13 @@ final class XmlBlock {
     private static final int RES_TEXT = 0x104;
 
     static final String ANDROID_NS = "http://schemas.android.com/apk/res/android";
+    static final String RES_AUTO_NS = "http://schemas.android.com/apk/res-auto";
 
     private XmlBlock() {}
 
     /** Opens a compiled XML file of the APK; null if it does not exist. */
-    static Parser open(AssetManager assets, String path) {
-        long tree = nativeOpenXmlTree(assets.nativePtr(), path);
+    static Parser open(AssetManager assets, int cookie, String path) {
+        long tree = nativeOpenXmlTree(assets.nativePtr(), cookie, path);
         if (tree == 0) {
             return null;
         }
@@ -242,7 +243,7 @@ final class XmlBlock {
         @Override
         public String getAttributeNamespace(int index) {
             int res = getAttributeNameResource(index);
-            return (res >>> 24) == 0x01 ? ANDROID_NS : "";
+            return (res >>> 24) == 0x01 ? ANDROID_NS : res != 0 ? RES_AUTO_NS : "";
         }
 
         @Override public String getAttributePrefix(int index) { return null; }
@@ -330,23 +331,93 @@ final class XmlBlock {
         }
 
         @Override
+        public int getAttributeResourceValue(String namespace, String attribute, int defaultValue) {
+            int index = indexOf(namespace, attribute);
+            return index < 0 ? defaultValue : getAttributeResourceValue(index, defaultValue);
+        }
+
+        @Override
+        public int getAttributeIntValue(String namespace, String attribute, int defaultValue) {
+            int index = indexOf(namespace, attribute);
+            return index < 0 ? defaultValue : getAttributeIntValue(index, defaultValue);
+        }
+
+        @Override
+        public int getAttributeUnsignedIntValue(int index, int defaultValue) {
+            return getAttributeIntValue(index, defaultValue);
+        }
+
+        @Override
+        public boolean getAttributeBooleanValue(int index, boolean defaultValue) {
+            int type = getAttributeDataType(index);
+            return (type >= android.util.TypedValue.TYPE_FIRST_INT
+                    && type <= android.util.TypedValue.TYPE_LAST_INT)
+                    ? getAttributeData(index) != 0 : defaultValue;
+        }
+
+        @Override
+        public boolean getAttributeBooleanValue(String namespace, String attribute, boolean defaultValue) {
+            int index = indexOf(namespace, attribute);
+            return index < 0 ? defaultValue : getAttributeBooleanValue(index, defaultValue);
+        }
+
+        @Override
+        public float getAttributeFloatValue(int index, float defaultValue) {
+            return getAttributeDataType(index) == android.util.TypedValue.TYPE_FLOAT
+                    ? Float.intBitsToFloat(getAttributeData(index)) : defaultValue;
+        }
+
+        @Override
+        public float getAttributeFloatValue(String namespace, String attribute, float defaultValue) {
+            int index = indexOf(namespace, attribute);
+            return index < 0 ? defaultValue : getAttributeFloatValue(index, defaultValue);
+        }
+
+        /** The un-namespaced class="..." attribute (the <view class> tag). */
+        @Override
+        public String getClassAttribute() {
+            int index = indexOf("", "class");
+            return index < 0 ? null : getAttributeValue(index);
+        }
+
+        /** The style="@style/..." attribute's resource ID, or 0. */
+        @Override
+        public int getStyleAttribute() {
+            int index = indexOf("", "style");
+            return index < 0 ? 0 : getAttributeResourceValue(index, 0);
+        }
+
+        @Override
         public String getIdAttribute() {
-            int index = indexOfAttr(Attrs.ID);
+            int index = indexOfAttr(Attrs.id);
             return index < 0 ? null : getAttributeValue(index);
         }
 
         @Override
         public int getIdAttributeResourceValue(int defaultValue) {
-            int index = indexOfAttr(Attrs.ID);
+            int index = indexOfAttr(Attrs.id);
             return index < 0 ? defaultValue : getAttributeResourceValue(index, defaultValue);
         }
 
         AssetManager getAssets() { return assets; }
+
+        /** The native ResXMLParser, for ApplyStyle; valid until close(). */
+        long nativeParser() {
+            checkOpen();
+            return parser;
+        }
+
+        /** A string from this document's string pool (attribute values with cookie -1). */
+        String getPooledString(int index) {
+            checkOpen();
+            return nativeGetPooledString(parser, index);
+        }
     }
 
     private static final String[] TYPES = XmlPullParser.TYPES;
 
-    private static native long nativeOpenXmlTree(long assetManager, String path);
+    private static native long nativeOpenXmlTree(long assetManager, int cookie, String path);
+    private static native String nativeGetPooledString(long parser, int index);
     private static native void nativeDestroyTree(long tree);
     private static native long nativeCreateParser(long tree);
     private static native void nativeDestroyParser(long parser);

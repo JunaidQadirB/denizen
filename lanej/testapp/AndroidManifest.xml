@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Lane J2 test app: one Activity that inflates a layout and sets a TextView. -->
+<!-- Lane J test app: J2's TextView plus J3's input, widgets, drawables, theme and Intents. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="work.aom.hello">
     <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35" />
@@ -10,5 +10,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".SecondActivity" android:label="@string/second_title" />
     </application>
 </manifest>

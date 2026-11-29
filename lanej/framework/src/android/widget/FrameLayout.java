@@ -1,23 +1,47 @@
 package android.widget;
 
 import android.content.Context;
+import android.content.res.Attrs;
+import android.content.res.TypedArray;
 import android.util.AttributeSet;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 
-/** Stacks children on top of each other at the top-left, inside the padding. */
+/**
+ * Stacks children on top of each other inside the padding, each placed by its
+ * layout_gravity (top-left by default). Like Android, a wrap_content frame
+ * re-measures match_parent children to the size it settled on.
+ */
 public class FrameLayout extends ViewGroup {
+    private static final int DEFAULT_CHILD_GRAVITY = Gravity.TOP | Gravity.START;
+    private static final int[] LP_ATTRS = sorted(Attrs.layout_gravity);
+
     public static class LayoutParams extends ViewGroup.MarginLayoutParams {
+        public static final int UNSPECIFIED_GRAVITY = -1;
+        public int gravity = UNSPECIFIED_GRAVITY;
+
         public LayoutParams(int width, int height) {
             super(width, height);
         }
 
+        public LayoutParams(int width, int height, int gravity) {
+            super(width, height);
+            this.gravity = gravity;
+        }
+
         public LayoutParams(ViewGroup.LayoutParams source) {
             super(source);
+            if (source instanceof LayoutParams) {
+                gravity = ((LayoutParams) source).gravity;
+            }
         }
 
         public LayoutParams(Context c, AttributeSet attrs) {
             super(c, attrs);
+            TypedArray a = c.obtainStyledAttributes(attrs, LP_ATTRS);
+            gravity = a.getIntAttr(Attrs.layout_gravity, UNSPECIFIED_GRAVITY);
+            a.recycle();
         }
     }
 
@@ -26,7 +50,15 @@ public class FrameLayout extends ViewGroup {
     }
 
     public FrameLayout(Context context, AttributeSet attrs) {
-        super(context, attrs);
+        this(context, attrs, 0);
+    }
+
+    public FrameLayout(Context context, AttributeSet attrs, int defStyleAttr) {
+        this(context, attrs, defStyleAttr, 0);
+    }
+
+    public FrameLayout(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
+        super(context, attrs, defStyleAttr, defStyleRes);
     }
 
     @Override
@@ -35,7 +67,7 @@ public class FrameLayout extends ViewGroup {
     }
 
     @Override
-    public ViewGroup.LayoutParams generateLayoutParams(AttributeSet attrs) {
+    public LayoutParams generateLayoutParams(AttributeSet attrs) {
         return new LayoutParams(getContext(), attrs);
     }
 
@@ -51,9 +83,12 @@ public class FrameLayout extends ViewGroup {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        boolean remeasureMatch = MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.EXACTLY
+                || MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.EXACTLY;
         int maxW = 0;
         int maxH = 0;
-        for (int i = 0; i < getChildCount(); i++) {
+        int count = getChildCount();
+        for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             if (child.getVisibility() == GONE) {
                 continue;
@@ -63,21 +98,51 @@ public class FrameLayout extends ViewGroup {
             maxW = Math.max(maxW, child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin);
             maxH = Math.max(maxH, child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin);
         }
-        setMeasuredDimension(resolveSize(maxW + mPaddingLeft + mPaddingRight, widthMeasureSpec),
-                resolveSize(maxH + mPaddingTop + mPaddingBottom, heightMeasureSpec));
+        maxW = Math.max(maxW + mPaddingLeft + mPaddingRight, getSuggestedMinimumWidth());
+        maxH = Math.max(maxH + mPaddingTop + mPaddingBottom, getSuggestedMinimumHeight());
+        setMeasuredDimension(resolveSize(maxW, widthMeasureSpec), resolveSize(maxH, heightMeasureSpec));
+        if (!remeasureMatch) {
+            return;
+        }
+        for (int i = 0; i < count; i++) {
+            View child = getChildAt(i);
+            if (child.getVisibility() == GONE) continue;
+            LayoutParams lp = (LayoutParams) child.getLayoutParams();
+            if (lp.width != LayoutParams.MATCH_PARENT && lp.height != LayoutParams.MATCH_PARENT) {
+                continue;
+            }
+            int ws = lp.width == LayoutParams.MATCH_PARENT
+                    ? MeasureSpec.makeMeasureSpec(Math.max(0, getMeasuredWidth() - mPaddingLeft
+                            - mPaddingRight - lp.leftMargin - lp.rightMargin), MeasureSpec.EXACTLY)
+                    : getChildMeasureSpec(widthMeasureSpec, mPaddingLeft + mPaddingRight
+                            + lp.leftMargin + lp.rightMargin, lp.width);
+            int hs = lp.height == LayoutParams.MATCH_PARENT
+                    ? MeasureSpec.makeMeasureSpec(Math.max(0, getMeasuredHeight() - mPaddingTop
+                            - mPaddingBottom - lp.topMargin - lp.bottomMargin), MeasureSpec.EXACTLY)
+                    : getChildMeasureSpec(heightMeasureSpec, mPaddingTop + mPaddingBottom
+                            + lp.topMargin + lp.bottomMargin, lp.height);
+            child.measure(ws, hs);
+        }
     }
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        int spaceW = r - l - mPaddingLeft - mPaddingRight;
+        int spaceH = b - t - mPaddingTop - mPaddingBottom;
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             if (child.getVisibility() == GONE) {
                 continue;
             }
             LayoutParams lp = (LayoutParams) child.getLayoutParams();
-            int cl = mPaddingLeft + lp.leftMargin;
-            int ct = mPaddingTop + lp.topMargin;
-            child.layout(cl, ct, cl + child.getMeasuredWidth(), ct + child.getMeasuredHeight());
+            int gravity = lp.gravity == LayoutParams.UNSPECIFIED_GRAVITY ? DEFAULT_CHILD_GRAVITY : lp.gravity;
+            int cw = child.getMeasuredWidth();
+            int ch = child.getMeasuredHeight();
+            int cl = mPaddingLeft + lp.leftMargin
+                    + Gravity.offsetX(gravity, spaceW - lp.leftMargin - lp.rightMargin, cw);
+            int ct = mPaddingTop + lp.topMargin
+                    + Gravity.offsetY(gravity, spaceH - lp.topMargin - lp.bottomMargin, ch);
+            child.layout(cl, ct, cl + cw, ct + ch);
         }
     }
 }

@@ -1,11 +1,18 @@
 package android.util;
 
 /**
- * Display metrics. On macOS one Android pixel is one point (the window's
- * backing store handles Retina scaling), so density is 1 and dp == px.
+ * Display metrics. On macOS one Android pixel is one backing-store pixel, so
+ * a Retina display (backing scale 2) is xhdpi: density 2, densityDpi 320, and
+ * one dp is one point. ActivityThread fills these in from the main screen.
  */
 public class DisplayMetrics {
-    public static final int DENSITY_DEFAULT = 160;
+    public static final int DENSITY_LOW = 120;
+    public static final int DENSITY_MEDIUM = 160;
+    public static final int DENSITY_DEFAULT = DENSITY_MEDIUM;
+    public static final int DENSITY_HIGH = 240;
+    public static final int DENSITY_XHIGH = 320;
+    public static final int DENSITY_XXHIGH = 480;
+    public static final int DENSITY_XXXHIGH = 640;
 
     public int widthPixels;
     public int heightPixels;
@@ -20,5 +27,15 @@ public class DisplayMetrics {
         densityDpi = DENSITY_DEFAULT;
         scaledDensity = 1f;
         xdpi = ydpi = DENSITY_DEFAULT;
+    }
+
+    public void setTo(DisplayMetrics o) {
+        widthPixels = o.widthPixels;
+        heightPixels = o.heightPixels;
+        density = o.density;
+        densityDpi = o.densityDpi;
+        scaledDensity = o.scaledDensity;
+        xdpi = o.xdpi;
+        ydpi = o.ydpi;
     }
 }

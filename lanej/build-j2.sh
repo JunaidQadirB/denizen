@@ -1,22 +1,31 @@
 #!/usr/bin/env bash
-# Lane J2: the framework jar, the aom-art launcher and the test APK, on top of
-# an ART build from art/build-macos.sh. Then runs the APK once and checks it.
+# Lane J: the framework jar, the framework resources, the aom-art launcher and
+# the test APK, on top of an ART build from art/build-macos.sh. Then runs the
+# test APK and an unmodified F-Droid APK (DadosD) through scripted mouse and
+# keyboard input, and enforces lane J's budgets on both.
 #
 #   lanej/build-j2.sh <art_standalone checkout> [--out DIR] [--build DIR] [--no-test] [--install]
 #
 # --install copies the runtime (bin/, lib/) to ~/Library/Application Support/apk-on-mac/art,
 # where `aom install` and `aom run` find aom-art (AOM_ART_ROOT overrides that path).
+# AOM_DADOSD_APK overrides where the F-Droid APK is read from (it is fetched
+# from f-droid.org and checked against its published SHA-256 when missing).
+#
+# Budgets, per app: peak memory footprint < 60 MB, first frame < 300 ms
+# (median of 3 warm launches), idle CPU < 1% (cpu time over 3 s), one process.
 #
 # Installs into the ART output tree:
-#   <out>/bin/aom-art                          launcher: aom-art <app.apk>
-#   <out>/lib/java/dex/art/aom-framework.jar   android.* (our own framework), dex
+#   <out>/bin/aom-art                              launcher: aom-art <app.apk>
+#   <out>/lib/java/dex/art/aom-framework.jar       android.* (our own framework), dex
+#   <out>/lib/java/res/aom-framework-res.apk       @android: resources (from the SDK's android.jar)
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 die() { echo "build-j2: $*" >&2; exit 1; }
 step() { echo "==> $*"; }
+trap 'echo "build-j2: failed at line $LINENO" >&2' ERR
 
-[[ $# -ge 1 ]] || { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $# -ge 1 ]] || { sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 ART_SRC="$(cd "$1" && pwd)" || die "no such directory: $1"
 shift
 lane_root="$(dirname "$ART_SRC")"
@@ -33,6 +42,12 @@ while [[ $# -gt 0 ]]; do
     *) die "unknown argument: $1" ;;
   esac
 done
+
+FOOTPRINT_BUDGET_MB=60
+FIRST_FRAME_BUDGET_MS=300
+IDLE_BUDGET_CPU_S=0.03   # over 3 s: 1%
+DADOSD_URL="https://f-droid.org/repo/com.tmendes.dadosd_4.apk"
+DADOSD_SHA256="fc5b2785dabae3b824bf309764d99441ea2365db00b664eed25d7eb9b51ad2f7"
 
 core_classes="$BUILD_DIR/java/core-oj-classes.jar:$BUILD_DIR/java/core-libart-classes.jar"
 for f in "$BUILD_DIR/java/core-oj-classes.jar" "$BUILD_DIR/java/core-libart-classes.jar" \
@@ -62,31 +77,159 @@ rm -f "$work/fw-unaligned.jar"
 "$(dirname "$d8")/zipalign" -f -p 4 "$work/fw-unaligned.jar" "$work/aom-framework.jar"
 cp "$work/aom-framework.jar" "$OUT_DIR/lib/java/dex/art/"
 
+step "framework resources: android.jar (android-35) -> aom-framework-res.apk"
+# The SDK's android.jar carries the platform's compiled framework resources
+# (resources.arsc + res/): the @android: styles, themes, drawables and colors.
+# resources.arsc stays stored so libandroidfw maps it instead of inflating
+# 17 MB; watch, car, TV and ldpi variants are never selected here and are left out.
+platform_jar="$sdk/platforms/android-35/android.jar"
+[[ -f "$platform_jar" ]] || die "missing $platform_jar (install platforms;android-35)"
+rm -rf "$work/fwres" "$work/fwres-unaligned.apk"
+mkdir -p "$work/fwres" "$OUT_DIR/lib/java/res"
+(cd "$work/fwres" \
+  && unzip -q "$platform_jar" resources.arsc AndroidManifest.xml 'res/*' \
+       -x 'res/*-ldpi*' 'res/*watch*' 'res/*-car*' 'res/*television*' \
+  && zip -q -0 -X "$work/fwres-unaligned.apk" resources.arsc \
+  && zip -q -X -r "$work/fwres-unaligned.apk" AndroidManifest.xml res)
+"$(dirname "$d8")/zipalign" -f -p 4 "$work/fwres-unaligned.apk" "$OUT_DIR/lib/java/res/aom-framework-res.apk"
+
 step "launcher: aom-art"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \
   -I"$ART_SRC/libnativehelper/include/nativehelper" -I"$ART_SRC/libandroidfw/include" \
   "$here/launcher/aom_art.mm" -o "$OUT_DIR/bin/aom-art" \
   -L"$OUT_DIR/lib/art" -lart -landroidfw -Wl,-rpath,@executable_path/../lib/art \
-  -framework AppKit -framework CoreText -framework CoreGraphics
+  -framework AppKit -framework CoreText -framework CoreGraphics -framework ImageIO -framework QuartzCore -framework IOSurface
 
 step "test app: hello.apk"
 "$here/testapp/build-apk.sh" "$work/testapp" > /dev/null
 apk="$work/testapp/hello.apk"
 
+# ---------------------------------------------------------------- test helpers
+
+proof="$work/proof"
+apps_dir="$work/test-apps-data"
+
+# aom-art with test isolation: app data under the build dir, a private clipboard.
+run_app() {
+  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 "$OUT_DIR/bin/aom-art" "$@"
+}
+
+footprint_mb() { awk '/peak memory footprint/ {printf "%.1f", $1 / 1048576}' "$1"; }
+rss_mb() { awk '/maximum resident set size/ {printf "%.1f", $1 / 1048576}' "$1"; }
+cpu_seconds() { ps -o cputime= -p "$1" | awk -F: '{ printf "%.2f", $1 * 60 + $2 }'; }
+
+# Median warm first frame of one APK, in ms (one warm-up launch first).
+first_frame_median() {
+  local app="$1" i times=()
+  AOM_QUIT_AFTER_MS=100 run_app "$app" > /dev/null 2>&1 || true
+  for i in 1 2 3; do
+    times+=("$(AOM_QUIT_AFTER_MS=100 AOM_FIRST_FRAME_LOG=1 run_app "$app" 2>&1 \
+      | sed -n 's/.*first frame \([0-9]*\) ms.*/\1/p' | head -1)")
+  done
+  printf '%s\n' "${times[@]}" | sort -n | sed -n 2p
+}
+
+# Runs one APK through a script under /usr/bin/time -l; log in $2.
+run_scripted() {
+  local app="$1" log="$2" script="$3"
+  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_SCRIPT="$script" AOM_FIRST_FRAME_LOG=1 \
+    /usr/bin/time -l "$OUT_DIR/bin/aom-art" "$app" \
+    > /dev/null 2> "$log" < /dev/null || { cat "$log"; die "aom-art exited non-zero on $app"; }
+}
+
+expect_log() {
+  local log="$1"; shift
+  local line
+  for line in "$@"; do
+    grep -qF "$line" "$log" || { cat "$log"; die "expected '$line' in $log"; }
+  done
+}
+
+# Idle: cpu time used from 2 s to 5 s after launch, and the process count.
+idle_check() {
+  local app="$1" name="$2" pid t0 t1 children
+  # The binary itself in the background (not run_app, whose subshell would be $!).
+  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_QUIT_AFTER_MS=6000 \
+    "$OUT_DIR/bin/aom-art" "$app" > /dev/null 2>&1 &
+  pid=$!
+  sleep 2
+  t0=$(cpu_seconds "$pid")
+  sleep 3
+  t1=$(cpu_seconds "$pid")
+  children=$( (pgrep -P "$pid" || true) | wc -l | tr -d ' ')  # pgrep exits 1 when there are none
+  wait "$pid" || die "$name exited non-zero in the idle test"
+  local used
+  used=$(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.2f", b - a }')
+  echo "    $name idle: ${used} s cpu from 2 s to 5 s (total ${t0} s then ${t1} s), $((children + 1)) process (budget < ${IDLE_BUDGET_CPU_S} s, 1 process)"
+  awk -v u="$used" -v b="$IDLE_BUDGET_CPU_S" 'BEGIN { exit !(u < b) }' \
+    || die "$name idle CPU over budget: ${used} s"
+  [[ "$children" == 0 ]] || die "$name started $children child processes"
+}
+
+# Footprint and first-frame budgets for one app.
+check_budgets() {
+  local name="$1" log="$2" ff="$3" fp
+  fp=$(footprint_mb "$log")
+  echo "    $name: first frame ${ff} ms (median of 3 warm), peak footprint ${fp} MB, max RSS $(rss_mb "$log") MB"
+  [[ -n "$ff" ]] || die "$name logged no first frame"
+  (( ff < FIRST_FRAME_BUDGET_MS )) || die "$name first frame ${ff} ms is over ${FIRST_FRAME_BUDGET_MS} ms"
+  awk -v f="$fp" -v b="$FOOTPRINT_BUDGET_MB" 'BEGIN { exit !(f < b) }' \
+    || die "$name peak footprint ${fp} MB is over ${FOOTPRINT_BUDGET_MB} MB"
+}
+
 if [[ "$RUN_TEST" == 1 ]]; then
-  step "test: aom-art hello.apk (window, snapshot, clean close)"
-  snap="$work/hello-window.png"
-  rm -f "$snap"
-  # Warm-up launch: the first run after a relink pays dyld and code-signature checks.
-  AOM_QUIT_AFTER_MS=100 "$OUT_DIR/bin/aom-art" "$apk" > /dev/null 2>&1 || true
-  AOM_SNAPSHOT="$snap" AOM_QUIT_AFTER_MS=800 AOM_FIRST_FRAME_LOG=1 \
-    /usr/bin/time -l "$OUT_DIR/bin/aom-art" "$apk" > "$work/run.out" 2> "$work/run.err" \
-    || { cat "$work/run.err"; die "aom-art exited non-zero"; }
-  grep -q "resumed work.aom.hello.MainActivity" "$work/run.err" || { cat "$work/run.err"; die "Activity did not resume"; }
-  grep -q "destroyed work.aom.hello.MainActivity" "$work/run.err" || { cat "$work/run.err"; die "Activity was not destroyed on close"; }
-  [[ -s "$snap" ]] || die "no window snapshot at $snap"
-  grep -E "first frame|ActivityThread|maximum resident|peak memory|real" "$work/run.err" | sed 's/^ */    /'
-  echo "    snapshot: $snap"
+  rm -rf "$proof" "$apps_dir"
+  mkdir -p "$proof"
+
+  step "test: hello.apk: click, type, touch, Intent, Back (scripted input)"
+  # Points in the 480x800 dp window: EditText, Greet, the touch pad, Next, Back.
+  run_scripted "$apk" "$work/hello-run.err" "wsnap:$proof/hello-1-before.png;\
+click:270,175;type:Ada;key:left;key:del;type:d;click:95,232;drag:100,420,300,600;\
+down:310,232;wait:80;wsnap:$proof/hello-2-pressed.png;up:310,232;wait:400;\
+wsnap:$proof/hello-3-second.png;key:back;wait:300;wsnap:$proof/hello-4-after.png;\
+click:310,232;wait:300;click:240,449;wait:300;quit"
+  expect_log "$work/hello-run.err" \
+    "resumed work.aom.hello.MainActivity" "greet: Hello, Ada!" "touch down at" "touch up at" \
+    "next clicked" "resumed work.aom.hello.SecondActivity" "destroyed work.aom.hello.SecondActivity" \
+    "back button clicked" "destroyed work.aom.hello.MainActivity"
+  [[ "$(grep -c 'resumed work.aom.hello.SecondActivity' "$work/hello-run.err")" == 2 ]] \
+    || die "SecondActivity should have been started twice"
+  for s in 1-before 2-pressed 3-second 4-after; do
+    [[ -s "$proof/hello-$s.png" ]] || die "no snapshot $proof/hello-$s.png"
+  done
+  check_budgets "hello.apk" "$work/hello-run.err" "$(first_frame_median "$apk")"
+  idle_check "$apk" "hello.apk"
+
+  step "test: DadosD (unmodified F-Droid APK): onClick, Toast, Intent, Back"
+  dadosd="${AOM_DADOSD_APK:-$lane_root/fdroid/apks/com.tmendes.dadosd_4.apk}"
+  if [[ ! -f "$dadosd" ]]; then
+    mkdir -p "$(dirname "$dadosd")"
+    curl -fsSL -o "$dadosd.part" "$DADOSD_URL" || die "could not fetch $DADOSD_URL"
+    mv "$dadosd.part" "$dadosd"
+  fi
+  [[ "$(shasum -a 256 "$dadosd" | cut -d' ' -f1)" == "$DADOSD_SHA256" ]] \
+    || die "$dadosd does not match F-Droid's published SHA-256"
+  run_scripted "$dadosd" "$work/dadosd-run.err" "wsnap:$proof/dadosd-1-before.png;\
+click:240,232;wait:200;wsnap:$proof/dadosd-2-generated.png;click:240,90;wait:200;\
+click:240,290;wait:400;wsnap:$proof/dadosd-3-about.png;key:back;wait:400;\
+wsnap:$proof/dadosd-4-back.png;quit"
+  expect_log "$work/dadosd-run.err" \
+    "resumed com.tmendes.dadosd.MainActivity" "resumed com.tmendes.dadosd.AboutUsActivity" \
+    "destroyed com.tmendes.dadosd.AboutUsActivity" "destroyed com.tmendes.dadosd.MainActivity"
+  for s in 1-before 2-generated 3-about 4-back; do
+    [[ -s "$proof/dadosd-$s.png" ]] || die "no snapshot $proof/dadosd-$s.png"
+  done
+  # The CPF number changes when "Gerar dados" runs: the two screenshots must differ.
+  ! cmp -s "$proof/dadosd-1-before.png" "$proof/dadosd-2-generated.png" \
+    || die "Gerar dados did not change the screen"
+  check_budgets "DadosD" "$work/dadosd-run.err" "$(first_frame_median "$dadosd")"
+  idle_check "$dadosd" "DadosD"
+
+  step "budgets: disk"
+  disk_mb=$(du -sm "$OUT_DIR/bin" "$OUT_DIR/lib" | awk '{ s += $1 } END { print s }')
+  echo "    runtime on disk: ${disk_mb} MB (bin + lib, budget 100 MB)"
+  (( disk_mb < 100 )) || die "runtime is ${disk_mb} MB on disk"
+  echo "    snapshots: $proof"
 fi
 
 if [[ "$RUN_TEST" == 1 ]]; then

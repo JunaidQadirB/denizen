@@ -5,4 +5,5 @@ public interface ViewParent {
     ViewParent getParent();
     void requestLayout();
     void invalidateChild(View child);
+    void requestDisallowInterceptTouchEvent(boolean disallowIntercept);
 }

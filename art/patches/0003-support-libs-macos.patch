@@ -1,8 +1,23 @@
 diff --git a/libandroidfw/androidfw_c_api.cpp b/libandroidfw/androidfw_c_api.cpp
-index 3f3d9c56..6e291bd2 100644
+index 3f3d9c56..574e0752 100644
 --- a/libandroidfw/androidfw_c_api.cpp
 +++ b/libandroidfw/androidfw_c_api.cpp
-@@ -400,6 +400,12 @@ extern "C" uint32_t ResXMLParser_getLineNumber(const struct ResXMLParser *parser
+@@ -214,6 +214,14 @@ extern "C" struct Asset *AssetManager_openNonAsset(struct AssetManager *asset_ma
+   return reinterpret_cast<struct Asset *>(asset);
+ }
+ 
++extern "C" struct Asset *AssetManager_openNonAssetCookie(struct AssetManager *asset_manager, ApkAssetsCookie cookie,
++                                                       const char* filename, enum AccessMode mode)
++{
++  GuardedAssetManager2 *assetManager = reinterpret_cast<GuardedAssetManager2 *>(asset_manager);
++  android::Asset *asset = assetManager->OpenNonAsset(filename, cookie, (android::Asset::AccessMode)mode).release();
++  return reinterpret_cast<struct Asset *>(asset);
++}
++
+ extern "C" struct AssetDir *AssetManager_openDir(struct AssetManager *asset_manager, const char* dirName)
+ {
+   GuardedAssetManager2 *assetManager = reinterpret_cast<GuardedAssetManager2 *>(asset_manager);
+@@ -400,6 +408,12 @@ extern "C" uint32_t ResXMLParser_getLineNumber(const struct ResXMLParser *parser
    return parserPtr->getLineNumber();
  }
  
@@ -31,10 +46,19 @@ index 4ff6a7d7..6f30029c 100644
      swap(l.first, r.first);
      swap(l.second, r.second);
 diff --git a/libandroidfw/include/androidfw/androidfw_c_api.h b/libandroidfw/include/androidfw/androidfw_c_api.h
-index d3720a30..613a236b 100644
+index d3720a30..695fed13 100644
 --- a/libandroidfw/include/androidfw/androidfw_c_api.h
 +++ b/libandroidfw/include/androidfw/androidfw_c_api.h
-@@ -554,6 +554,8 @@ uint32_t ResXMLParser_getAttributeNameResID(const struct ResXMLParser *parser, s
+@@ -521,6 +521,8 @@ ssize_t Theme_resolveAttributeReference(const struct Theme *theme, ApkAssetsCook
+ void Theme_setTo(struct Theme *theme, const struct Theme *other);
+ 
+ struct Asset *AssetManager_openNonAsset(struct AssetManager *asset_manager, const char* filename, enum AccessMode mode);
++// Opens a file from one APK (the cookie of a resource value), not the first APK that has it.
++struct Asset *AssetManager_openNonAssetCookie(struct AssetManager *asset_manager, ApkAssetsCookie cookie, const char* filename, enum AccessMode mode);
+ struct AssetDir *AssetManager_openDir(struct AssetManager *asset_manager, const char* dirName);
+ char **AssetManager_getLocales(struct AssetManager *asset_manager, bool exclude_system, bool merge_equivalent_languages);
+ 
+@@ -554,6 +556,8 @@ uint32_t ResXMLParser_getAttributeNameResID(const struct ResXMLParser *parser, s
  ssize_t ResXMLParser_indexOfAttribute(const struct ResXMLParser *parser, const char16_t* ns, size_t nsLen, const char16_t* attr, size_t attrLen);
  int32_t ResXMLParser_getAttributeValueStringID(const struct ResXMLParser *parser, size_t idx);
  uint32_t ResXMLParser_getLineNumber(const struct ResXMLParser *parser);

@@ -20,6 +20,7 @@ public final class Bundle {
     public Set<String> keySet() { return map.keySet(); }
     public void remove(String key) { map.remove(key); }
     public void clear() { map.clear(); }
+    public void putAll(Bundle other) { map.putAll(other.map); }
     public Object get(String key) { return map.get(key); }
 
     public void putString(String key, String value) { map.put(key, value); }

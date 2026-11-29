@@ -62,6 +62,31 @@ public class Handler {
         return true;
     }
 
+    public final boolean postAtTime(Runnable r, long uptimeMillis) {
+        Message m = new Message();
+        m.callback = r;
+        return sendMessageAtTime(m, uptimeMillis);
+    }
+
+    public final boolean sendEmptyMessageDelayed(int what, long delayMillis) {
+        return sendMessageDelayed(Message.obtain(this, what), delayMillis);
+    }
+
+    public final boolean sendMessageAtTime(Message msg, long uptimeMillis) {
+        msg.target = this;
+        msg.when = uptimeMillis;
+        looper.enqueue(msg);
+        return true;
+    }
+
+    public final void removeMessages(int what) {
+        looper.removeMessages(this, what);
+    }
+
+    public final boolean hasMessages(int what) {
+        return looper.hasMessages(this, what);
+    }
+
     public final void removeCallbacks(Runnable r) {
         looper.remove(this, r);
     }

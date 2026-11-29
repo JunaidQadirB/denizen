@@ -22,6 +22,23 @@ public final class Rect {
 
     public int width() { return right - left; }
     public int height() { return bottom - top; }
+    public int centerX() { return (left + right) >> 1; }
+    public int centerY() { return (top + bottom) >> 1; }
+    public float exactCenterX() { return (left + right) * 0.5f; }
+    public float exactCenterY() { return (top + bottom) * 0.5f; }
+    public boolean isEmpty() { return left >= right || top >= bottom; }
+    public boolean contains(int x, int y) { return left < right && top < bottom && x >= left && x < right && y >= top && y < bottom; }
+
+    public void set(Rect src) {
+        set(src.left, src.top, src.right, src.bottom);
+    }
+
+    public void offset(int dx, int dy) {
+        left += dx;
+        right += dx;
+        top += dy;
+        bottom += dy;
+    }
 
     @Override
     public String toString() {

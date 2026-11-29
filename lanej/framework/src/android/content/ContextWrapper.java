@@ -30,4 +30,7 @@ public class ContextWrapper extends Context {
     @Override public Object getSystemService(String name) { return base.getSystemService(name); }
     @Override public java.io.File getFilesDir() { return base.getFilesDir(); }
     @Override public java.io.File getCacheDir() { return base.getCacheDir(); }
+    @Override public Resources.Theme getTheme() { return base.getTheme(); }
+    @Override public void setTheme(int resid) { base.setTheme(resid); }
+    @Override public void startActivity(Intent intent) { base.startActivity(intent); }
 }
