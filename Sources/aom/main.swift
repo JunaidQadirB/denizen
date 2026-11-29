@@ -100,8 +100,8 @@ case "upgrade":
 
 case "setup":
     do {
-        let me = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
-        let exe = me.path.hasPrefix("/") ? me : URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(CommandLine.arguments[0])
+        // The real binary, even when run from PATH or through a symlink.
+        let exe = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0]).resolvingSymlinksInPath()
         let app = try InstalledApps.setupInstaller(aomExecutable: exe)
         print("installed: \(app.path)")
     } catch {
