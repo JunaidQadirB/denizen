@@ -277,3 +277,24 @@ Output goes to `bench/results/<date>/`: `env.json` (hardware and versions),
 gfxinfo), `disk.json`, `summary.json` and `tables.md` (the tables above).
 `SKIP_AOM=1` or `SKIP_EMU=1` runs one side; `bench/summarize.py <dir>` rebuilds
 the tables from existing results.
+
+## Addendum: launching an installed .app (2026-11-29)
+
+The wall-clock launch figures above go through `aom run`, which re-reads the
+APK on every start. An installed `.app` skips that: its host reads
+`Resources/aom.json` and starts the engine directly.
+
+`bench/installed_launch.py ~/Applications/aom_counter.app` (counter test app, 4 warm runs):
+
+| Run | Wall clock (exec → first frame) | Host's own first-frame time |
+|---|---|---|
+| 1 | 177 ms | 147 ms |
+| 2 | 183 ms | 142 ms |
+| 3 | 207 ms | 174 ms |
+| 4 | 171 ms | 133 ms |
+
+So an installed app launches in 171–207 ms, level with the emulator's
+168–192 ms for a warm process restart, and with no 10 s emulator boot first.
+Caveats: a counter app, not the four benchmark apps; wall clock is measured by
+polling the log every 5 ms; launch via `open`/Dock adds LaunchServices time
+that neither side's figure includes.
