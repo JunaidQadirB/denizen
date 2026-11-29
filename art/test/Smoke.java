@@ -94,6 +94,42 @@ public class Smoke {
             expect(counter.get() == 40000 && plain[0] == 40000,
                    "counter=" + counter.get() + " plain=" + plain[0]);
         });
+        check("threads-gc-stress", () -> {
+            // Many threads allocating, locking and resolving classes while another thread
+            // forces GCs: exercises suspend-all, the mutator lock and the reader-writer locks.
+            final AtomicInteger done = new AtomicInteger();
+            final String[] names = {"java.util.TreeMap", "java.util.LinkedList",
+                    "java.util.concurrent.ConcurrentHashMap", "java.text.SimpleDateFormat"};
+            Thread[] ts = new Thread[8];
+            for (int i = 0; i < ts.length; i++) {
+                final int id = i;
+                ts[i] = new Thread(() -> {
+                    try {
+                        Map<Integer, String> m = new HashMap<>();
+                        for (int j = 0; j < 20000; j++) {
+                            m.put(j % 512, "v" + j);
+                            synchronized (m) { m.get(j % 512); }
+                            if (j % 2000 == 0) Class.forName(names[(id + j) % names.length]);
+                        }
+                        done.incrementAndGet();
+                    } catch (ClassNotFoundException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                ts[i].start();
+            }
+            Thread gc = new Thread(() -> {
+                while (done.get() < 8) {
+                    Runtime.getRuntime().gc();
+                    try { Thread.sleep(5); } catch (InterruptedException e) { return; }
+                }
+            });
+            gc.start();
+            long deadline = System.currentTimeMillis() + 60000;
+            for (Thread t : ts) t.join(Math.max(1, deadline - System.currentTimeMillis()));
+            gc.join(5000);
+            expect(done.get() == 8, "finished " + done.get() + "/8 (deadlock or crash?)");
+        });
         check("wait-notify", () -> {
             final Object lock = new Object();
             final boolean[] ready = {false};

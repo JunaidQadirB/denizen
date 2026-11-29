@@ -388,3 +388,33 @@ target_compile_options(openjdk PRIVATE -include ${SHIMS}/include/aom_darwin_linu
 target_include_directories(openjdk PRIVATE ${ART_SRC}/libcore/include ${OJ} ${FD} ${ICU_INCLUDE_DIR})
 target_link_libraries(openjdk PRIVATE openjdkjvm art nativehelper log base fdlibm ${ICUUC_LIBRARY}
                       ZLIB::ZLIB)
+
+# ---------------------------------------------------------------- libandroidfw (lane J resources)
+# Resource tables, binary XML and the APK's AssetManager, behind ATL's C API
+# (include/androidfw/androidfw_c_api.h). The libutils pieces it needs
+# (String8/16, RefBase, Vector, FileMap, Unicode) are compiled in.
+set(FW ${ART_SRC}/libandroidfw)
+set(UT ${SYSCORE}/libutils)
+add_library(androidfw SHARED
+  ${FW}/ApkAssets.cpp ${FW}/ApkParsing.cpp ${FW}/Asset.cpp ${FW}/AssetDir.cpp ${FW}/AssetManager.cpp
+  ${FW}/AssetManager2.cpp ${FW}/AssetsProvider.cpp ${FW}/AttributeResolution.cpp ${FW}/BigBuffer.cpp
+  ${FW}/BigBufferStream.cpp ${FW}/ChunkIterator.cpp ${FW}/ConfigDescription.cpp ${FW}/FileStream.cpp
+  ${FW}/Idmap.cpp ${FW}/LoadedArsc.cpp ${FW}/Locale.cpp ${FW}/LocaleData.cpp ${FW}/LocaleDataLookup.cpp
+  ${FW}/misc.cpp ${FW}/NinePatch.cpp ${FW}/ObbFile.cpp ${FW}/PosixUtils.cpp
+  ${FW}/ResourceTimer.cpp ${FW}/ResourceTypes.cpp
+  ${FW}/ResourceUtils.cpp ${FW}/StreamingZipInflater.cpp ${FW}/StringPool.cpp ${FW}/TypeWrappers.cpp
+  ${FW}/Util.cpp ${FW}/ZipFileRO.cpp ${FW}/ZipUtils.cpp ${FW}/androidfw_c_api.cpp ${FW}/PathUtils.cpp
+  ${ART_SRC}/incfs/util/map_ptr.cpp
+  ${UT}/binder/Errors.cpp ${UT}/binder/RefBase.cpp ${UT}/binder/SharedBuffer.cpp ${UT}/binder/String16.cpp
+  ${UT}/binder/String8.cpp ${UT}/binder/StrongPointer.cpp ${UT}/binder/Unicode.cpp ${UT}/binder/VectorImpl.cpp
+  ${UT}/FileMap.cpp ${UT}/JenkinsHash.cpp ${UT}/misc.cpp ${UT}/SystemClock.cpp ${UT}/Timers.cpp
+  ${UT}/Threads.cpp)
+# Png.cpp, PngCrunch.cpp, PngChunkFilter.cpp are aapt2's build-time PNG tools (need libpng).
+art_module(androidfw)
+target_include_directories(androidfw BEFORE PRIVATE ${SHIMS}/include-androidfw)
+# off64_t: android/asset_manager.h uses it before utils/Compat.h typedefs it.
+target_compile_options(androidfw PRIVATE -Doff64_t=off_t -Wno-invalid-constexpr)
+target_include_directories(androidfw PRIVATE ${FW}/include ${FW}/include_pathutils ${UT}/include
+                           ${UT}/binder/include ${UT}/binder ${ART_SRC}/incfs/util/include)
+target_compile_definitions(androidfw PRIVATE INCFS_SUPPORT_DISABLED=1)
+target_link_libraries(androidfw PRIVATE ziparchive base log ZLIB::ZLIB)

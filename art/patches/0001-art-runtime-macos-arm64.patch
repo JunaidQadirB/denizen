@@ -1971,6 +1971,200 @@ index 93355c42..71b403f9 100644
      RESTORE_SAVE_REFS_AND_ARGS_FRAME
      REFRESH_MARKING_REGISTER
      fmov    d0, x0                    // Copy result to double result register.
+diff --git a/art/runtime/base/futex_darwin.h b/art/runtime/base/futex_darwin.h
+new file mode 100644
+index 00000000..479d776a
+--- /dev/null
++++ b/art/runtime/base/futex_darwin.h
+@@ -0,0 +1,151 @@
++// SPDX-License-Identifier: Apache-2.0
++// Copyright 2026 the apk-on-mac authors. Part of the macOS port of ART (art/patches).
++
++#ifndef ART_RUNTIME_BASE_FUTEX_DARWIN_H_
++#define ART_RUNTIME_BASE_FUTEX_DARWIN_H_
++
++// The subset of Linux futex(2) that ART's Mutex, ReaderWriterMutex,
++// ConditionVariable, suspend barriers and LockSupport.park use, on Darwin's
++// wait-on-address primitive (os_sync_wait_on_address, macOS 14.4+).
++//
++// With it, Darwin runs ART's own futex-based locks instead of the pthread
++// fallback. That matters for correctness, not speed: Darwin's pthread_rwlock
++// prefers writers, so a thread taking a ReaderWriterMutex it already holds
++// shared blocks behind a queued writer that is waiting for that same thread
++// (deadlock), and pthread waits cannot be woken for empty checkpoints. ART's
++// futex locks are reader-preferring and wake waiters with FUTEX_WAKE.
++//
++// Differences from Linux, all within futex(2)'s documented contract:
++// - FUTEX_WAIT on a mismatched value returns 0 rather than EAGAIN (a spurious
++//   wakeup; every caller re-checks its condition).
++// - FUTEX_REQUEUE wakes the threads instead of moving them to the second
++//   futex. They then contend for the mutex like any other waiter, which ART's
++//   ConditionVariable already accounts for (waiters count themselves as
++//   contenders of the guard).
++
++#include <errno.h>
++#include <limits.h>
++#include <os/clock.h>
++#include <os/os_sync_wait_on_address.h>
++#include <stdint.h>
++#include <time.h>
++
++#define FUTEX_WAIT 0
++#define FUTEX_WAKE 1
++#define FUTEX_REQUEUE 3
++#define FUTEX_CMP_REQUEUE 4
++#define FUTEX_WAIT_BITSET 9
++#define FUTEX_PRIVATE_FLAG 128
++#define FUTEX_CLOCK_REALTIME 256
++#define FUTEX_CMD_MASK (~(FUTEX_PRIVATE_FLAG | FUTEX_CLOCK_REALTIME))
++#define FUTEX_WAIT_PRIVATE (FUTEX_WAIT | FUTEX_PRIVATE_FLAG)
++#define FUTEX_WAKE_PRIVATE (FUTEX_WAKE | FUTEX_PRIVATE_FLAG)
++#define FUTEX_REQUEUE_PRIVATE (FUTEX_REQUEUE | FUTEX_PRIVATE_FLAG)
++#define FUTEX_CMP_REQUEUE_PRIVATE (FUTEX_CMP_REQUEUE | FUTEX_PRIVATE_FLAG)
++#define FUTEX_WAIT_BITSET_PRIVATE (FUTEX_WAIT_BITSET | FUTEX_PRIVATE_FLAG)
++#define FUTEX_BITSET_MATCH_ANY 0xffffffff
++
++namespace art {
++
++static constexpr int64_t kFutexNanosPerSecond = INT64_C(1000000000);
++
++// Wakes up to `count` waiters on `uaddr`; returns how many were woken.
++static inline int DarwinFutexWake(volatile int* uaddr, int count) {
++  void* addr = const_cast<int*>(uaddr);
++  if (count >= INT_MAX) {
++    int r = os_sync_wake_by_address_all(addr, sizeof(int), OS_SYNC_WAKE_BY_ADDRESS_NONE);
++    if (r == -1 && errno != ENOENT) {
++      return -1;
++    }
++    return r == 0 ? 1 : 0;  // At least one was woken; Darwin does not say how many.
++  }
++  int woken = 0;
++  while (woken < count) {
++    if (os_sync_wake_by_address_any(addr, sizeof(int), OS_SYNC_WAKE_BY_ADDRESS_NONE) != 0) {
++      if (errno == ENOENT) {
++        break;  // No more waiters.
++      }
++      return -1;
++    }
++    ++woken;
++  }
++  return woken;
++}
++
++// Blocks while *uaddr == val, for at most timeout_ns (negative: no limit).
++static inline int DarwinFutexWait(volatile int* uaddr, int val, int64_t timeout_ns) {
++  void* addr = const_cast<int*>(uaddr);
++  uint64_t expected = static_cast<uint32_t>(val);
++  int r;
++  if (timeout_ns < 0) {
++    r = os_sync_wait_on_address(addr, expected, sizeof(int), OS_SYNC_WAIT_ON_ADDRESS_NONE);
++  } else if (timeout_ns == 0) {
++    if (*uaddr != val) {
++      return 0;
++    }
++    errno = ETIMEDOUT;
++    return -1;
++  } else {
++    r = os_sync_wait_on_address_with_timeout(addr, expected, sizeof(int),
++                                             OS_SYNC_WAIT_ON_ADDRESS_NONE,
++                                             OS_CLOCK_MACH_ABSOLUTE_TIME,
++                                             static_cast<uint64_t>(timeout_ns));
++  }
++  if (r < 0) {
++    if (errno == EFAULT) {
++      errno = EINTR;  // os_sync: transient copyin failure; callers retry on EINTR.
++    }
++    return -1;
++  }
++  return 0;
++}
++
++static inline int futex(volatile int* uaddr, int op, int val, const struct timespec* timeout,
++                        volatile int* uaddr2, int val3) {
++  (void)uaddr2;
++  switch (op & FUTEX_CMD_MASK) {
++    case FUTEX_WAIT: {
++      // Relative timeout.
++      int64_t ns = -1;
++      if (timeout != nullptr) {
++        ns = static_cast<int64_t>(timeout->tv_sec) * kFutexNanosPerSecond + timeout->tv_nsec;
++      }
++      return DarwinFutexWait(uaddr, val, ns);
++    }
++    case FUTEX_WAIT_BITSET: {
++      // Absolute timeout on CLOCK_REALTIME (FUTEX_CLOCK_REALTIME) or CLOCK_MONOTONIC.
++      int64_t ns = -1;
++      if (timeout != nullptr) {
++        timespec now;
++        clock_gettime((op & FUTEX_CLOCK_REALTIME) != 0 ? CLOCK_REALTIME : CLOCK_MONOTONIC, &now);
++        ns = (static_cast<int64_t>(timeout->tv_sec) - now.tv_sec) * kFutexNanosPerSecond +
++             (timeout->tv_nsec - now.tv_nsec);
++        if (ns < 0) {
++          ns = 0;
++        }
++      }
++      return DarwinFutexWait(uaddr, val, ns);
++    }
++    case FUTEX_WAKE:
++      return DarwinFutexWake(uaddr, val);
++    case FUTEX_CMP_REQUEUE:
++      if (*uaddr != val3) {
++        errno = EAGAIN;
++        return -1;
++      }
++      [[fallthrough]];
++    case FUTEX_REQUEUE: {
++      // Linux passes the requeue count in the timeout argument.
++      int64_t requeue = static_cast<int64_t>(reinterpret_cast<intptr_t>(timeout));
++      int64_t total = static_cast<int64_t>(val) + requeue;
++      return DarwinFutexWake(uaddr, total >= INT_MAX ? INT_MAX : static_cast<int>(total));
++    }
++    default:
++      errno = ENOSYS;
++      return -1;
++  }
++}
++
++}  // namespace art
++
++#endif  // ART_RUNTIME_BASE_FUTEX_DARWIN_H_
+diff --git a/art/runtime/base/mutex-inl.h b/art/runtime/base/mutex-inl.h
+index 3b56536a..f4870811 100644
+--- a/art/runtime/base/mutex-inl.h
++++ b/art/runtime/base/mutex-inl.h
+@@ -25,7 +25,9 @@
+ #include "base/value_object.h"
+ #include "thread.h"
+ 
+-#if ART_USE_FUTEXES
++#if ART_USE_FUTEXES && defined(__APPLE__)
++#include "base/futex_darwin.h"
++#elif ART_USE_FUTEXES
+ #include "linux/futex.h"
+ #include "sys/syscall.h"
+ #ifndef SYS_futex
+@@ -37,7 +39,7 @@
+ 
+ namespace art {
+ 
+-#if ART_USE_FUTEXES
++#if ART_USE_FUTEXES && !defined(__APPLE__)  // Darwin's futex() is in base/futex_darwin.h.
+ static inline int futex(volatile int *uaddr, int op, int val, const struct timespec *timeout,
+                         volatile int *uaddr2, int val3) {
+ #ifndef __LP64__
+diff --git a/art/runtime/base/mutex.h b/art/runtime/base/mutex.h
+index d297fc42..a31d018f 100644
+--- a/art/runtime/base/mutex.h
++++ b/art/runtime/base/mutex.h
+@@ -33,7 +33,7 @@
+ #include "base/macros.h"
+ #include "locks.h"
+ 
+-#if defined(__linux__)
++#if defined(__linux__) || defined(__APPLE__)  // Darwin: base/futex_darwin.h
+ #define ART_USE_FUTEXES 1
+ #else
+ #define ART_USE_FUTEXES 0
 diff --git a/art/runtime/debugger.cc b/art/runtime/debugger.cc
 index c5b111f8..580114c0 100644
 --- a/art/runtime/debugger.cc
@@ -3013,99 +3207,35 @@ index 80a563b5..36e9f1c1 100644
    }
  }
 diff --git a/art/runtime/thread.cc b/art/runtime/thread.cc
-index b0b29bc6..6a760d06 100644
+index b0b29bc6..99f31c6a 100644
 --- a/art/runtime/thread.cc
 +++ b/art/runtime/thread.cc
-@@ -22,6 +22,10 @@
- #include <signal.h>
- #include <sys/resource.h>
- #include <sys/time.h>
-+#if defined(__APPLE__)
-+#include <os/clock.h>
-+#include <os/os_sync_wait_on_address.h>
-+#endif
+@@ -110,7 +110,9 @@
+ #include "verify_object.h"
+ #include "well_known_classes.h"
  
- #if __has_feature(hwaddress_sanitizer)
- #include <sanitizer/hwasan_interface.h>
-@@ -383,6 +387,59 @@ void Thread::Park(bool is_absolute, int64_t time) {
-     // the fetch_add has consumed the permit. immediately return.
-     DCHECK_EQ(old_state, kPermitAvailable);
-   }
-+#elif defined(__APPLE__)
-+  // Same protocol as the futex version, on Darwin's wait-on-address primitive
-+  // (os_sync_wait_on_address, macOS 14.4+): park_state_ is 0 (no permit),
-+  // 1 (permit available) or 2 (no permit, waiter waiting).
-+  int old_state = tls32_.park_state_.fetch_add(1, std::memory_order_relaxed);
-+  if (old_state == kNoPermit) {
-+    Runtime::Current()->GetRuntimeCallbacks()->ThreadParkStart(is_absolute, time);
-+    bool timed_out = false;
-+    void* addr = const_cast<int32_t*>(tls32_.park_state_.Address());
-+    int result = 0;
-+    if (!is_absolute && time == 0) {
-+      ScopedThreadSuspension sts(this, ThreadState::kWaiting);
-+      DCHECK_EQ(NumberOfHeldMutexes(), 0u);
-+      result = os_sync_wait_on_address(addr, kNoPermitWaiterWaiting, sizeof(int32_t),
-+                                       OS_SYNC_WAIT_ON_ADDRESS_NONE);
-+    } else if (time > 0) {
-+      ScopedThreadSuspension sts(this, ThreadState::kTimedWaiting);
-+      DCHECK_EQ(NumberOfHeldMutexes(), 0u);
-+      int64_t timeout_ns = time;  // Relative parks are in nanoseconds.
-+      if (is_absolute) {
-+        // Absolute parks are a wall-clock deadline in milliseconds.
-+        timespec now;
-+        clock_gettime(CLOCK_REALTIME, &now);
-+        timeout_ns = time * INT64_C(1000000) -
-+                     (static_cast<int64_t>(now.tv_sec) * INT64_C(1000000000) + now.tv_nsec);
-+      }
-+      if (timeout_ns <= 0) {
-+        timed_out = true;
-+      } else {
-+        result = os_sync_wait_on_address_with_timeout(addr, kNoPermitWaiterWaiting,
-+                                                      sizeof(int32_t),
-+                                                      OS_SYNC_WAIT_ON_ADDRESS_NONE,
-+                                                      OS_CLOCK_MACH_ABSOLUTE_TIME,
-+                                                      static_cast<uint64_t>(timeout_ns));
-+      }
-+    }
-+    if (result == -1) {
-+      switch (errno) {
-+        case ETIMEDOUT:
-+          timed_out = true;
-+          FALLTHROUGH_INTENDED;
-+        case EINTR:
-+        case EFAULT: break;  // park() is allowed to spuriously return
-+        default: PLOG(FATAL) << "Failed to park";
-+      }
-+    }
-+    // Mark as no longer waiting, and consume permit if there is one.
-+    tls32_.park_state_.store(kNoPermit, std::memory_order_relaxed);
-+    Runtime::Current()->GetRuntimeCallbacks()->ThreadParkFinished(timed_out);
-+  } else {
-+    // the fetch_add has consumed the permit. immediately return.
-+    DCHECK_EQ(old_state, kPermitAvailable);
-+  }
- #else
-   #pragma clang diagnostic push
-   #pragma clang diagnostic warning "-W#warnings"
-@@ -410,6 +467,18 @@ void Thread::Unpark() {
-       PLOG(FATAL) << "Failed to unpark";
-     }
-   }
-+#elif defined(__APPLE__)
-+  if (tls32_.park_state_.exchange(kPermitAvailable, std::memory_order_relaxed)
-+      == kNoPermitWaiterWaiting) {
-+    void* addr = const_cast<int32_t*>(tls32_.park_state_.Address());
-+    int result = os_sync_wake_by_address_any(addr, sizeof(int32_t),
-+                                             OS_SYNC_WAKE_BY_ADDRESS_NONE);
-+    // ENOENT: the parker set state 2 but has not reached the wait yet; it will
-+    // see the permit (value no longer 2) and return immediately.
-+    if (result == -1 && errno != ENOENT) {
-+      PLOG(FATAL) << "Failed to unpark";
-+    }
-+  }
- #else
-   UNIMPLEMENTED(WARNING);
- #endif
+-#if ART_USE_FUTEXES
++#if ART_USE_FUTEXES && defined(__APPLE__)
++#include "base/futex_darwin.h"
++#elif ART_USE_FUTEXES
+ #include "linux/futex.h"
+ #include "sys/syscall.h"
+ #ifndef SYS_futex
+diff --git a/art/runtime/thread_list.cc b/art/runtime/thread_list.cc
+index ed6b2c91..424a62bf 100644
+--- a/art/runtime/thread_list.cc
++++ b/art/runtime/thread_list.cc
+@@ -49,7 +49,9 @@
+ #include "trace.h"
+ #include "well_known_classes.h"
+ 
+-#if ART_USE_FUTEXES
++#if ART_USE_FUTEXES && defined(__APPLE__)
++#include "base/futex_darwin.h"
++#elif ART_USE_FUTEXES
+ #include "linux/futex.h"
+ #include "sys/syscall.h"
+ #ifndef SYS_futex
 diff --git a/art/runtime/ti/agent.cc b/art/runtime/ti/agent.cc
 index d66f2c26..02b96509 100644
 --- a/art/runtime/ti/agent.cc

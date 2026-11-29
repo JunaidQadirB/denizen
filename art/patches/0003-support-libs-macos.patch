@@ -1,3 +1,18 @@
+diff --git a/libandroidfw/include/androidfw/CombinedIterator.h b/libandroidfw/include/androidfw/CombinedIterator.h
+index 4ff6a7d7..6f30029c 100644
+--- a/libandroidfw/include/androidfw/CombinedIterator.h
++++ b/libandroidfw/include/androidfw/CombinedIterator.h
+@@ -59,7 +59,9 @@ struct RefPair : BaseRefPair<It1, It2> {
+   std::strong_ordering operator<=>(const Value& other) const {
+     return this->first <=> other.first;
+   }
+-  friend void swap(RefPair& l, RefPair& r) {
++  // By value: the pair holds references, so swapping copies swaps the referred-to elements,
++  // and libc++ calls swap(*it1, *it2) on prvalue proxy references.
++  friend void swap(RefPair l, RefPair r) {
+     using std::swap;
+     swap(l.first, r.first);
+     swap(l.second, r.second);
 diff --git a/libbase/logging.cpp b/libbase/logging.cpp
 index 925c89ab..f5da5f5e 100644
 --- a/libbase/logging.cpp
