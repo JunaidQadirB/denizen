@@ -1,4 +1,6 @@
+import CoreServices
 import Foundation
+import UniformTypeIdentifiers
 
 /// The .apps `aom install` made, found by their AOMSourcePackage key.
 public enum InstalledApps {
@@ -55,6 +57,7 @@ public enum InstalledApps {
         try fm.copyItem(at: aomExecutable.resolvingSymlinksInPath(), to: contents.appendingPathComponent("Resources/aom"))
 
         let apkType = "com.android.package-archive"
+        let foreignApkTypes = ["org.macapk.apk"]
         let plist: [String: Any] = [
             "CFBundleExecutable": "APK Installer",
             "CFBundleIdentifier": "aom.installer",
@@ -67,7 +70,9 @@ public enum InstalledApps {
                 "CFBundleTypeName": "Android package",
                 "CFBundleTypeRole": "Viewer",
                 "LSHandlerRank": "Owner",
-                "LSItemContentTypes": [apkType],
+                // Other apps export their own UTI for .apk (Mac.apk: org.macapk.apk),
+                // which then wins over ours, so claim those too.
+                "LSItemContentTypes": [apkType] + foreignApkTypes,
             ]],
             "UTImportedTypeDeclarations": [[
                 "UTTypeIdentifier": apkType,
@@ -80,8 +85,11 @@ public enum InstalledApps {
             .write(to: contents.appendingPathComponent("Info.plist"))
         try Zip.run("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", app.path])
         _ = try? Zip.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", app.path])
-        // It registers as the .apk "Owner"; if another app (Android Studio)
-        // already claims .apk, pick APK Installer once via Get Info > Open with.
+        // `aom setup` is the user asking for this, so make APK Installer the
+        // default for every type .apk files resolve to.
+        for type in [apkType] + foreignApkTypes + [UTType(filenameExtension: "apk")?.identifier].compactMap({ $0 }) {
+            LSSetDefaultRoleHandlerForContentType(type as CFString, .all, "aom.installer" as CFString)
+        }
         return app
     }
 }
