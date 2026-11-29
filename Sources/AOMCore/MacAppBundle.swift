@@ -8,9 +8,12 @@ public struct MacAppBundle {
     public let appURL: URL
 
     public static func install(apk: String, paths: AOMPaths = AOMPaths(),
-                               applications: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")) throws -> MacAppBundle {
+                               applications: URL = MacAppBundle.defaultApplications()) throws -> MacAppBundle {
         let fm = FileManager.default
         let probe = try ApkProbe(apk: apk, workDir: fm.temporaryDirectory)
+        if probe.lane == .java {
+            return try JavaAppBundle.install(apk: apk, paths: paths, applications: applications)
+        }
         guard probe.lane == .flutter else { throw RunError.notFlutter }
         guard let runtime = paths.installedRuntime(for: probe.engineRevisions) else {
             throw RunError.noRuntime(probe.engineRevisions)
@@ -89,6 +92,14 @@ public struct MacAppBundle {
         // Tell LaunchServices (Spotlight, Dock) about it.
         _ = try? Zip.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", appURL.path])
         return MacAppBundle(appURL: appURL)
+    }
+
+    /// ~/Applications, or AOM_APPLICATIONS_DIR (tests install elsewhere).
+    public static func defaultApplications() -> URL {
+        if let dir = ProcessInfo.processInfo.environment["AOM_APPLICATIONS_DIR"], !dir.isEmpty {
+            return URL(fileURLWithPath: dir)
+        }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications")
     }
 
     static func safeName(_ s: String) -> String {

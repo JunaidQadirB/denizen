@@ -22,11 +22,11 @@ if one is missed.
 | Budget | Measured | Limit |
 |---|---|---|
 | Processes | 1 per app: `dalvikvm64` (ART + the app), 10 threads. No VM, no init, zygote, system_server or OS image | 1 |
-| Hello max RSS (`/usr/bin/time -l`) | **24.7 MB** (peak footprint 16.2 MB) | 60 MB |
-| Hello startup, warm (median of 3) | **0.05 s** wall | 0.3 s |
+| Hello max RSS (`/usr/bin/time -l`) | **24.6 MB** (peak footprint 9.0 MB; 16.2 MB before boot dex was stored uncompressed) | 60 MB |
+| Hello startup, warm (median of 3) | **0.03 s** wall (0.05 s with deflated boot dex) | 0.3 s |
 | Hello startup, first run after a rebuild | 1.6-4.6 s, once (seen twice; likely dyld and code-signature checks of the new dylibs, not measured further) | |
 | Idle CPU (`Idle.java` sleeping) | **0 cs over 3 s (0.0%)**, 0 idle wakeups in `top`, RSS 23 MB | ~0% |
-| Runtime on disk (bin + libs + boot jars) | **23 MB**: dalvikvm64 36 KB, `lib/art` 11 MB, core-oj 2.0 MB, core-libart 10 MB | 100 MB |
+| Runtime on disk (bin + libs + boot jars) | **27 MB**: dalvikvm64 36 KB, `lib/art` 12 MB (with libandroidfw), core-oj 4.4 MB, core-libart 12 MB (dex stored, not deflated) | 100 MB |
 
 For comparison, lane F runs Note A Spend at 148 MB RSS and 0.8% idle CPU. The
 emulator takes several GB.
@@ -136,7 +136,7 @@ so native methods with more than 8 integer or 8 FP arguments get the right
 values. Before the fix `sumInts(1..10)` returned 36 instead of 55.
 
 **Darwin runtime pieces.**
-- `LockSupport.park/unpark` on `os_sync_wait_on_address` (the futex path is Linux-only).
+- ART's own futex-based locks (Mutex, ReaderWriterMutex, ConditionVariable, suspend barriers, `LockSupport.park`) run on Darwin through `base/futex_darwin.h`, a futex(2) subset on `os_sync_wait_on_address`. The pthread fallback is gone: Darwin's `pthread_rwlock` prefers writers (a recursive shared acquisition behind a waiting writer deadlocks; AIM hit this as their 0036), and pthread waits cannot be woken for empty checkpoints.
 - The signal catcher resets SIGQUIT/SIGUSR1 from `SIG_IGN`: Darwin drops ignored signals even when blocked, so a VM started from a non-interactive shell hung forever in `DestroyJavaVM`.
 - Fatal signals re-raise after the dump (crash reports work); native stack dumps work for the current thread (`backtrace(3)` + `dladdr`).
 - `dl_iterate_phdr` replaced by a dyld image walk; `execvpe` by `execvp` with a swapped environment; arm64 fault handler reads `mcontext` `__ss`/`__es`; thread and process CPU clocks enabled.
@@ -213,9 +213,7 @@ AIM has done this two ways:
   - `0076-darwin-bytebuffer-native-address`: the VarHandle direct-buffer address fix.
   - `0035-darwin-rosalloc-clear-tail-protection`: why `ReleaseAnonymousPages` keeps each region's protection.
 - **Open risks taken from their list, not yet hit here:**
-  - `0036`: Darwin's `pthread_rwlock` prefers writers, so recursive shared locking can deadlock when a writer waits. ART uses pthread rwlocks on Darwin because there are no futexes.
-  - `0078`: pthread waits cannot be interrupted for empty checkpoints.
-  - Both matter once real apps run with several threads and GC.
+  - `0036` (writer-preferring `pthread_rwlock`) and `0078` (pthread waits and empty checkpoints): both addressed since by running ART's futex locks on Darwin (`base/futex_darwin.h`).
 - **For later:**
   - The window reservation idea: reserve the whole window up front so that no other mapping can land in it. Today the window relies on its address being out of the way.
   - Their notes on a JIT under the hardened runtime (dual RW/RX mapping).

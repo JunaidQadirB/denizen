@@ -5,7 +5,7 @@ public struct ApkProbe {
     public enum Lane: String {
         /// Flutter: run the Dart AOT snapshot in our macOS engine.
         case flutter = "F"
-        /// Java/Kotlin: needs ART (not built yet).
+        /// Java/Kotlin: ART plus our framework (lane J, early).
         case java = "J"
     }
 

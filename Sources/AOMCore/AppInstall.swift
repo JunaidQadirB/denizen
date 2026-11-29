@@ -134,7 +134,7 @@ public enum RunError: Error, CustomStringConvertible {
     public var description: String {
         switch self {
         case .notFlutter:
-            "this APK has no arm64 libapp.so, so it isn't a Flutter app; Java/Kotlin apps need lane J (not built yet)"
+            "this APK has no arm64 libapp.so, so it isn't a Flutter app"
         case let .noRuntime(revs):
             "no engine runtime staged for revision \(revs.joined(separator: " or ")); build it with engine/build.sh then host/build.sh"
         }

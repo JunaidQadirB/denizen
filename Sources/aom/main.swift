@@ -6,8 +6,8 @@ aom — run Android APKs on macOS
 
 usage:
   aom probe <app.apk> [--json]   what the APK is made of and which lane runs it
-  aom run <app.apk>              unpack (first time) and launch a Flutter APK
-  aom install <app.apk>          make ~/Applications/<Name>.app for a Flutter APK
+  aom run <app.apk>              launch an APK (Flutter, or Java/Kotlin on ART)
+  aom install <app.apk>          make ~/Applications/<Name>.app for an APK
   aom list                       installed apps
   aom upgrade                    refresh every installed app (after updating aom)
   aom setup                      make APK Installer.app (double-click .apk files)
@@ -39,6 +39,13 @@ case "run":
     do {
         let paths = AOMPaths()
         let probe = try ApkProbe(apk: apk, workDir: FileManager.default.temporaryDirectory)
+        if probe.lane == .java {
+            // Lane J: aom-art runs the APK directly (manifest and resources are read from it).
+            let launcher = try JavaAppBundle.launcher(paths: paths)
+            let cargs = [launcher.path, apk].map { strdup($0) } + [nil]
+            execv(launcher.path, cargs)
+            fail("could not start \(launcher.path): \(String(cString: strerror(errno)))")
+        }
         guard probe.lane == .flutter else { throw RunError.notFlutter }
         guard let runtime = paths.installedRuntime(for: probe.engineRevisions) else {
             throw RunError.noRuntime(probe.engineRevisions)

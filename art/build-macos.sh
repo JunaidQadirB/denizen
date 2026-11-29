@@ -65,6 +65,8 @@ jar="$JAVA_HOME/bin/jar"
 sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 d8="$(ls -d "$sdk"/build-tools/*/d8 2> /dev/null | sort -V | tail -1)"
 [[ -x "$d8" ]] || die "no d8 under $sdk/build-tools (install Android build-tools)"
+zipalign="$(dirname "$d8")/zipalign"
+[[ -x "$zipalign" ]] || die "no zipalign next to $d8"
 
 started=$(date +%s)
 
@@ -150,11 +152,15 @@ dex_jar() {  # name classes.jar other.jar resource-dir...
     rsync -a --exclude '*.java' "$res/" "$work/res/"
   done
   find "$work/res" -type d -empty -delete
-  rm -f "$jbuild/$name.jar"
-  (cd "$work/dex" && zip -q -X "$jbuild/$name.jar" classes*.dex)
+  rm -f "$jbuild/$name.jar" "$work/unaligned.jar"
+  # classes.dex is stored (not deflated) and 4-byte aligned, so ART maps it
+  # from the file instead of inflating a private copy: Hello's peak memory
+  # footprint goes from 16 MB to 9 MB.
+  (cd "$work/dex" && zip -q -0 -X "$work/unaligned.jar" classes*.dex)
   if [[ -n "$(ls -A "$work/res")" ]]; then
-    (cd "$work/res" && zip -q -X -r "$jbuild/$name.jar" .)
+    (cd "$work/res" && zip -q -X -r "$work/unaligned.jar" .)
   fi
+  "$zipalign" -f -p 4 "$work/unaligned.jar" "$jbuild/$name.jar"
 }
 dex_jar core-oj-hostdex "$jbuild/core-oj-classes.jar" "$jbuild/core-libart-classes.jar" \
   "$ART_SRC/libcore/ojluni/src/main/resources" "$ART_SRC/libcore/luni/src/main/java"

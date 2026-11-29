@@ -1,3 +1,20 @@
+diff --git a/libandroidfw/androidfw_c_api.cpp b/libandroidfw/androidfw_c_api.cpp
+index 3f3d9c56..6e291bd2 100644
+--- a/libandroidfw/androidfw_c_api.cpp
++++ b/libandroidfw/androidfw_c_api.cpp
+@@ -400,6 +400,12 @@ extern "C" uint32_t ResXMLParser_getLineNumber(const struct ResXMLParser *parser
+   return parserPtr->getLineNumber();
+ }
+ 
++extern "C" const char16_t *ResXMLParser_getText(const struct ResXMLParser *parser, size_t *outLen)
++{
++  const android::ResXMLParser *parserPtr = reinterpret_cast<const android::ResXMLParser *>(parser);
++  return parserPtr->getText(outLen);
++}
++
+ extern "C" int32_t ResXMLParser_getAttributeDataType(const struct ResXMLParser *parser, size_t idx)
+ {
+   const android::ResXMLParser *parserPtr = reinterpret_cast<const android::ResXMLParser *>(parser);
 diff --git a/libandroidfw/include/androidfw/CombinedIterator.h b/libandroidfw/include/androidfw/CombinedIterator.h
 index 4ff6a7d7..6f30029c 100644
 --- a/libandroidfw/include/androidfw/CombinedIterator.h
@@ -13,6 +30,19 @@ index 4ff6a7d7..6f30029c 100644
      using std::swap;
      swap(l.first, r.first);
      swap(l.second, r.second);
+diff --git a/libandroidfw/include/androidfw/androidfw_c_api.h b/libandroidfw/include/androidfw/androidfw_c_api.h
+index d3720a30..613a236b 100644
+--- a/libandroidfw/include/androidfw/androidfw_c_api.h
++++ b/libandroidfw/include/androidfw/androidfw_c_api.h
+@@ -554,6 +554,8 @@ uint32_t ResXMLParser_getAttributeNameResID(const struct ResXMLParser *parser, s
+ ssize_t ResXMLParser_indexOfAttribute(const struct ResXMLParser *parser, const char16_t* ns, size_t nsLen, const char16_t* attr, size_t attrLen);
+ int32_t ResXMLParser_getAttributeValueStringID(const struct ResXMLParser *parser, size_t idx);
+ uint32_t ResXMLParser_getLineNumber(const struct ResXMLParser *parser);
++// Text of a TEXT event (UTF-16, not NUL-terminated); null for other events.
++const char16_t *ResXMLParser_getText(const struct ResXMLParser *parser, size_t *outLen);
+ int32_t ResXMLParser_getAttributeDataType(const struct ResXMLParser *parser, size_t idx);
+ int32_t ResXMLParser_getAttributeData(const struct ResXMLParser *parser, size_t idx);
+ ssize_t ResXMLParser_indexOfID(const struct ResXMLParser *parser);
 diff --git a/libbase/logging.cpp b/libbase/logging.cpp
 index 925c89ab..f5da5f5e 100644
 --- a/libbase/logging.cpp
