@@ -99,6 +99,34 @@ mkdir -p "$work/fwres" "$OUT_DIR/lib/java/res"
   && zip -q -X -r "$work/fwres-unaligned.apk" AndroidManifest.xml res)
 "$(dirname "$d8")/zipalign" -f -p 4 "$work/fwres-unaligned.apk" "$OUT_DIR/lib/java/res/aom-framework-res.apk"
 
+
+step "boot image: core-oj + core-libart + aom-framework -> lib/java/dex/art/oat/arm64"
+# Every aom-framework class and the core classes in framework/preloaded-classes
+# go into the boot image: verified, their strings and types resolved and, where
+# dex2oat can do it safely, initialised. The image maps at the address it was
+# built for, inside the heap's reference window (kHeapReferenceBase + 0x70000000),
+# so its pages stay clean and file-backed. quicken compiles no machine code.
+dex2oat="$OUT_DIR/bin/dex2oat"
+[[ -x "$dex2oat" ]] || die "no $dex2oat (run art/build-macos.sh first)"
+dexdump="$(dirname "$d8")/dexdump"
+jars="$OUT_DIR/lib/java/dex/art"
+{
+  grep -v '^#' "$here/framework/preloaded-classes"
+  "$dexdump" "$work/fw-dex/classes.dex" | sed -n "s/^  Class descriptor  : 'L\(.*\);'$/\1/p" | tr '/' '.'
+} | sort -u > "$work/image-classes.txt"
+rm -rf "$jars/oat"
+mkdir -p "$jars/oat/arm64"
+"$dex2oat" --runtime-arg -Xms64m --runtime-arg -Xmx1g \
+  --dex-file="$jars/core-oj-hostdex.jar" --dex-location="$jars/core-oj-hostdex.jar" \
+  --dex-file="$jars/core-libart-hostdex.jar" --dex-location="$jars/core-libart-hostdex.jar" \
+  --dex-file="$jars/aom-framework.jar" --dex-location="$jars/aom-framework.jar" \
+  --image="$jars/oat/arm64/boot.art" --oat-file="$jars/oat/arm64/boot.oat" \
+  --oat-location="$jars/oat/arm64/boot.oat" --base=0x200070000000 --instruction-set=arm64 \
+  --compiler-filter=quicken --image-classes="$work/image-classes.txt" \
+  > "$work/boot-image.log" 2>&1 || { cat "$work/boot-image.log"; die "dex2oat failed on the boot image"; }
+echo "    $(wc -l < "$work/image-classes.txt" | tr -d ' ') image classes, $(du -ch "$jars"/oat/arm64/boot* | tail -1 | cut -f1) on disk"
+install -m 755 "$here/launcher/aom-compile" "$OUT_DIR/bin/aom-compile"
+
 step "launcher: aom-art"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \
   -I"$ART_SRC/libnativehelper/include/nativehelper" -I"$ART_SRC/libandroidfw/include" \
@@ -109,6 +137,8 @@ clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \
 step "test app: hello.apk"
 "$here/testapp/build-apk.sh" "$work/testapp" > /dev/null
 apk="$work/testapp/hello.apk"
+# What aom install does: verify and quicken the dex once (oat/arm64/hello.odex next to it).
+"$OUT_DIR/bin/aom-compile" "$apk"
 
 # ---------------------------------------------------------------- test helpers
 
@@ -150,6 +180,18 @@ expect_log() {
   for line in "$@"; do
     grep -qF "$line" "$log" || { cat "$log"; die "expected '$line' in $log"; }
   done
+}
+
+# The runtime must boot from the boot image and run the app from its odex
+# (quickened, verified ahead of time), not from the raw dex.
+expect_ahead_of_time() {
+  local app="$1" name="$2" log="$work/$2-aot.err"
+  AOM_ART_OPTS="-verbose:oat" AOM_QUIT_AFTER_MS=100 run_app "$app" > /dev/null 2> "$log" \
+    || { cat "$log"; die "$name failed with -verbose:oat"; }
+  ! grep -q "Could not create image space" "$log" || { grep "image space" "$log"; die "$name did not boot from the boot image"; }
+  grep -q "$(basename "$app" .apk).odex is kOatUpToDate with filter quicken" "$log" \
+    || { grep -i "odex\|oat" "$log" | head; die "$name did not run from its odex"; }
+  echo "    $name: boot image and quickened odex in use"
 }
 
 # Idle: cpu time used from 2 s to 5 s after launch, and the process count.
@@ -196,7 +238,7 @@ down:310,232;wait:80;wsnap:$proof/hello-2-pressed.png;up:310,232;wait:400;\
 wsnap:$proof/hello-3-second.png;key:back;wait:300;wsnap:$proof/hello-4-after.png;\
 click:310,232;wait:300;click:240,449;wait:300;quit"
   expect_log "$work/hello-run.err" \
-    "resumed work.aom.hello.MainActivity" "J4 selftest: 48 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
+    "resumed work.aom.hello.MainActivity" "J4 selftest: 51 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
     "next clicked" "resumed work.aom.hello.SecondActivity" "destroyed work.aom.hello.SecondActivity" \
     "back button clicked" "destroyed work.aom.hello.MainActivity"
   [[ "$(grep -c 'resumed work.aom.hello.SecondActivity' "$work/hello-run.err")" == 2 ]] \
@@ -206,6 +248,7 @@ click:310,232;wait:300;click:240,449;wait:300;quit"
   done
   check_budgets "hello.apk" "$work/hello-run.err" "$(first_frame_median "$apk")"
   idle_check "$apk" "hello.apk"
+  expect_ahead_of_time "$apk" "hello.apk"
 
   step "test: DadosD (unmodified F-Droid APK): onClick, Toast, Intent, Back"
   dadosd="${AOM_DADOSD_APK:-$lane_root/fdroid/apks/com.tmendes.dadosd_4.apk}"
@@ -216,6 +259,7 @@ click:310,232;wait:300;click:240,449;wait:300;quit"
   fi
   [[ "$(shasum -a 256 "$dadosd" | cut -d' ' -f1)" == "$DADOSD_SHA256" ]] \
     || die "$dadosd does not match F-Droid's published SHA-256"
+  "$OUT_DIR/bin/aom-compile" "$dadosd"
   run_scripted "$dadosd" "$work/dadosd-run.err" "wsnap:$proof/dadosd-1-before.png;\
 click:240,232;wait:200;wsnap:$proof/dadosd-2-generated.png;click:240,90;wait:200;\
 click:240,290;wait:400;wsnap:$proof/dadosd-3-about.png;key:back;wait:400;\
@@ -241,6 +285,7 @@ wsnap:$proof/dadosd-4-back.png;quit"
   fi
   [[ "$(shasum -a 256 "$mindful" | cut -d' ' -f1)" == "$MINDFUL_SHA256" ]] \
     || die "$mindful does not match F-Droid's published SHA-256"
+  "$OUT_DIR/bin/aom-compile" "$mindful"
   mindful_data="$apps_dir/biz.binarysolutions.mindfulscale"
   # A fresh install opens on the intro; a finished test reopens on the score.
   rm -rf "$mindful_data"
@@ -284,6 +329,7 @@ key:back;wait:300;wsnap:$proof/mindful-6-back.png;key:back;wait:400;quit"
   fi
   [[ "$(shasum -a 256 "$bmicalc" | cut -d' ' -f1)" == "$BMICALC_SHA256" ]] \
     || die "$bmicalc does not match F-Droid's published SHA-256"
+  "$OUT_DIR/bin/aom-compile" "$bmicalc"
   rm -rf "$apps_dir/com.ei.bmicalc"
   ff_bmicalc=$(first_frame_median "$bmicalc")
   rm -rf "$apps_dir/com.ei.bmicalc"
@@ -311,6 +357,7 @@ key:back;wait:400;quit"
   done
   check_budgets "BmiCalc" "$work/bmicalc-run.err" "$ff_bmicalc"
   idle_check "$bmicalc" "BmiCalc"
+  expect_ahead_of_time "$bmicalc" "BmiCalc"
 
   step "budgets: disk"
   disk_mb=$(du -sm "$OUT_DIR/bin" "$OUT_DIR/lib" | awk '{ s += $1 } END { print s }')
@@ -335,7 +382,9 @@ if [[ "$RUN_TEST" == 1 ]]; then
   grep -q "destroyed work.aom.hello.MainActivity" "$work/app-run.err" \
     || { cat "$work/app-run.err"; die "installed app did not run its lifecycle"; }
   echo "    $(cat "$work/install.out")"
-  echo "    launched, resumed, closed, destroyed: exit 0"
+  [[ -s "$work/apps/work.aom.hello/oat/arm64/app.odex" ]] \
+    || die "aom install did not compile the app ahead of time"
+  echo "    launched, resumed, closed, destroyed: exit 0; compiled ahead of time (oat/arm64/app.odex)"
 fi
 
 if [[ "$INSTALL" == 1 ]]; then

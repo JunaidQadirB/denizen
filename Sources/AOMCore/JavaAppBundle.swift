@@ -34,6 +34,7 @@ public enum JavaAppBundle {
             try? fm.removeItem(at: apkCopy)
             try fm.copyItem(at: URL(fileURLWithPath: apk), to: apkCopy)
         }
+        compileAheadOfTime(apk: apkCopy, paths: paths)
 
         try fm.createDirectory(at: applications, withIntermediateDirectories: true)
         let appURL = applications.appendingPathComponent("\(MacAppBundle.safeName(id.label)).app")
@@ -71,6 +72,19 @@ public enum JavaAppBundle {
         try Zip.run("/usr/bin/codesign", ["--force", "--sign", "-", appURL.path])
         _ = try? Zip.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", appURL.path])
         return MacAppBundle(appURL: appURL)
+    }
+
+    /// Verifies and quickens the APK's dex once (bin/aom-compile, next to aom-art), so
+    /// launches skip verification. The app still runs without it, so a failure is
+    /// reported and the install goes on.
+    static func compileAheadOfTime(apk: URL, paths: AOMPaths) {
+        let tool = runtimeRoot(paths: paths).appendingPathComponent("bin/aom-compile")
+        guard FileManager.default.isExecutableFile(atPath: tool.path) else { return }
+        do {
+            _ = try Zip.run(tool.path, [apk.path])
+        } catch {
+            FileHandle.standardError.write(Data("aom: ahead-of-time compile skipped: \(error)\n".utf8))
+        }
     }
 
     /// The bundle's executable. `exec` keeps it one process (the script's pid

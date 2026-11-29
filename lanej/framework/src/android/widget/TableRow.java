@@ -37,6 +37,8 @@ public class TableRow extends LinearLayout {
     }
 
     private int[] mConstrainedWidths;  // set by TableLayout: one width per column
+    private int[] mCellWidths = new int[0];  // per child, from the last measure: its cell width
+    private int[] mCellGaps = new int[0];  // per child: width of the columns skipped before it
 
     public TableRow(Context context) {
         this(context, null);
@@ -91,33 +93,61 @@ public class TableRow extends LinearLayout {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             return;
         }
-        int maxHeight = 0;
+        int count = getChildCount();
+        if (mCellWidths.length < count) {
+            mCellWidths = new int[count];
+            mCellGaps = new int[count];
+        }
+        // Each cell takes its columns' widths; columns skipped by layout_column become gaps.
         int column = 0;
         int total = mPaddingLeft + mPaddingRight;
-        for (int i = 0; i < getChildCount(); i++) {
+        float totalWeight = 0;
+        for (int i = 0; i < count; i++) {
+            View child = getChildAt(i);
+            mCellWidths[i] = 0;
+            mCellGaps[i] = 0;
+            if (child.getVisibility() == GONE) continue;
+            LayoutParams lp = (LayoutParams) child.getLayoutParams();
+            while (column < lp.column && column < mConstrainedWidths.length) mCellGaps[i] += mConstrainedWidths[column++];
+            if (lp.column > column) column = lp.column;
+            for (int c = column; c < column + lp.span && c < mConstrainedWidths.length; c++) mCellWidths[i] += mConstrainedWidths[c];
+            column += lp.span;
+            total += mCellGaps[i] + mCellWidths[i];
+            totalWeight += Math.max(0, lp.weight);
+        }
+        int width = resolveSize(Math.max(total, getSuggestedMinimumWidth()), widthMeasureSpec);
+        // As in a horizontal LinearLayout, weighted cells share what the row has beyond (or
+        // short of) its columns: cells with layout_weight in an exactly sized row fill it.
+        int delta = width - total;
+        if (delta != 0 && totalWeight > 0) {
+            float weightLeft = getWeightSum() > 0 ? getWeightSum() : totalWeight;
+            for (int i = 0; i < count; i++) {
+                View child = getChildAt(i);
+                if (child.getVisibility() == GONE) continue;
+                float weight = ((LayoutParams) child.getLayoutParams()).weight;
+                if (weight <= 0) continue;
+                int share = (int) (weight * delta / weightLeft);
+                weightLeft -= weight;
+                delta -= share;
+                mCellWidths[i] = Math.max(0, mCellWidths[i] + share);
+            }
+        }
+        int maxHeight = 0;
+        for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             if (child.getVisibility() == GONE) continue;
             LayoutParams lp = (LayoutParams) child.getLayoutParams();
-            if (lp.column > column) {
-                for (int c = column; c < lp.column && c < mConstrainedWidths.length; c++) total += mConstrainedWidths[c];
-                column = lp.column;
-            }
-            int cellWidth = 0;
-            for (int c = column; c < column + lp.span && c < mConstrainedWidths.length; c++) cellWidth += mConstrainedWidths[c];
-            column += lp.span;
-            total += cellWidth;
-            int childWidth = Math.max(0, cellWidth - lp.leftMargin - lp.rightMargin);
+            int childWidth = Math.max(0, mCellWidths[i] - lp.leftMargin - lp.rightMargin);
             child.measure(MeasureSpec.makeMeasureSpec(childWidth, MeasureSpec.EXACTLY),
                     getChildMeasureSpec(heightMeasureSpec, mPaddingTop + mPaddingBottom + lp.topMargin + lp.bottomMargin,
                             lp.height));
             maxHeight = Math.max(maxHeight, child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin);
         }
         int height = maxHeight + mPaddingTop + mPaddingBottom;
-        setMeasuredDimension(resolveSize(Math.max(total, getSuggestedMinimumWidth()), widthMeasureSpec),
-                resolveSize(Math.max(height, getSuggestedMinimumHeight()), heightMeasureSpec));
+        setMeasuredDimension(width, resolveSize(Math.max(height, getSuggestedMinimumHeight()), heightMeasureSpec));
         // Cells as tall as the row, so their gravity and backgrounds fill it.
         int rowInner = getMeasuredHeight() - mPaddingTop - mPaddingBottom;
-        for (int i = 0; i < getChildCount(); i++) {
+        for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             if (child.getVisibility() == GONE) continue;
             LayoutParams lp = (LayoutParams) child.getLayoutParams();
@@ -135,16 +165,13 @@ public class TableRow extends LinearLayout {
             return;
         }
         int x = mPaddingLeft;
-        int column = 0;
         int inner = b - t - mPaddingTop - mPaddingBottom;
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             if (child.getVisibility() == GONE) continue;
             LayoutParams lp = (LayoutParams) child.getLayoutParams();
-            while (column < lp.column && column < mConstrainedWidths.length) x += mConstrainedWidths[column++];
-            int cellWidth = 0;
-            for (int c = column; c < column + lp.span && c < mConstrainedWidths.length; c++) cellWidth += mConstrainedWidths[c];
-            column += lp.span;
+            x += mCellGaps[i];
+            int cellWidth = mCellWidths[i];
             int cw = child.getMeasuredWidth();
             int ch = child.getMeasuredHeight();
             int gravity = lp.gravity < 0 ? Gravity.TOP | Gravity.START : lp.gravity;

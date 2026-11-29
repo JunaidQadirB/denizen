@@ -6,6 +6,7 @@ Status:
 - **J3 done:** an unmodified F-Droid APK (DadosD) runs: mouse clicks, Toasts, a second Activity and Back. Our test app adds typing into an EditText, OnTouchListener, `layout_weight`, shape drawables and an Intent extra.
 - **J4 step 1 done:** an unmodified F-Droid AppCompat app (Mindful Attention Awareness Scale) runs end to end: AppCompatActivity, its Toolbar, radio buttons, a gradient progress bar, two AppCompat AlertDialogs and Back.
 - **J4 step 2 done:** an unmodified F-Droid app built on AndroidX Fragments (BmiCalc) runs: two `<fragment>` tags, one replaced at run time, in a ConstraintLayout with a CalendarView, Spinners, a TableLayout, the overflow menu and Up navigation.
+- **J4 install-time work done:** a boot image plus an odex verified once at install. First frames are now 137 to 165 ms and launch footprint is 4 to 7 MB lower.
 - **Next:** J4 step 3 (RecyclerView). The sizing is at the end of this page.
 
 **Budgets, per app** (enforced by `lanej/build-j2.sh` on all four APKs):
@@ -21,6 +22,92 @@ lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone      # framework, resources
 out-macos/bin/aom-art app.apk                              # or: aom run app.apk
 aom install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
 ```
+
+## J4: install-time work (boot image, ahead-of-time verify)
+
+Every app now starts from a **boot image** and runs its own dex from an
+**odex** made when it is installed. First frames are 137 to 165 ms (they were
+210 to 282 ms), and launch footprint is 4 to 7 MB lower.
+
+| App | first frame, before | after | launch footprint, before | after |
+|---|---|---|---|---|
+| hello.apk | 226 ms | 145 ms | 31.5 MB | 28.9 MB |
+| DadosD | 210 ms | 140 ms | 29.8 MB | 26.7 MB |
+| Mindful scale | 219 ms | 137 ms | 38.4 MB | 35.4 MB |
+| BmiCalc | 282 ms | 165 ms | 44.7 MB | 38.3 MB |
+
+The first-frame numbers are medians of 5 warm launches. The footprint numbers
+are the median peak of 3 launches that quit after 1.5 s. "Before" is the
+previous commit's launcher with no boot image and no odex; "after" is this
+build. Measured one after the other on the same machine
+(`/Volumes/aom/lanej/scratch/ba2/measure.sh`). The new launcher on its own,
+still without the image or odex, gives 188, 175, 189 and 242 ms: 30 to
+40 ms of the gain is the launcher and the rest is the install-time work.
+`lanej/build-j2.sh` runs the scripted flows, which have higher peaks, and
+reported first frames of 133 to 167 ms and peaks of 41 to 53 MB over three runs. The scripted peak moves by a few MB from run to run.
+
+**Boot image.** `lanej/build-j2.sh` runs dex2oat over core-oj, core-libart and
+aom-framework once the framework jar is built:
+
+- It writes `lib/java/dex/art/oat/arm64/boot*.{art,oat,vdex}`, 3.7 MB in all.
+- The image classes are every aom-framework class plus the 1,411 core classes
+  the four test apps load (`lanej/framework/preloaded-classes`). Regenerate
+  that list with `lanej/framework/tools/collect-preloaded-classes.sh`.
+- Those classes come in verified, with their strings and types resolved and,
+  where dex2oat can do it safely, initialised.
+- `JNI_CreateJavaVM` drops from about 50 ms to 6 ms.
+
+The image is built for `0x200070000000`, inside the heap's reference window.
+On macOS the runtime maps it there without relocating it
+(`kDefaultMustRelocate` is false when `kHeapReferenceBase != 0`; `-verbose:image`
+shows `MaybeRelocateSpaces` taking 0 us). It is a private file mapping, so
+pages the runtime only reads stay file-backed. I could not measure the clean
+and dirty split per region: `vmmap` hangs when attached to aom-art.
+
+**App odex.** `aom-compile <app.apk>` (installed to `bin/`) runs dex2oat with
+`--compiler-filter=quicken` against the boot image. It writes
+`oat/arm64/<name>.odex` and `.vdex` next to the APK, which is where ART's
+OatFileAssistant looks first. If the APK or the boot image changes, ART finds
+the odex out of date and runs from the APK as before.
+
+- `aom install` calls it on its copy of the APK. A failure is reported and the
+  install still finishes, because the app runs without the odex.
+- The build compiles each test APK. The hello.apk and BmiCalc tests check with
+  `-verbose:oat` that the boot image and a `kOatUpToDate` quicken odex were
+  used. The `aom install` test checks that the installed app has its odex.
+
+**No machine code yet.** dex2oat, libart-compiler and libart-dexlayout are
+built with the arm64 backend (VIXL android12-release), but quicken produces no
+compiled methods. Compiled code, including JNI stubs, still assumes references
+are addresses below 4 GiB, while our heap sits in a window at
+`kHeapReferenceBase`. So on macOS quicken leaves native methods to the generic
+JNI trampoline. Full AOT (`speed`) needs two things first: codegen that adds
+the window base on reference loads and stores, and the same change in the
+assembly stubs. Running the image needs no `MAP_JIT`: the oat file's few
+executable trampoline bytes are copied into anonymous memory and then
+mprotected read-execute.
+
+**Launcher.** The window is now drawn once before `[NSApp run]` starts
+(`displayIfNeeded` plus a `CATransaction` flush), so the first frame is not
+held for the run loop's first display cycle. On BmiCalc that took the time
+from entering the run loop to the first draw from about 53 ms to 22 ms.
+
+I also tried creating and showing the window before the VM starts, so the
+window server would work in parallel with ART's boot. That was slower: ART's
+boot ran about 45 ms longer while the window server worked, and the first
+frame was about 185 ms with it and about 170 ms without it. I removed it.
+
+What remains on BmiCalc: AppKit init about 55 ms (an empty AppKit program
+takes about 40 ms here), window creation about 33 ms, the activity about
+27 ms, and layout, draw and present about 20 ms.
+
+**TableLayout fix.** BmiCalc's table header cells have `layout_width=match_parent`
+and `layout_weight=1`. On Android a TableRow is a LinearLayout, so weighted
+cells share whatever row width the columns leave unused. Our TableRow gave
+each cell exactly its column width. In frame 1, with only the header, the
+four columns were squeezed to their text widths. Now the weighted cells
+share the spare width as LinearLayout does: the header fills the row in frame 1,
+and body rows line up under it. SelfTest has 3 new checks (51 in all).
 
 ## J4 step 2: Fragments
 

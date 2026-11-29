@@ -1475,6 +1475,11 @@ void Root_invalidate(JNIEnv*, jclass, jlong w) {
 void Root_runUntilClosed(JNIEnv*, jclass, jlong w) {
   [Win(w)->window makeKeyAndOrderFront:nil];
   [NSApp activateIgnoringOtherApps:YES];
+  // Draw the first frame now, before the run loop starts, so the window comes up with the
+  // app's content in it rather than empty for the first display cycle.
+  [Win(w)->view setNeedsDisplay:YES];
+  [Win(w)->window displayIfNeeded];
+  [CATransaction flush];
   [NSApp run];
 }
 
@@ -1634,6 +1639,9 @@ std::string InstallRoot() {
 
 int main(int argc, char** argv) {
   @autoreleasepool {
+    if (getenv("AOM_FIRST_FRAME_LOG") != nullptr) {
+      fprintf(stderr, "aom-art: main %.0f ms after process start\n", SecondsSinceProcessStart() * 1000);
+    }
     if (argc != 2) {
       fprintf(stderr, "usage: aom-art <app.apk>\n");
       return 2;
@@ -1665,6 +1673,9 @@ int main(int argc, char** argv) {
                                  "/Library/Application Support/apk-on-mac/apps";
 
     [NSApplication sharedApplication];
+    if (getenv("AOM_FIRST_FRAME_LOG") != nullptr) {
+      fprintf(stderr, "aom-art: appkit %.0f ms after process start\n", SecondsSinceProcessStart() * 1000);
+    }
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
     NSScreen* screen = [NSScreen mainScreen];
     gScale = screen ? screen.backingScaleFactor : 1.0;
@@ -1688,6 +1699,9 @@ int main(int argc, char** argv) {
     args.options = options.data();
     args.ignoreUnrecognized = JNI_FALSE;
     if (JNI_CreateJavaVM(&gVm, &gEnv, &args) != JNI_OK) Die("JNI_CreateJavaVM failed");
+    if (getenv("AOM_FIRST_FRAME_LOG") != nullptr) {
+      fprintf(stderr, "aom-art: runtime ready %.0f ms after process start\n", SecondsSinceProcessStart() * 1000);
+    }
 
     RegisterNatives(gEnv);
 

@@ -60,6 +60,7 @@ final class SelfTest {
         t.compoundDrawables();
         t.themeOverlay();
         t.tableColumns();
+        t.tableWeightedCells();
         t.layerGravity();
         t.multiplyTint();
         t.inflaterClones();
@@ -259,6 +260,23 @@ final class SelfTest {
         equal("table column 0 is its widest cell", 60, second.getChildAt(0).getWidth());
         equal("table column 1 starts after column 0", 60, second.getChildAt(1).getLeft());
         equal("table width is the column sum", 140, table.getMeasuredWidth());
+    }
+
+    /** Cells with layout_weight share a row's spare width, as in BmiCalc's table header. */
+    private void tableWeightedCells() {
+        android.widget.TableLayout table = new android.widget.TableLayout(context);
+        android.widget.TableRow row = new android.widget.TableRow(context);
+        for (int w : new int[] {30, 80}) {
+            row.addView(new Fixed(context, w, 10), new android.widget.TableRow.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        table.addView(row);
+        table.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.AT_MOST));
+        table.layout(0, 0, table.getMeasuredWidth(), table.getMeasuredHeight());
+        equal("weighted cell takes its column plus an equal share", 30 + 95, row.getChildAt(0).getWidth());
+        equal("next weighted cell starts after it", 125, row.getChildAt(1).getLeft());
+        equal("weighted cells fill the row", 300, row.getChildAt(1).getRight());
     }
 
     private void layerGravity() {
