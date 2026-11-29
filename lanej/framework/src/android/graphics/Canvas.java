@@ -235,6 +235,42 @@ public class Canvas {
     private static native void nativeRestore(long ctx);
     private static native void nativeTranslate(long ctx, float dx, float dy);
     private static native void nativeScale(long ctx, float sx, float sy);
+    public enum EdgeType { BW, AA }
+
+    /** True when nothing drawn inside the rect (current coordinates) could show through the clip. */
+    public boolean quickReject(float left, float top, float right, float bottom) {
+        return nativeQuickReject(context, left, top, right, bottom);
+    }
+
+    public boolean quickReject(float left, float top, float right, float bottom, EdgeType type) {
+        return quickReject(left, top, right, bottom);
+    }
+
+    public boolean quickReject(RectF rect) {
+        return quickReject(rect.left, rect.top, rect.right, rect.bottom);
+    }
+
+    public boolean quickReject(RectF rect, EdgeType type) {
+        return quickReject(rect);
+    }
+
+    /** The clip's bounds in current coordinates, rounded out; false when the clip is empty. */
+    public boolean getClipBounds(Rect bounds) {
+        float[] b = new float[4];
+        nativeGetClipBounds(context, b);
+        bounds.set((int) Math.floor(b[0]), (int) Math.floor(b[1]), (int) Math.ceil(b[2]), (int) Math.ceil(b[3]));
+        return !bounds.isEmpty();
+    }
+
+    public final Rect getClipBounds() {
+        Rect r = new Rect();
+        getClipBounds(r);
+        return r;
+    }
+
+    private static native boolean nativeQuickReject(long ctx, float l, float t, float r, float b);
+    private static native void nativeGetClipBounds(long ctx, float[] out);
+
     private static native void nativeClipRect(long ctx, float l, float t, float r, float b);
     private static native void nativeRotate(long ctx, float radians);
     private static native void nativeBeginLayer(long ctx, float alpha);

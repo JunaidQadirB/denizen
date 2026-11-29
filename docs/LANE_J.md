@@ -8,7 +8,8 @@ Status:
 - **J4 step 2 done:** an unmodified F-Droid app built on AndroidX Fragments (BmiCalc) runs: two `<fragment>` tags, one replaced at run time, in a ConstraintLayout with a CalendarView, Spinners, a TableLayout, the overflow menu and Up navigation.
 - **J4 install-time work done:** a boot image plus an odex verified once at install. First frames are now 137 to 165 ms and launch footprint is 4 to 7 MB lower.
 - **J4 step 3 done:** an unmodified F-Droid app with a RecyclerView (Clean Timer) runs: a GestureDetector-driven timer, a list that scrolls, flings and drops a row on swipe, and a theme switch that restarts the activity.
-- **Next:** not decided. Material Components (CoordinatorLayout, AppBarLayout, FloatingActionButton) is the largest gap left; the sizing is at the end of this page.
+- **J4 dirty-region redraw done:** frames redraw and present only the tiles that changed; a running stopwatch redraws about 20 K of 1.5 M px.
+- **Next:** J4 step 4, Material Components (CoordinatorLayout, AppBarLayout, FloatingActionButton), then a BottomNavigation or TabLayout app. The sizing is at the end of this page.
 
 **Budgets, per app** (enforced by `lanej/build-j2.sh` on all five APKs):
 - peak memory footprint under 60 MB (the number Activity Monitor shows);
@@ -23,6 +24,86 @@ lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone      # framework, resources
 out-macos/bin/aom-art app.apk                              # or: aom run app.apk
 aom install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
 ```
+
+## J4: dirty-region redraw
+
+A frame now redraws, and presents, only what changed. Before, every frame
+cleared and redrew the whole 960x1600 px window and swapped one full-window
+surface. Clean Timer's running stopwatch now redraws about 20 K px of its
+1.5 M px window.
+
+Clean Timer with its timer running, from 1 to 5 s after it starts (three runs
+each, the previous commit against this one, `scratch/dirty/bench.sh`):
+
+| | before | after |
+|---|---|---|
+| Pixels redrawn per frame | 1,536,000 | about 19,700 |
+| Draw time per frame (beginFrame, layout, draw) | 0.91 to 0.94 ms | 0.51 to 0.52 ms (one run 1.02 ms) |
+| Frames per second | 120 | 120 |
+| Peak footprint | 46.7 to 47.2 MB | 40.6 to 41.2 MB |
+| aom-art CPU over the 4 s | 4.0 s | 4.0 s |
+| WindowServer CPU over the 4 s | 1.43 to 1.45 s | 0.95 to 1.76 s |
+
+The app's CPU stays at one core, and drawing is not the reason. The stopwatch
+is a runnable that reposts itself with no delay, so the main loop runs it
+continuously; Android's would too. Drawing is now about 6% of that core,
+down from about 11%.
+
+The window server's CPU did not clearly drop: it composites 120 new frames a
+second either way, and the cost seems to be per frame more than per pixel.
+Capping the frame rate would be the lever for that; not done.
+
+The scripted runs' peaks (median of 3) went from 49.3 to 44.8 MB for Clean
+Timer, and stayed at 43.4 to 43.6 MB for hello.apk.
+
+**How it works.**
+- **Invalidation.** `View.invalidate` reports a rect, carried up the tree into
+  window pixels. Each step adds the view's position and translation, takes
+  away the parent's scroll, widens for an elevation shadow (4 x z) or for a
+  scale or rotation (to the parent's whole area), and clips to the parent.
+  `invalidate(Rect)` uses Android's scrolled coordinates. `setFrame`,
+  translation, elevation and translationZ damage both the old and the new
+  place. A new content view, a popup or a toast damages the whole window.
+- **Drawing.** `ViewRootImpl.beginFrame` lays out, runs the pre-draw and draw
+  listeners, and returns the changed rect. `onDraw` then draws under a clip,
+  and `ViewGroup.drawChild` skips children outside it (`Canvas.quickReject`,
+  new, as is `getClipBounds`).
+- **Tiles.** The window is a grid of 512 px tile layers, two IOSurfaces each.
+  A frame touches only the tiles the rect covers, and redraws in each only
+  what that buffer missed since it last showed (buffer age). Unchanged tiles'
+  layers are not touched. A tile that stops changing keeps one buffer (one
+  window of pixels at rest).
+- **Why 512 px.** 256 px tiles made full-window frames slower: BmiCalc's
+  first frame went from about 160 to 185 ms, because of 28 layers and 28
+  clipped tree walks. At 512 px its first-frame draw is 14.7 ms against
+  10.6 ms before, and its warm first frame is 155 to 160 ms.
+
+**Damage check.** `AOM_DAMAGE_CHECK=1` makes every `snap`/`wsnap` redraw the
+whole window afresh and compare it with what the tiles show. Channels may
+differ by up to 8 levels; path edges drawn at a tile's offset round a level
+apart. `build-j2.sh` reruns every app's scripted flow with it, in fresh app
+data so the measured run's footprint is unaffected, and fails on any
+difference. All 31 snapshots match.
+
+**Bugs it found, fixed:**
+- A Spinner's `onMeasure` sets its selected view's text, which requested
+  layout. That reached the root and asked for another frame, forever. That
+  loop predates this change; at about 1 ms a frame nobody noticed.
+  `View.requestLayout` now stops at a parent already waiting for layout, as
+  on Android. A request that reaches the root during layout gets up to two
+  more passes in the same frame, like Android's second layout pass.
+- Popups and the toast were laid out while drawing. A popup ListView moving
+  its rows then damaged, and asked for, the next frame without end. They are
+  now laid out in `beginFrame` when new, resized or asking.
+- An invalidate made while a frame draws (ItemTouchHelper asking for the next
+  frame of its swipe animation) went straight to `setNeedsDisplay`. AppKit
+  displayed again within the same run loop pass, the Looper never ran, and
+  the animation never finished. Such invalidates now wait for the next pass,
+  as Android's wait for the next vsync.
+- Returning to an activity whose view tree was already laid out produced no
+  damage. `setView` now damages the whole window.
+- Snapshots used `displayIfNeeded`, which does not draw a dirty layer whose
+  view reports `needsDisplay` NO; they now draw pending changes themselves.
 
 ## J4 step 3: RecyclerView
 

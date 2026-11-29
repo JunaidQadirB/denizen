@@ -318,7 +318,7 @@ public abstract class ViewGroup extends View implements ViewParent {
 
     @Override
     public void invalidateChild(View child) {
-        invalidate();
+        child.invalidate();
     }
 
     @Override
@@ -429,6 +429,15 @@ public abstract class ViewGroup extends View implements ViewParent {
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         float alpha = child.getAlpha();
         if (alpha <= 0f) return false;
+        // Outside the clip (the part of the window being redrawn): skip it, shadow included.
+        if (!child.hasTransform()) {
+            float x = child.getLeft() + child.getTranslationX();
+            float y = child.getTop() + child.getTranslationY();
+            float reach = child.getZ() > 0 ? (float) Math.ceil(4 * child.getZ()) + 1 : 0;
+            if (canvas.quickReject(x - reach, y - reach, x + child.getWidth() + reach, y + child.getHeight() + reach)) {
+                return false;
+            }
+        }
         canvas.save();
         canvas.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
         child.applyTransform(canvas);

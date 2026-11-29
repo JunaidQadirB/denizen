@@ -10,8 +10,8 @@ import java.util.List;
 /**
  * Connects a View tree to one macOS window (an NSWindow with a flipped NSView,
  * created by the aom-art launcher). Sizes and coordinates are Android pixels
- * (backing-store pixels); the launcher scales them to points. The native view
- * calls onDraw() from drawRect: on the main thread; invalidate() and
+ * (backing-store pixels); the launcher scales them to points. Each frame the native
+ * view calls beginFrame() and then onDraw(), clipped to what changed; invalidate() and
  * requestLayout() mark the NSView dirty, so nothing runs while the window is
  * idle. Mouse, wheel and key events arrive through the on* callbacks; keys go
  * to the WindowCallback (the Activity) first, which hands them to the
@@ -32,6 +32,7 @@ public final class ViewRootImpl implements ViewParent {
     private int mWidth = -1;
     private int mHeight = -1;
     private boolean mLayoutRequested = true;
+    private final android.graphics.Rect mDirty = new android.graphics.Rect();
     private View mFocused;
     private WindowCallback mCallback;
     private long mDownTime;
@@ -39,6 +40,7 @@ public final class ViewRootImpl implements ViewParent {
     // The toast overlay: drawn over the tree, gone after its duration.
     private Object mToastToken;
     private View mToastView;
+    private boolean mToastNeedsLayout;
     private int mToastGravity;
     private int mToastX;
     private int mToastY;
@@ -74,6 +76,7 @@ public final class ViewRootImpl implements ViewParent {
         view.mParent = this;
         view.dispatchAttachedToWindow(true);
         requestLayout();
+        damageAll();  // a new tree: nothing on screen is current, even where frames match
     }
 
     public View getView() { return mView; }
@@ -113,7 +116,22 @@ public final class ViewRootImpl implements ViewParent {
     }
 
     @Override
+    public boolean isLayoutRequested() { return mLayoutRequested; }
+
+    @Override
     public void invalidateChild(View child) {
+        child.invalidate();
+    }
+
+    /** Window pixels to redraw at the next frame (views report them through View.damage). */
+    void damage(float l, float t, float r, float b) {
+        mDirty.union((int) Math.floor(l), (int) Math.floor(t), (int) Math.ceil(r), (int) Math.ceil(b));
+        scheduleDraw();
+    }
+
+    /** The whole window: popups and toasts coming or going, a transformed root. */
+    void damageAll() {
+        mDirty.set(0, 0, Integer.MAX_VALUE / 2, Integer.MAX_VALUE / 2);
         scheduleDraw();
     }
 
@@ -169,6 +187,7 @@ public final class ViewRootImpl implements ViewParent {
     private static final class Panel {
         final View view;
         final WindowManager.LayoutParams lp = new WindowManager.LayoutParams();
+        boolean needsLayout = true;  // added or its parameters changed
 
         Panel(View view, WindowManager.LayoutParams lp) {
             this.view = view;
@@ -196,7 +215,7 @@ public final class ViewRootImpl implements ViewParent {
         if ((lp.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
             view.requestFocus();
         }
-        scheduleDraw();
+        damageAll();
     }
 
     /** @hide WindowManager.updateViewLayout. */
@@ -204,7 +223,8 @@ public final class ViewRootImpl implements ViewParent {
         for (Panel p : mPanels) {
             if (p.view == view && params instanceof WindowManager.LayoutParams) {
                 p.lp.copyFrom((WindowManager.LayoutParams) params);
-                scheduleDraw();
+                p.needsLayout = true;
+                damageAll();
                 return;
             }
         }
@@ -221,7 +241,7 @@ public final class ViewRootImpl implements ViewParent {
                 if (mFocused != null && isDescendant(mFocused, view)) setFocusedView(null);
                 view.dispatchAttachedToWindow(false);
                 view.mParent = null;
-                scheduleDraw();
+                damageAll();
                 return;
             }
         }
@@ -255,6 +275,7 @@ public final class ViewRootImpl implements ViewParent {
             default: top = p.lp.y; break;
         }
         v.layout(left, top, left + w, top + h);
+        p.needsLayout = false;
     }
 
     private static int panelSpec(int size, int available) {
@@ -267,7 +288,6 @@ public final class ViewRootImpl implements ViewParent {
 
     private void drawPanels(Canvas canvas, int width, int height) {
         for (Panel p : mPanels) {
-            layoutPanel(p, width, height);
             if ((p.lp.flags & WindowManager.LayoutParams.FLAG_DIM_BEHIND) != 0 && p.lp.dimAmount > 0) {
                 android.graphics.Paint dim = new android.graphics.Paint();
                 dim.setColor(Math.round(Math.min(1f, p.lp.dimAmount) * 255) << 24);
@@ -341,13 +361,14 @@ public final class ViewRootImpl implements ViewParent {
         hideToast();
         mToastToken = token;
         mToastView = view;
+        mToastNeedsLayout = true;
         mToastGravity = gravity;
         mToastX = x;
         mToastY = y;
         view.mParent = this;
         view.dispatchAttachedToWindow(true);
         mHandler.postDelayed(mHideToast, durationMs);
-        scheduleDraw();
+        damageAll();
     }
 
     public void cancelToast(Object token) {
@@ -361,35 +382,68 @@ public final class ViewRootImpl implements ViewParent {
             mToastView.mParent = null;
             mToastView = null;
             mToastToken = null;
-            scheduleDraw();
+            damageAll();
         }
     }
 
     // ---------------------------------------------------------------- native callbacks
 
-    /** Called by the native view (main thread) with a CGContext for one frame, sizes in pixels. */
-    private void onDraw(long cgContext, int width, int height) {
-        if (mView == null) return;
-        if (width != mWidth || height != mHeight || mLayoutRequested) {
+    /**
+     * Called by the native view (main thread) before each frame, sizes in pixels: lays the
+     * tree out if needed, runs pre-draw listeners, and returns the window rect that changed
+     * since the last frame ({left, top, right, bottom}), or null when nothing did. The native
+     * side redraws that rect, plus whatever the buffer it draws into missed, through onDraw.
+     */
+    private int[] beginFrame(int width, int height) {
+        if (mView == null) return null;
+        boolean sizeChanged = width != mWidth || height != mHeight;
+        if (sizeChanged || mLayoutRequested) {
+            if (sizeChanged) damageAll();
             mWidth = width;
             mHeight = height;
-            mLayoutRequested = false;
-            mView.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                    View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
-            mView.layout(0, 0, mView.getMeasuredWidth(), mView.getMeasuredHeight());
+            // Requests that reach this root during the pass are taken into it (isLayoutRequested
+            // stays true, as Android's root keeps its force-layout flag), and a tree that asks
+            // again by the end gets another pass, two at most, like Android's second layout
+            // pass; still asking after that, it gets the next frame.
+            for (int pass = 0; pass < 3; pass++) {
+                mLayoutRequested = true;
+                mView.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                        View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+                mView.layout(0, 0, mView.getMeasuredWidth(), mView.getMeasuredHeight());
+                mLayoutRequested = false;
+                if (!mView.isLayoutRequested()) break;
+            }
+            if (mView.isLayoutRequested()) requestLayout();
             mTreeObserver.dispatchOnGlobalLayout();
         }
+        // Popups and the toast, laid out here (not while drawing, where a layout that moves
+        // anything would damage, and so ask for, another frame) when new, resized or asking.
+        for (Panel p : mPanels) {
+            if (sizeChanged || p.needsLayout || p.view.isLayoutRequested()) layoutPanel(p, width, height);
+        }
+        if (mToastView != null && (sizeChanged || mToastNeedsLayout || mToastView.isLayoutRequested())) {
+            layoutToast(width, height);
+        }
         mTreeObserver.dispatchOnPreDraw();
+        mTreeObserver.dispatchOnDraw();  // as on Android, just before the tree is drawn
+        boolean changed = mDirty.intersect(0, 0, width, height);
+        int[] rect = changed ? new int[] {mDirty.left, mDirty.top, mDirty.right, mDirty.bottom} : null;
+        mDirty.setEmpty();
+        return rect;
+    }
+
+    /** Draws the frame into a CGContext the native side has clipped to what it redraws (once per tile). */
+    private void onDraw(long cgContext, int width, int height) {
+        if (mView == null) return;
         Canvas canvas = new Canvas(cgContext);
         mView.draw(canvas);
         drawPanels(canvas, width, height);
-        mTreeObserver.dispatchOnDraw();
         if (mToastView != null) {
-            drawToast(canvas, width, height);
+            drawToast(canvas);
         }
     }
 
-    private void drawToast(Canvas canvas, int width, int height) {
+    private void layoutToast(int width, int height) {
         int margin = Math.round(24 * mView.getResources().getDisplayMetrics().density);
         mToastView.measure(View.MeasureSpec.makeMeasureSpec(width - 2 * margin, View.MeasureSpec.AT_MOST),
                 View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.AT_MOST));
@@ -403,8 +457,12 @@ public final class ViewRootImpl implements ViewParent {
             default: top = height - h - mToastY; break;
         }
         mToastView.layout(left, top, left + w, top + h);
+        mToastNeedsLayout = false;
+    }
+
+    private void drawToast(Canvas canvas) {
         canvas.save();
-        canvas.translate(left, top);
+        canvas.translate(mToastView.getLeft(), mToastView.getTop());
         mToastView.draw(canvas);
         canvas.restore();
     }

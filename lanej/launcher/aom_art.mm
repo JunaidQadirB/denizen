@@ -31,6 +31,8 @@
 //   AOM_TEST_PASTEBOARD=1     the clipboard is a private pasteboard, not the user's
 //   AOM_TEST_NO_OPEN_URL=1    URLs an app opens are logged ("aom-art: open-url <url>"), not opened
 //   AOM_MEM_LOG=1             log footprint and malloc use after every frame
+//   AOM_FRAME_LOG=1           log each frame's redrawn area and its time
+//   AOM_DAMAGE_CHECK=1        at each snap/wsnap, redraw the whole frame and compare it with the one shown
 //   AOM_ART_OPTS=<options>    extra runtime options, space-separated (e.g. -verbose:gc)
 
 #import <AppKit/AppKit.h>
@@ -53,6 +55,7 @@
 #include <mach/mach_vm.h>
 #include <malloc/malloc.h>
 
+#include <algorithm>
 #include <map>
 #include <string>
 #include <tuple>
@@ -74,7 +77,9 @@ JavaVM* gVm = nullptr;
 JNIEnv* gEnv = nullptr;  // the main thread's env; every native below runs on it
                          // except Looper.nativeScheduleWake, which hops to the main thread.
 CGFloat gScale = 1;      // Android pixels per point (the density)
-jmethodID gOnDraw, gOnClosed, gOnMouse, gOnScroll, gOnKey;
+bool gInFrame = false;   // inside AOMView updateLayer: beginFrame and onDraw
+bool gInvalidateDeferred = false;
+jmethodID gBeginFrame, gOnDraw, gOnClosed, gOnMouse, gOnScroll, gOnKey;
 jmethodID gLooperDispatch = nullptr;
 jclass gLooperClass = nullptr;
 jfieldID gTvType, gTvData, gTvString, gTvCookie, gTvResourceId, gTvDensity;
@@ -253,6 +258,21 @@ void Canvas_scale(JNIEnv*, jclass, jlong ctx, jfloat sx, jfloat sy) {
 void Canvas_clipRect(JNIEnv*, jclass, jlong ctx, jfloat l, jfloat t, jfloat r, jfloat b) {
   CGContextClipToRect(Ctx(ctx), CGRectMake(l, t, r - l, b - t));
 }
+
+jboolean Canvas_quickReject(JNIEnv*, jclass, jlong ctx, jfloat l, jfloat t, jfloat r, jfloat b) {
+  if (r <= l || b <= t) return JNI_TRUE;
+  // The clip's bounding box in user space: the current transform is already applied.
+  return CGRectIntersectsRect(CGContextGetClipBoundingBox(Ctx(ctx)), CGRectMake(l, t, r - l, b - t))
+             ? JNI_FALSE : JNI_TRUE;
+}
+
+void Canvas_getClipBounds(JNIEnv* env, jclass, jlong ctx, jfloatArray out) {
+  CGRect c = CGContextGetClipBoundingBox(Ctx(ctx));
+  jfloat v[4] = {static_cast<jfloat>(CGRectGetMinX(c)), static_cast<jfloat>(CGRectGetMinY(c)),
+                 static_cast<jfloat>(CGRectGetMaxX(c)), static_cast<jfloat>(CGRectGetMaxY(c))};
+  env->SetFloatArrayRegion(out, 0, 4, v);
+}
+
 
 void Canvas_drawColor(JNIEnv*, jclass, jlong ctx, jint argb) {
   CGColorRef color = CreateColor(argb);
@@ -1044,15 +1064,35 @@ int AndroidMeta(NSEventModifierFlags f) {
 
 // ------------------------------------------------------------------ the window
 
+// The content is a grid of tile layers, each showing an IOSurface drawn on the CPU. A frame
+// redraws and swaps only the tiles the damage touches, so the window server composites only
+// those (a running timer swaps one or two 256 px tiles, not the window).
+constexpr int kTile = 512;        // tile edge, pixels
+// Per tile: the one shown and one to draw. When the window server still holds the other (it
+// lets go a frame late), that one is replaced, not kept: a third buffer per tile would hold
+// three windows of pixels during full-window changes.
+constexpr int kTileBuffers = 2;
+
+struct Tile {
+  CALayer* layer;
+  CGRect rect;                         // window pixels, origin top-left
+  IOSurfaceRef buffers[kTileBuffers];
+  uint64_t presented[kTileBuffers];    // per buffer: the frame it last showed
+  CGRect missed[kTileBuffers];         // per buffer: window pixels changed since it was drawn
+  IOSurfaceRef shown;
+  double changedAt;                    // when the tile last changed (spare buffers go after a pause)
+};
+
 @interface AOMView : NSView
 @property(nonatomic) jobject root;  // global ref to the ViewRootImpl
 @property(nonatomic) BOOL drewFirstFrame;
 @end
 
 @implementation AOMView {
-  IOSurfaceRef _surfaces[2];  // frame buffers, used in turn
-  int _next;
-  IOSurfaceRef _shown;  // the newest frame, for snapshots
+  std::vector<Tile> _tiles;
+  size_t _tilesWidth, _tilesHeight;  // window pixels the grid covers
+  uint64_t _frames;
+  BOOL _trimScheduled;
 }
 - (BOOL)isFlipped {
   return YES;  // Android coordinates: origin top-left, y down
@@ -1066,42 +1106,31 @@ int AndroidMeta(NSEventModifierFlags f) {
 - (BOOL)acceptsFirstMouse:(NSEvent*)event {
   return YES;
 }
-// Frames are drawn on the CPU into IOSurfaces that become the layer's
-// contents (two, alternating, so the window server can show one while the
-// next is drawn). AppKit's drawRect: path, after a view's third redraw,
-// switches the layer to GPU-accelerated drawing and charges the process about
-// 120 MB of "graphics" footprint (a plain AppKit view measures the same); a
-// CPU-drawn surface set as layer.contents never does, and an IOSurface is
-// shared with the window server instead of copied.
+// Frames are drawn on the CPU into IOSurfaces that become layer contents. AppKit's drawRect:
+// path, after a view's third redraw, switches the layer to GPU-accelerated drawing and charges
+// the process about 120 MB of "graphics" footprint (a plain AppKit view measures the same); a
+// CPU-drawn surface set as layer.contents never does, and an IOSurface is shared with the
+// window server instead of copied.
 - (BOOL)wantsUpdateLayer {
   return YES;
 }
-- (IOSurfaceRef)surfaceWidth:(size_t)w height:(size_t)h {
-  IOSurfaceRef s = _surfaces[_next];
-  if (s != nullptr && (IOSurfaceGetWidth(s) != w || IOSurfaceGetHeight(s) != h || IOSurfaceIsInUse(s))) {
-    CFRelease(s);
-    s = nullptr;
-  }
-  if (s == nullptr) {
-    NSDictionary* props = @{
-      (id)kIOSurfaceWidth : @(w),
-      (id)kIOSurfaceHeight : @(h),
-      (id)kIOSurfaceBytesPerElement : @4,
-      (id)kIOSurfacePixelFormat : @(static_cast<unsigned>('BGRA')),
-    };
-    s = IOSurfaceCreate((__bridge CFDictionaryRef)props);
-    if (s == nullptr) Die("cannot allocate a frame surface");
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    CFPropertyListRef plist = CGColorSpaceCopyPropertyList(space);
-    IOSurfaceSetValue(s, kIOSurfaceColorSpace, plist);
-    CFRelease(plist);
-    CGColorSpaceRelease(space);
-    _surfaces[_next] = s;
-  }
-  _next ^= 1;
+IOSurfaceRef NewFrameSurface(size_t w, size_t h) {
+  NSDictionary* props = @{
+    (id)kIOSurfaceWidth : @(w),
+    (id)kIOSurfaceHeight : @(h),
+    (id)kIOSurfaceBytesPerElement : @4,
+    (id)kIOSurfacePixelFormat : @(static_cast<unsigned>('BGRA')),
+  };
+  IOSurfaceRef s = IOSurfaceCreate((__bridge CFDictionaryRef)props);
+  if (s == nullptr) Die("cannot allocate a frame surface");
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CFPropertyListRef plist = CGColorSpaceCopyPropertyList(space);
+  IOSurfaceSetValue(s, kIOSurfaceColorSpace, plist);
+  CFRelease(plist);
+  CGColorSpaceRelease(space);
   return s;
 }
-// A bitmap context drawing into a locked surface, in Android coordinates.
+// A bitmap context drawing into a locked surface (CG's coordinates; callers flip to Android's).
 CGContextRef SurfaceContext(IOSurfaceRef s) {
   CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
   CGContextRef ctx = CGBitmapContextCreate(IOSurfaceGetBaseAddress(s), IOSurfaceGetWidth(s),
@@ -1110,32 +1139,181 @@ CGContextRef SurfaceContext(IOSurfaceRef s) {
   CGColorSpaceRelease(space);
   return ctx;
 }
+- (void)releaseTiles {
+  for (Tile& t : _tiles) {
+    [t.layer removeFromSuperlayer];
+    for (IOSurfaceRef b : t.buffers) {
+      if (b != nullptr) CFRelease(b);
+    }
+  }
+  _tiles.clear();
+}
+// (Re)builds the grid for a window of w x h pixels.
+- (void)layoutTilesWidth:(size_t)w height:(size_t)h {
+  if (w == _tilesWidth && h == _tilesHeight && !_tiles.empty()) return;
+  [self releaseTiles];
+  _tilesWidth = w;
+  _tilesHeight = h;
+  self.layer.geometryFlipped = YES;  // sublayer frames from the top-left, like the tiles
+  for (size_t y = 0; y < h; y += kTile) {
+    for (size_t x = 0; x < w; x += kTile) {
+      Tile t = {};
+      t.rect = CGRectMake(x, y, std::min<size_t>(kTile, w - x), std::min<size_t>(kTile, h - y));
+      t.layer = [CALayer layer];
+      t.layer.actions = @{@"contents" : [NSNull null], @"bounds" : [NSNull null], @"position" : [NSNull null]};
+      t.layer.contentsScale = gScale;
+      t.layer.frame = CGRectMake(t.rect.origin.x / gScale, t.rect.origin.y / gScale,
+                                 t.rect.size.width / gScale, t.rect.size.height / gScale);
+      [self.layer addSublayer:t.layer];
+      _tiles.push_back(t);
+    }
+  }
+}
+// The buffer of tile t to draw into: one the window server is not holding, else a new one.
+- (int)bufferForTile:(Tile&)t {
+  int best = -1;
+  for (int i = 0; i < kTileBuffers; i++) {
+    IOSurfaceRef b = t.buffers[i];
+    if (b == nullptr || b == t.shown || IOSurfaceIsInUse(b)) continue;
+    if (best < 0 || t.presented[i] > t.presented[best]) best = i;
+  }
+  if (best >= 0) return best;
+  int slot = -1;  // an empty slot, else the buffer shown longest ago
+  for (int i = 0; i < kTileBuffers; i++) {
+    if (t.buffers[i] == nullptr) { slot = i; break; }
+    if (t.buffers[i] != t.shown && (slot < 0 || t.presented[i] < t.presented[slot])) slot = i;
+  }
+  if (t.buffers[slot] != nullptr) CFRelease(t.buffers[slot]);
+  t.buffers[slot] = NewFrameSurface(static_cast<size_t>(t.rect.size.width), static_cast<size_t>(t.rect.size.height));
+  t.missed[slot] = t.rect;  // a new buffer holds nothing yet
+  return slot;
+}
+// Draws `clip` (window pixels) of the frame into ctx, whose pixels start at window `origin`:
+// white, then the tree (ViewRootImpl.onDraw), in Android coordinates.
+- (void)drawFrameInto:(CGContextRef)ctx height:(size_t)h origin:(CGPoint)origin clip:(CGRect)clip {
+  CGContextTranslateCTM(ctx, 0, h);  // origin top-left, y down
+  CGContextScaleCTM(ctx, 1, -1);
+  CGContextTranslateCTM(ctx, -origin.x, -origin.y);
+  CGContextClipToRect(ctx, clip);
+  CGContextSetRGBFillColor(ctx, 1, 1, 1, 1);
+  CGContextFillRect(ctx, clip);
+  gEnv->CallVoidMethod(self.root, gOnDraw, reinterpret_cast<jlong>(ctx), static_cast<jint>(_tilesWidth),
+                       static_cast<jint>(_tilesHeight));
+}
+// A frame redraws only what changed. ViewRootImpl.beginFrame reports the window rect its views
+// invalidated. Each tile that rect touches takes a free buffer, redraws what that buffer has
+// missed since it was last drawn (the buffer-age scheme: the tree, clipped to it), and shows it; the
+// other tiles, unchanged, are left alone.
 - (void)updateLayer {
   NSSize size = self.bounds.size;
   size_t w = static_cast<size_t>(lround(size.width * gScale));
   size_t h = static_cast<size_t>(lround(size.height * gScale));
   if (w == 0 || h == 0) return;
-  IOSurfaceRef surface = [self surfaceWidth:w height:h];
-  IOSurfaceLock(surface, 0, nullptr);
-  CGContextRef ctx = SurfaceContext(surface);
-  if (ctx == nullptr) Die("cannot draw into the frame surface");
-  CGContextTranslateCTM(ctx, 0, h);  // Android coordinates: origin top-left, y down
-  CGContextScaleCTM(ctx, 1, -1);
-  CGContextSetRGBFillColor(ctx, 1, 1, 1, 1);
-  CGContextFillRect(ctx, CGRectMake(0, 0, w, h));
-  gEnv->CallVoidMethod(self.root, gOnDraw, reinterpret_cast<jlong>(ctx), static_cast<jint>(w),
-                       static_cast<jint>(h));
-  CGContextRelease(ctx);
-  IOSurfaceUnlock(surface, 0, nullptr);
-  CheckJava(gEnv, "ViewRootImpl.onDraw");
-  self.layer.contentsScale = gScale;
-  self.layer.contents = (__bridge id)surface;
-  _shown = surface;
+  double start = CFAbsoluteTimeGetCurrent();
+  gInFrame = true;
+  struct FrameScope {
+    ~FrameScope() { gInFrame = false; }
+  } frameScope;
+  jintArray dirty = static_cast<jintArray>(gEnv->CallObjectMethod(
+      self.root, gBeginFrame, static_cast<jint>(w), static_cast<jint>(h)));
+  CheckJava(gEnv, "ViewRootImpl.beginFrame");
+  CGRect damage = CGRectNull;
+  if (dirty != nullptr) {
+    jint d[4];
+    gEnv->GetIntArrayRegion(dirty, 0, 4, d);
+    gEnv->DeleteLocalRef(dirty);
+    damage = CGRectMake(d[0], d[1], d[2] - d[0], d[3] - d[1]);
+  }
+  if (w != _tilesWidth || h != _tilesHeight || _tiles.empty()) {
+    [self layoutTilesWidth:w height:h];
+    damage = CGRectMake(0, 0, w, h);  // new tiles show nothing yet
+  }
+  damage = CGRectIntersection(damage, CGRectMake(0, 0, w, h));
+  if (CGRectIsEmpty(damage)) return;  // nothing changed
+  _frames++;
+  int tilesDrawn = 0;
+  for (Tile& t : _tiles) {
+    CGRect part = CGRectIntersection(damage, t.rect);
+    for (int i = 0; i < kTileBuffers; i++) {
+      if (t.buffers[i] != nullptr) t.missed[i] = CGRectUnion(t.missed[i], part);
+    }
+    if (CGRectIsEmpty(part)) continue;  // unchanged
+    int slot = [self bufferForTile:t];
+    IOSurfaceRef buffer = t.buffers[slot];
+    // Only what this buffer missed since it was last drawn (this frame's change and the ones
+    // shown in the other buffer meanwhile); the rest of its pixels are still current.
+    CGRect clip = CGRectIntersection(t.missed[slot], t.rect);
+    IOSurfaceLock(buffer, 0, nullptr);
+    CGContextRef ctx = SurfaceContext(buffer);
+    if (ctx == nullptr) Die("cannot draw into a frame surface");
+    [self drawFrameInto:ctx height:static_cast<size_t>(t.rect.size.height) origin:t.rect.origin clip:clip];
+    CGContextRelease(ctx);
+    IOSurfaceUnlock(buffer, 0, nullptr);
+    CheckJava(gEnv, "ViewRootImpl.onDraw");
+    t.missed[slot] = CGRectNull;
+    t.presented[slot] = _frames;
+    t.layer.contents = (__bridge id)buffer;
+    t.shown = buffer;
+    t.changedAt = start;
+    tilesDrawn++;
+  }
+  [self scheduleTrim];
+  if (getenv("AOM_FRAME_LOG") != nullptr) {
+    fprintf(stderr, "aom-art: frame %.0fx%.0f px at %.0f,%.0f redrawn, %d of %zu tiles, %.2f ms\n",
+            damage.size.width, damage.size.height, damage.origin.x, damage.origin.y, tilesDrawn, _tiles.size(),
+            (CFAbsoluteTimeGetCurrent() - start) * 1000);
+  }
   if (getenv("AOM_MEM_LOG") != nullptr) LogMemory("frame");
   if (!self.drewFirstFrame) {
     self.drewFirstFrame = YES;
     [self afterFirstFrame];
   }
+}
+// Once a tile stops changing it keeps only the buffer it shows (one window of pixels at rest);
+// spare buffers stay only where something is still animating.
+- (void)scheduleTrim {
+  if (_trimScheduled) return;
+  _trimScheduled = YES;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1000 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+    self->_trimScheduled = NO;
+    double now = CFAbsoluteTimeGetCurrent();
+    BOOL animating = NO;
+    for (Tile& t : self->_tiles) {
+      if (now - t.changedAt < 0.5) {
+        animating = YES;
+        continue;
+      }
+      for (IOSurfaceRef& b : t.buffers) {
+        if (b == nullptr || b == t.shown) continue;
+        CFRelease(b);
+        b = nullptr;
+      }
+    }
+    if (animating) [self scheduleTrim];
+  });
+}
+// The frame as shown: every tile's current buffer, in one bitmap (for snapshots and checks).
+- (CGContextRef)newShownFrame CF_RETURNS_RETAINED {
+  if (_tiles.empty()) return nullptr;
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef frame = CGBitmapContextCreate(nullptr, _tilesWidth, _tilesHeight, 8, _tilesWidth * 4, space,
+                                             kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  CGColorSpaceRelease(space);
+  if (frame == nullptr) Die("cannot allocate a frame bitmap");
+  uint8_t* dst = static_cast<uint8_t*>(CGBitmapContextGetData(frame));
+  for (const Tile& t : _tiles) {
+    if (t.shown == nullptr) continue;
+    IOSurfaceLock(t.shown, kIOSurfaceLockReadOnly, nullptr);
+    const uint8_t* src = static_cast<const uint8_t*>(IOSurfaceGetBaseAddress(t.shown));
+    size_t stride = IOSurfaceGetBytesPerRow(t.shown);
+    size_t x = static_cast<size_t>(t.rect.origin.x), y = static_cast<size_t>(t.rect.origin.y);
+    size_t tw = static_cast<size_t>(t.rect.size.width), th = static_cast<size_t>(t.rect.size.height);
+    for (size_t row = 0; row < th; row++) {
+      memcpy(dst + (y + row) * _tilesWidth * 4 + x * 4, src + row * stride, tw * 4);
+    }
+    IOSurfaceUnlock(t.shown, kIOSurfaceLockReadOnly, nullptr);
+  }
+  return frame;
 }
 
 // ---- input
@@ -1217,15 +1395,62 @@ CGContextRef SurfaceContext(IOSurfaceRef s) {
 
 // ---- test hooks
 
+// AOM_DAMAGE_CHECK=1: at each snapshot, draw the whole frame afresh and compare it with the
+// frame shown, which was built from redrawn rects; a difference means some change was never
+// invalidated (or was invalidated too narrowly). Logs "damage check ok" or the differing area.
+- (void)checkDamage {
+  [self updateLayer];  // draw what is pending: needsDisplay does not report a dirty layer
+  CGContextRef shownFrame = [self newShownFrame];
+  if (shownFrame == nullptr) return;
+  size_t w = _tilesWidth, h = _tilesHeight;
+  CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef full = CGBitmapContextCreate(nullptr, w, h, 8, w * 4, space,
+                                            kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  CGColorSpaceRelease(space);
+  if (full == nullptr) Die("cannot allocate the damage check bitmap");
+  [self drawFrameInto:full height:h origin:CGPointZero clip:CGRectMake(0, 0, w, h)];
+  CheckJava(gEnv, "ViewRootImpl.onDraw");
+  const uint32_t* shown = static_cast<const uint32_t*>(CGBitmapContextGetData(shownFrame));
+  const uint32_t* fresh = static_cast<const uint32_t*>(CGBitmapContextGetData(full));
+  // Pixels count as different when a channel is off by more than kTolerance: edges of paths drawn
+  // at a tile's offset rather than the window's can round a level or two apart, while anything
+  // stale (an old digit, a moved view) is off by far more.
+  constexpr int kTolerance = 8;
+  size_t count = 0, minX = w, minY = h, maxX = 0, maxY = 0;
+  int worst = 0;
+  for (size_t y = 0; y < h; y++) {
+    for (size_t x = 0; x < w; x++) {
+      uint32_t a = shown[y * w + x], b = fresh[y * w + x];
+      if (a == b) continue;
+      int delta = 0;
+      for (int c = 0; c < 32; c += 8) {
+        delta = std::max(delta, std::abs(static_cast<int>((a >> c) & 0xff) - static_cast<int>((b >> c) & 0xff)));
+      }
+      worst = std::max(worst, delta);
+      if (delta <= kTolerance) continue;
+      count++;
+      minX = std::min(minX, x);
+      maxX = std::max(maxX, x);
+      minY = std::min(minY, y);
+      maxY = std::max(maxY, y);
+    }
+  }
+  CGContextRelease(shownFrame);
+  CGContextRelease(full);
+  if (count == 0) {
+    fprintf(stderr, "aom-art: damage check ok (largest channel difference %d)\n", worst);
+  } else {
+    fprintf(stderr, "aom-art: damage check FAILED: %zu pixels differ (by up to %d) in x %zu-%zu, y %zu-%zu\n", count, worst, minX,
+            maxX, minY, maxY);
+  }
+}
 - (void)snapshotTo:(const char*)file {
-  [self displayIfNeeded];  // draw pending changes first
+  if (getenv("AOM_DAMAGE_CHECK") != nullptr) [self checkDamage];
+  [self updateLayer];  // draw pending changes first (displayIfNeeded may not: see checkDamage)
   CGImageRef image = nullptr;
-  if (_shown != nullptr) {
-    IOSurfaceLock(_shown, kIOSurfaceLockReadOnly, nullptr);
-    CGContextRef ctx = SurfaceContext(_shown);
-    image = ctx ? CGBitmapContextCreateImage(ctx) : nullptr;
-    if (ctx) CGContextRelease(ctx);
-    IOSurfaceUnlock(_shown, kIOSurfaceLockReadOnly, nullptr);
+  if (CGContextRef frame = [self newShownFrame]) {
+    image = CGBitmapContextCreateImage(frame);
+    CGContextRelease(frame);
   }
   NSURL* url = [NSURL fileURLWithPath:[NSString stringWithUTF8String:file]];
   CGImageDestinationRef dest = CGImageDestinationCreateWithURL((__bridge CFURLRef)url,
@@ -1244,7 +1469,8 @@ CGContextRef SurfaceContext(IOSurfaceRef s) {
 // CGWindowListCreateImage is looked up at run time: newer SDKs mark it
 // unavailable in favour of ScreenCaptureKit, which needs that permission.
 - (void)windowSnapshotTo:(const char*)file {
-  [self displayIfNeeded];
+  if (getenv("AOM_DAMAGE_CHECK") != nullptr) [self checkDamage];
+  [self updateLayer];
   [CATransaction flush];
   typedef CGImageRef (*CreateImageFn)(CGRect, uint32_t, uint32_t, uint32_t);
   static CreateImageFn create = reinterpret_cast<CreateImageFn>(dlsym(RTLD_DEFAULT, "CGWindowListCreateImage"));
@@ -1504,8 +1730,22 @@ void Root_setTitle(JNIEnv* env, jclass, jlong w, jstring title) {
   Win(w)->window.title = ToNSString(env, title);
 }
 
+// An invalidate made while a frame is drawn (an animation asking for its next frame from
+// onDraw) waits for the next run loop pass, as Android's waits for the next vsync: marked now,
+// AppKit would display again within the same pass, and the loop would never turn to run the
+// Looper (the animation's own clock) or input.
 void Root_invalidate(JNIEnv*, jclass, jlong w) {
-  [Win(w)->view setNeedsDisplay:YES];
+  AOMView* view = Win(w)->view;
+  if (!gInFrame) {
+    [view setNeedsDisplay:YES];
+    return;
+  }
+  if (gInvalidateDeferred) return;
+  gInvalidateDeferred = true;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    gInvalidateDeferred = false;
+    [view setNeedsDisplay:YES];
+  });
 }
 
 void Root_runUntilClosed(JNIEnv*, jclass, jlong w) {
@@ -1551,6 +1791,8 @@ void RegisterNatives(JNIEnv* env) {
       NM("nativeTranslate", "(JFF)V", Canvas_translate),
       NM("nativeScale", "(JFF)V", Canvas_scale),
       NM("nativeClipRect", "(JFFFF)V", Canvas_clipRect),
+      NM("nativeQuickReject", "(JFFFF)Z", Canvas_quickReject),
+      NM("nativeGetClipBounds", "(J[F)V", Canvas_getClipBounds),
       NM("nativeRotate", "(JF)V", Canvas_rotate),
       NM("nativeBeginLayer", "(JF)V", Canvas_beginLayer),
       NM("nativeEndLayer", "(J)V", Canvas_endLayer),
@@ -1646,6 +1888,7 @@ void RegisterNatives(JNIEnv* env) {
   gTvResourceId = env->GetFieldID(tv, "resourceId", "I");
   gTvDensity = env->GetFieldID(tv, "density", "I");
   jclass rootClass = env->FindClass("android/view/ViewRootImpl");
+  gBeginFrame = env->GetMethodID(rootClass, "beginFrame", "(II)[I");
   gOnDraw = env->GetMethodID(rootClass, "onDraw", "(JII)V");
   gOnClosed = env->GetMethodID(rootClass, "onClosed", "()V");
   gOnMouse = env->GetMethodID(rootClass, "onMouse", "(IFF)V");
@@ -1654,7 +1897,7 @@ void RegisterNatives(JNIEnv* env) {
   gLooperClass = static_cast<jclass>(env->NewGlobalRef(env->FindClass("android/os/Looper")));
   gLooperDispatch = env->GetStaticMethodID(gLooperClass, "dispatch", "()V");
   if (!gTvType || !gTvData || !gTvString || !gTvCookie || !gTvResourceId || !gTvDensity ||
-      !gOnDraw || !gOnClosed || !gOnMouse || !gOnScroll || !gOnKey || !gLooperDispatch) {
+      !gBeginFrame || !gOnDraw || !gOnClosed || !gOnMouse || !gOnScroll || !gOnKey || !gLooperDispatch) {
     env->ExceptionDescribe();
     Die("framework classes do not match the launcher");
   }

@@ -176,12 +176,28 @@ first_frame_median() {
   printf '%s\n' "${times[@]}" | sort -n | sed -n 2p
 }
 
-# Runs one APK through a script under /usr/bin/time -l; log in $2.
+# Runs one APK through a script under /usr/bin/time -l; log in $2. Then runs the same script
+# again with AOM_DAMAGE_CHECK=1 (fresh app data, snapshots aside): at every snapshot the
+# launcher redraws the whole window and compares it with what the tiles show, so a change some
+# view never invalidated fails the test. That run is kept apart from the measured one, since
+# the check's full-window bitmaps would add to its peak footprint.
 run_scripted() {
   local app="$1" log="$2" script="$3"
   AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_SCRIPT="$script" AOM_FIRST_FRAME_LOG=1 \
     /usr/bin/time -l "$OUT_DIR/bin/aom-art" "$app" \
     > /dev/null 2> "$log" < /dev/null || { cat "$log"; die "aom-art exited non-zero on $app"; }
+  local dc="$work/damage-check"
+  rm -rf "$dc"
+  mkdir -p "$dc/apps" "$dc/proof"
+  AOM_APPS_DIR="$dc/apps" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_DAMAGE_CHECK=1 \
+    AOM_SCRIPT="${script//$proof\//$dc/proof/}" "$OUT_DIR/bin/aom-art" "$app" \
+    > /dev/null 2> "$log.damage" < /dev/null || { cat "$log.damage"; die "aom-art exited non-zero on $app (damage check)"; }
+  ! grep -q "damage check FAILED" "$log.damage" \
+    || { grep "damage check FAILED" "$log.damage"; die "$(basename "$app"): the redrawn tiles differ from a full redraw"; }
+  local checks
+  checks=$(grep -c "damage check ok" "$log.damage" || true)
+  [[ "$checks" -gt 0 ]] || die "$(basename "$app"): no damage checks ran"
+  echo "    $(basename "$app" .apk): $checks snapshots match a full redraw"
 }
 
 expect_log() {

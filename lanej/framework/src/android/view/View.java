@@ -296,11 +296,26 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public float getAlpha() { return mAlpha; }
     public void setAlpha(float alpha) { mAlpha = alpha; invalidate(); }
     public float getElevation() { return mElevation; }
-    public void setElevation(float elevation) { mElevation = elevation; }
+    public void setElevation(float elevation) {
+        if (elevation == mElevation) return;
+        invalidate();  // the old shadow
+        mElevation = elevation;
+        invalidate();
+    }
     public float getTranslationX() { return mTranslationX; }
     public float getTranslationY() { return mTranslationY; }
-    public void setTranslationX(float x) { mTranslationX = x; invalidateParent(); }
-    public void setTranslationY(float y) { mTranslationY = y; invalidateParent(); }
+    public void setTranslationX(float x) {
+        if (x == mTranslationX) return;
+        invalidate();  // where it was
+        mTranslationX = x;
+        invalidate();
+    }
+    public void setTranslationY(float y) {
+        if (y == mTranslationY) return;
+        invalidate();
+        mTranslationY = y;
+        invalidate();
+    }
     public float getX() { return mLeft + mTranslationX; }
     public float getY() { return mTop + mTranslationY; }
 
@@ -524,6 +539,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     protected boolean setFrame(int l, int t, int r, int b) {
         boolean changed = mLeft != l || mTop != t || mRight != r || mBottom != b;
         if (!changed) return false;
+        damage(0, 0, getWidth(), getHeight());  // where it was
         int oldW = getWidth();
         int oldH = getHeight();
         mLeft = l;
@@ -531,6 +547,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
         mRight = r;
         mBottom = b;
         if (mBackground != null) mBackground.setBounds(0, 0, r - l, b - t);
+        damage(0, 0, r - l, b - t);  // where it is now
         if (oldW != r - l || oldH != b - t) onSizeChanged(r - l, b - t, oldW, oldH);
         return true;
     }
@@ -541,7 +558,10 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 
     public void requestLayout() {
         mLayoutRequested = true;
-        if (mParent != null) {
+        // As on Android: a parent already waiting for layout will lay this out too. A request
+        // made while measuring (a Spinner refreshing its selected view) stops there rather than
+        // asking for another frame, which would measure, and so ask, again.
+        if (mParent != null && !mParent.isLayoutRequested()) {
             mParent.requestLayout();
         }
     }
@@ -549,15 +569,71 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public void forceLayout() { mLayoutRequested = true; }
     public boolean isLayoutRequested() { return mLayoutRequested; }
 
+    /** Marks this whole view (and its elevation shadow) for redraw. */
     public void invalidate() {
-        if (mParent != null) {
-            mParent.invalidateChild(this);
-        }
+        damage(0, 0, mRight - mLeft, mBottom - mTop);
     }
 
-    public void invalidate(Rect dirty) { invalidate(); }
-    public void invalidate(int l, int t, int r, int b) { invalidate(); }
+    /** As on Android, the rect is in this view's scrolled (content) coordinates. */
+    public void invalidate(Rect dirty) {
+        invalidate(dirty.left, dirty.top, dirty.right, dirty.bottom);
+    }
+
+    public void invalidate(int l, int t, int r, int b) {
+        damage(l - mScrollX, t - mScrollY, r - mScrollX, b - mScrollY);
+    }
+
     public void postInvalidate() { post(this::invalidate); }
+
+    /**
+     * Reports a rect of this view (its own coordinates, before its scroll) as needing
+     * redraw, carried up the tree into window pixels for ViewRootImpl, which redraws only
+     * what was reported. At each step: the view's elevation shadow widens the rect (it
+     * reaches 4 x z beyond the outline, see Canvas.drawShadow); a scale or rotation widens
+     * it to the parent's whole area; the view's position and translation move it into the
+     * parent, less the parent's scroll; and the parent's bounds clip it, as drawing does.
+     */
+    final void damage(float l, float t, float r, float b) {
+        View v = this;
+        while (r > l && b > t) {
+            float z = v.getZ();
+            if (z > 0) {
+                float reach = (float) Math.ceil(4 * z) + 1;
+                l -= reach;
+                t -= reach;
+                r += reach;
+                b += reach;
+            }
+            ViewParent p = v.mParent;
+            if (p instanceof ViewRootImpl) {
+                ViewRootImpl root = (ViewRootImpl) p;
+                if (v.hasTransform()) {
+                    root.damageAll();
+                } else {
+                    float dx = v.mLeft + v.mTranslationX;
+                    float dy = v.mTop + v.mTranslationY;
+                    root.damage(l + dx, t + dy, r + dx, b + dy);
+                }
+                return;
+            }
+            if (!(p instanceof View)) return;  // not attached: nothing of it is on screen
+            View parent = (View) p;
+            if (v.hasTransform()) {
+                l = 0;
+                t = 0;
+                r = parent.getWidth();
+                b = parent.getHeight();
+            } else {
+                float dx = v.mLeft + v.mTranslationX - parent.mScrollX;
+                float dy = v.mTop + v.mTranslationY - parent.mScrollY;
+                l = Math.max(0, l + dx);
+                t = Math.max(0, t + dy);
+                r = Math.min(parent.getWidth(), r + dx);
+                b = Math.min(parent.getHeight(), b + dy);
+            }
+            v = parent;
+        }
+    }
 
     private void invalidateParent() {
         if (mParent instanceof View) {
@@ -1315,7 +1391,12 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public float getPivotY() { return Float.isNaN(mPivotY) ? getHeight() / 2f : mPivotY; }
     public void setPivotY(float pivotY) { mPivotY = pivotY; invalidateParentPublic(); }
     public float getTranslationZ() { return mTranslationZ; }
-    public void setTranslationZ(float translationZ) { mTranslationZ = translationZ; }
+    public void setTranslationZ(float translationZ) {
+        if (translationZ == mTranslationZ) return;
+        invalidate();
+        mTranslationZ = translationZ;
+        invalidate();
+    }
     public float getZ() { return getElevation() + mTranslationZ; }
     public void setZ(float z) { setTranslationZ(z - getElevation()); }
     public void setX(float x) { setTranslationX(x - mLeft); }
@@ -1326,7 +1407,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     private android.animation.StateListAnimator mStateListAnimator;
     public void setOutlineProvider(ViewOutlineProvider provider) { mOutlineProvider = provider; }
     public ViewOutlineProvider getOutlineProvider() { return mOutlineProvider; }
-    public void invalidateOutline() {}
+    public void invalidateOutline() { invalidate(); }  // the shadow follows the outline
     private ViewOutlineProvider mOutlineProvider = ViewOutlineProvider.BACKGROUND;
     public void setClipToOutline(boolean clipToOutline) {}
     public void setClipBounds(Rect clipBounds) { mClipBounds = clipBounds == null ? null : new Rect(clipBounds); invalidate(); }
