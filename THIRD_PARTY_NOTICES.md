@@ -310,3 +310,9 @@ NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
 WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
+
+## Roboto
+
+The Flutter runtime ships Roboto (`runtime/<rev>/fonts/Roboto-*.ttf`, copied from the Flutter
+SDK's `material_fonts` cache), because Android apps expect it as the system font. Roboto is
+Copyright Google LLC, licensed under the Apache License, Version 2.0 (text in the AOSP notice above).

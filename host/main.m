@@ -4,6 +4,7 @@
 //   denizen-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat>
 //            --data <app data dir> [--title <name>] [--quit-after-first-frame]
 #import <AppKit/AppKit.h>
+#import <CoreText/CoreText.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #import <stdatomic.h>
@@ -796,6 +797,10 @@ static BOOL Headless(void) {
   BOOL dark = [[NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[
     NSAppearanceNameAqua, NSAppearanceNameDarkAqua
   ]] isEqualToString:NSAppearanceNameDarkAqua];
+  // --appearance light|dark: fixed, whatever the Mac uses (recordings match a phone's setting).
+  NSString* forced = self.options[@"appearance"];
+  if ([forced isEqualToString:@"light"]) dark = NO;
+  if ([forced isEqualToString:@"dark"]) dark = YES;
   NSDictionary* s = @{
     @"textScaleFactor" : @1.0,
     @"alwaysUse24HourFormat" : @NO,
@@ -987,6 +992,13 @@ int main(int argc, const char* argv[]) {
       if (icon) NSApplication.sharedApplication.applicationIconImage = icon;
     }
 
+    // Android's system font (Roboto), shipped beside icudtl.dat: apps assume it is there.
+    NSString* fonts = [[o[@"icu"] stringByDeletingLastPathComponent] stringByAppendingPathComponent:@"fonts"];
+    for (NSString* f in [NSFileManager.defaultManager contentsOfDirectoryAtPath:fonts error:nil]) {
+      if (![f.pathExtension isEqualToString:@"ttf"]) continue;
+      NSURL* url = [NSURL fileURLWithPath:[fonts stringByAppendingPathComponent:f]];
+      CTFontManagerRegisterFontsForURL((__bridge CFURLRef)url, kCTFontManagerScopeProcess, NULL);
+    }
     for (NSString* k in @[ @"aot", @"assets", @"icu", @"data" ]) {
       if (!o[k]) {
         fprintf(stderr, "usage: denizen-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat> --data <dir> [--title <name>]\n");

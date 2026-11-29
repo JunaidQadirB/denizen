@@ -85,6 +85,27 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   NSString* channel = @(m->channel);
   NSData* data = [NSData dataWithBytes:m->message length:m->message_size];
 
+  if ([channel isEqualToString:@"plugins.flutter.io/integration_test"]) {
+    // A test APK (integration_test run as an app) reports its results here when done.
+    // Exit with them, so a script waiting on the process knows how it went.
+    DZMethodCall* call = [DZMethodCodec decodeStandardCall:data];
+    [self reply:m data:[DZMethodCodec encodeStandardSuccess:nil]];
+    if ([call.method isEqualToString:@"allTestsFinished"]) {
+      NSDictionary* results = [call.arguments isKindOfClass:[NSDictionary class]] ? call.arguments[@"results"] : nil;
+      NSMutableArray* failed = [NSMutableArray array];
+      for (NSString* name in results) {
+        if (![results[name] isEqual:@"success"]) [failed addObject:name];
+      }
+      fprintf(stderr, "[denizen] integration tests finished: %lu passed, %lu failed%s%s\n",
+              (unsigned long)(results.count - failed.count), (unsigned long)failed.count,
+              failed.count ? ": " : "", [failed componentsJoinedByString:@", "].UTF8String);
+      int code = failed.count ? 1 : 0;
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        exit(code);
+      });
+    }
+    return;
+  }
   id<DZMethodPlugin> plugin = _plugins[channel];
   if (plugin) {
     const FlutterPlatformMessageResponseHandle* handle = m->response_handle;

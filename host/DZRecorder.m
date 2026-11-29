@@ -200,7 +200,7 @@
   CGColorSpaceRelease(cs);
   if (ctx) {
     double dp = _pixelRatio, bar = _statusBarHeight;
-    CGFloat ink = self.lightStatusIcons ? 1.0 : 0.11;
+    CGFloat ink = self.lightStatusIcons ? 1.0 : 0.27;  // Android's dark icons are a soft gray
     CGContextSetRGBFillColor(ctx, ink, ink, ink, 1);
     double mid = h - bar / 2;  // CG's origin is the bottom left
     // Clock.
@@ -224,6 +224,13 @@
     CGContextFillPath(ctx);
     CGPathRelease(cell);
     CGContextFillRect(ctx, CGRectMake(bx + (bw - capW) / 2, by + bh, capW, capH));
+    // Gesture navigation handle, over the app at the bottom edge (Android draws it there).
+    double hw = 107 * dp, hh = 3 * dp;
+    CGContextSetRGBFillColor(ctx, ink, ink, ink, 0.9);
+    CGPathRef handle = CGPathCreateWithRoundedRect(CGRectMake((w - hw) / 2, 10.5 * dp, hw, hh), hh / 2, hh / 2, NULL);
+    CGContextAddPath(ctx, handle);
+    CGContextFillPath(ctx);
+    CGPathRelease(handle);
     CGContextRelease(ctx);
   }
   CVPixelBufferUnlockBaseAddress(pb, 0);

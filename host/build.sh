@@ -17,6 +17,16 @@ mkdir -p "$RT"
 rm -rf "$RT/FlutterEmbedder.framework"
 cp -R "$OUT/FlutterEmbedder.framework" "$RT/"
 cp "$OUT/icudtl.dat" "$RT/"
+# Roboto, Android's system font: apps expect it without bundling it. From the Flutter
+# SDK's material_fonts cache (Apache 2.0); the host registers every font in fonts/.
+FLUTTER_ROOT=${FLUTTER_ROOT:-$(cd "$(dirname "$(readlink -f "$(command -v flutter)")")/.." && pwd)}
+FONTS=$FLUTTER_ROOT/bin/cache/artifacts/material_fonts
+if ls "$FONTS"/Roboto-*.ttf > /dev/null 2>&1; then
+  mkdir -p "$RT/fonts"
+  cp "$FONTS"/Roboto-*.ttf "$RT/fonts/"
+else
+  echo "warning: no Roboto in $FONTS (run 'flutter precache'); apps will use the Mac's system font" >&2
+fi
 
 OBJ=$(mktemp -d)
 trap 'rm -rf "$OBJ"' EXIT
