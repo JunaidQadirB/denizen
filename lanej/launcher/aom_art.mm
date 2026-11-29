@@ -67,6 +67,8 @@
 typedef off_t off64_t;
 extern "C" {
 #include <androidfw/androidfw_c_api.h>
+
+#include "aom_launcher.h"
 }
 
 extern "C" jint JNI_CreateJavaVM(JavaVM** p_vm, JNIEnv** p_env, void* vm_args);
@@ -351,6 +353,28 @@ void Canvas_drawColor(JNIEnv*, jclass, jlong ctx, jint argb) {
   CGContextSetFillColorWithColor(Ctx(ctx), color);
   CGContextFillRect(Ctx(ctx), CGContextGetClipBoundingBox(Ctx(ctx)));
   CGColorRelease(color);
+}
+
+// Canvas.drawColor(color, mode): mode is a PorterDuff.Mode ordinal. CLEAR is how a native
+// overlay's owner opens the hole the overlay shows through (NativeOverlay.punch).
+void Canvas_drawColorMode(JNIEnv* env, jclass cls, jlong ctx, jint argb, jint mode) {
+  static const CGBlendMode kModes[] = {
+      kCGBlendModeClear,           kCGBlendModeCopy,           kCGBlendModeNormal /* DST */,
+      kCGBlendModeNormal,          kCGBlendModeDestinationOver, kCGBlendModeSourceIn,
+      kCGBlendModeDestinationIn,   kCGBlendModeSourceOut,      kCGBlendModeDestinationOut,
+      kCGBlendModeSourceAtop,      kCGBlendModeDestinationAtop, kCGBlendModeXOR,
+      kCGBlendModeDarken,          kCGBlendModeLighten,        kCGBlendModeMultiply,
+      kCGBlendModeScreen,          kCGBlendModePlusLighter,    kCGBlendModeOverlay,
+  };
+  if (mode == 2) return;  // DST: the destination stays as it is
+  if (mode < 0 || mode >= static_cast<jint>(sizeof(kModes) / sizeof(kModes[0]))) {
+    Canvas_drawColor(env, cls, ctx, argb);  // a mode this table does not know draws as SRC_OVER
+    return;
+  }
+  CGContextSaveGState(Ctx(ctx));
+  CGContextSetBlendMode(Ctx(ctx), kModes[mode]);
+  Canvas_drawColor(env, cls, ctx, argb);
+  CGContextRestoreGState(Ctx(ctx));
 }
 
 // style: 0 fill, 1 stroke (Paint.Style; FILL_AND_STROKE draws as fill).
@@ -1196,6 +1220,32 @@ struct Tile {
 - (BOOL)acceptsFirstMouse:(NSEvent*)event {
   return YES;
 }
+// Native overlays (a WKWebView) are subviews behind the tiles. A point over one goes to it only
+// where the tiles are transparent, the hole its owner punched; where a drawn view covers it
+// (a button over a web page), the drawn view gets the event, as on Android.
+- (NSView*)hitTest:(NSPoint)point {
+  NSView* hit = [super hitTest:point];
+  if (hit == nil || hit == self) return hit;
+  NSPoint local = [self convertPoint:point fromView:self.superview];
+  return [self tileAlphaAt:local] == 0 ? hit : self;
+}
+// The alpha of the shown frame at a point (view coordinates); 255 where nothing is shown yet.
+- (uint8_t)tileAlphaAt:(NSPoint)p {
+  CGFloat x = floor(p.x * gScale);
+  CGFloat y = floor(p.y * gScale);
+  for (const Tile& t : _tiles) {
+    if (!CGRectContainsPoint(t.rect, CGPointMake(x, y))) continue;
+    if (t.shown == nullptr) return 255;
+    IOSurfaceLock(t.shown, kIOSurfaceLockReadOnly, nullptr);
+    const uint8_t* base = static_cast<const uint8_t*>(IOSurfaceGetBaseAddress(t.shown));
+    size_t row = static_cast<size_t>(y - t.rect.origin.y);
+    size_t col = static_cast<size_t>(x - t.rect.origin.x);
+    uint8_t alpha = base[row * IOSurfaceGetBytesPerRow(t.shown) + col * 4 + 3];  // BGRA in memory
+    IOSurfaceUnlock(t.shown, kIOSurfaceLockReadOnly, nullptr);
+    return alpha;
+  }
+  return 255;
+}
 // Frames are drawn on the CPU into IOSurfaces that become layer contents. AppKit's drawRect:
 // path, after a view's third redraw, switches the layer to GPU-accelerated drawing and charges
 // the process about 120 MB of "graphics" footprint (a plain AppKit view measures the same); a
@@ -1827,6 +1877,59 @@ jlong Root_createWindow(JNIEnv* env, jclass, jobject root, jstring title, jint w
 
 Window* Win(jlong w) { return reinterpret_cast<Window*>(w); }
 
+// ---- native overlays (android.view.NativeOverlay)
+//
+// The overlay is a subview of the window's AOMView, behind the tile layers (zPosition -1 among
+// the view layer's sublayers), at its owner View's window rect. It shows where the owner's
+// onDraw cleared the tiles, so drawn views above it and parents' clips apply as to any view.
+
+NSView* OverlayView(jlong nativeView) { return (__bridge NSView*)reinterpret_cast<void*>(nativeView); }
+
+void Overlay_attach(JNIEnv*, jclass, jlong w, jlong nativeView) {
+  NSView* overlay = OverlayView(nativeView);
+  AOMView* host = Win(w)->view;
+  if (overlay.superview != host) {
+    [overlay removeFromSuperview];
+    overlay.hidden = YES;  // until the owner's first frame places it
+    [host addSubview:overlay positioned:NSWindowBelow relativeTo:nil];
+  }
+  overlay.wantsLayer = YES;
+  overlay.layer.zPosition = -1;
+}
+
+// left, top, width, height: window pixels (Android coordinates), as the tiles use.
+void Overlay_setFrame(JNIEnv*, jclass, jlong nativeView, jint left, jint top, jint width, jint height,
+                      jboolean shown) {
+  NSView* overlay = OverlayView(nativeView);
+  if (overlay.superview == nil) return;
+  overlay.frame = NSMakeRect(left / gScale, top / gScale, width / gScale, height / gScale);
+  overlay.layer.zPosition = -1;  // AppKit may rebuild the layer; keep it behind the tiles
+  overlay.hidden = !shown || width <= 0 || height <= 0;
+}
+
+void Overlay_detach(JNIEnv*, jclass, jlong nativeView) {
+  NSView* overlay = OverlayView(nativeView);
+  if (overlay.window.firstResponder == overlay) [overlay.window makeFirstResponder:overlay.superview];
+  [overlay removeFromSuperview];
+}
+
+// ---- android.webkit, loaded on first use
+//
+// WebKit costs launch time and memory, so it is not linked into aom-art: libaom-webkit.dylib
+// (aom_webview.mm), next to libart, is opened the first time an app touches WebView or
+// CookieManager (android.webkit.WebKitLoader), and registers their natives.
+void WebKitLoader_load(JNIEnv* env, jclass) {
+  void* lib = dlopen("@rpath/libaom-webkit.dylib", RTLD_NOW | RTLD_LOCAL);
+  auto reg = lib == nullptr ? nullptr
+                            : reinterpret_cast<void (*)(JNIEnv*, AomCheckJavaFn)>(dlsym(lib, "AomRegisterWebKitNatives"));
+  if (reg == nullptr) {
+    std::string why = std::string("cannot load android.webkit: ") + (dlerror() ?: "AomRegisterWebKitNatives missing");
+    env->ThrowNew(env->FindClass("java/lang/UnsatisfiedLinkError"), why.c_str());
+    return;
+  }
+  reg(env, CheckJava);
+}
+
 void Root_setTitle(JNIEnv* env, jclass, jlong w, jstring title) {
   Win(w)->window.title = ToNSString(env, title);
 }
@@ -1901,6 +2004,7 @@ void RegisterNatives(JNIEnv* env) {
       NM("nativeClipPath", "(J[I[FI)V", Canvas_clipPath),
       NM("nativeDrawPath", "(J[I[FIIIFIIF)V", Canvas_drawPath),
       NM("nativeDrawColor", "(JI)V", Canvas_drawColor),
+      NM("nativeDrawColorMode", "(JII)V", Canvas_drawColorMode),
       NM("nativeDrawRoundRect", "(JFFFFFFIIF)V", Canvas_drawRoundRect),
       NM("nativeDrawGradient", "(JIFFFFF[I[F)V", Canvas_drawGradient),
       NM("nativeDrawShadow", "(JFFFFFFF)V", Canvas_drawShadow),
@@ -1982,6 +2086,16 @@ void RegisterNatives(JNIEnv* env) {
   REGISTER("android/content/ClipboardManager", clipboard);
   REGISTER("android/app/ActivityThread", thread);
   REGISTER("android/os/Looper", looper);
+  static const JNINativeMethod overlay[] = {
+      NM("nativeAttach", "(JJ)V", Overlay_attach),
+      NM("nativeSetFrame", "(JIIIIZ)V", Overlay_setFrame),
+      NM("nativeDetach", "(J)V", Overlay_detach),
+  };
+  static const JNINativeMethod webkit[] = {
+      NM("nativeLoad", "()V", WebKitLoader_load),
+  };
+  REGISTER("android/view/NativeOverlay", overlay);
+  REGISTER("android/webkit/WebKitLoader", webkit);
 
   jclass tv = env->FindClass("android/util/TypedValue");
   gTvType = env->GetFieldID(tv, "type", "I");

@@ -20,7 +20,8 @@ import org.xmlpull.v1.XmlPullParserException;
  * Views are constructed with (Context, AttributeSet), as on Android.
  */
 public class LayoutInflater {
-    private static final String[] PREFIXES = {"android.widget.", "android.view."};
+    // As Android's PhoneLayoutInflater: a bare tag is looked up in these packages, in order.
+    private static final String[] PREFIXES = {"android.widget.", "android.webkit.", "android.app.", "android.view."};
     private static final Map<String, Constructor<? extends View>> CONSTRUCTORS = new HashMap<>();
     private static final int[] THEME_ATTRS = {Attrs.theme};
 

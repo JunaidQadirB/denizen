@@ -144,6 +144,14 @@ clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \
   -L"$OUT_DIR/lib/art" -lart -landroidfw -Wl,-rpath,@executable_path/../lib/art \
   -framework AppKit -framework CoreText -framework CoreGraphics -framework ImageIO -framework QuartzCore -framework IOSurface
 
+step "launcher: libaom-webkit.dylib (android.webkit on WKWebView, opened on first use)"
+clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \
+  -I"$ART_SRC/libnativehelper/include/nativehelper" \
+  "$here/launcher/aom_webview.mm" -o "$OUT_DIR/lib/art/libaom-webkit.dylib" \
+  -install_name @rpath/libaom-webkit.dylib -framework WebKit -framework AppKit
+# aom-art itself must not link WebKit: apps without a WebView would pay its launch cost.
+if otool -L "$OUT_DIR/bin/aom-art" | grep -q WebKit.framework; then die "aom-art links WebKit"; fi
+
 step "test app: hello.apk"
 "$here/testapp/build-apk.sh" "$work/testapp" > /dev/null
 apk="$work/testapp/hello.apk"
@@ -304,6 +312,33 @@ click:310,232;wait:300;click:240,449;wait:300;quit"
       || { cat "$logs/hello.log"; die "the log has no trace for an exception on the $where thread"; }
     echo "    $where thread: $(grep -o 'Hello ART stopped: .*' "$logs/hello.log"); trace in the log"
   done
+
+  step "test: webtest.apk: WebView on WKWebView (bridge, console, evaluate, override, cookies, a drawn button over the page)"
+  "$here/testapp/build-apk.sh" "$work/testapp" "$here/webtest" webtest > /dev/null
+  webtest="$work/testapp/webtest.apk"
+  "$OUT_DIR/bin/aom-compile" "$webtest"
+  # Points in the window (the action bar takes 0-56): the page's top bar (page y 94), the drawn
+  # Native button lying over that bar, and the page's aom:// link, which the app overrides.
+  run_scripted "$webtest" "$work/webtest-run.err" \
+    "wait:4000;wsnap:$proof/webtest-1-page.png;click:100,150;wait:500;click:390,96;wait:500;\
+click:60,373;wait:800;wsnap:$proof/webtest-2-after.png;quit"
+  expect_log "$work/webtest-run.err" \
+    "cookie: flavor=mint" "console: page ready, bridge says hello web, cookie flavor=mint" \
+    "page finished: https://aom.test/" 'evaluate: "Web Test Page"' "console: mousedown at 100,94" \
+    "web clicked: top" "native button clicked" "override: aom://next"
+  # The Native button covers the page's top bar: its click must reach the button only.
+  [[ "$(grep -c 'web clicked: top' "$work/webtest-run.err")" == 1 ]] \
+    || die "the click on the drawn button also reached the page under it"
+  check_budgets "webtest.apk" "$work/webtest-run.err" "$(first_frame_median "$webtest")"
+  idle_check "$webtest" "webtest.apk"
+  # WebKit's own processes (WebContent, Networking, GPU) are launchd's XPC services, not children.
+  echo "    webtest.apk: WebKit's helper processes are outside the 1-process budget (WKWebView runs pages out of process)"
+  # android.webkit loads WebKit on first use: an app without a WebView never opens libaom-webkit.
+  DYLD_PRINT_LIBRARIES=1 AOM_QUIT_AFTER_MS=1500 run_app "$apk" > /dev/null 2> "$work/hello-dyld.err" || true
+  ! grep -q libaom-webkit "$work/hello-dyld.err" || die "hello.apk (no WebView) opened libaom-webkit.dylib"
+  DYLD_PRINT_LIBRARIES=1 AOM_QUIT_AFTER_MS=1500 run_app "$webtest" > /dev/null 2> "$work/webtest-dyld.err" || true
+  grep -q libaom-webkit "$work/webtest-dyld.err" || die "webtest.apk ran without libaom-webkit.dylib"
+  echo "    libaom-webkit.dylib: opened by webtest.apk, not by hello.apk"
 
   step "test: DadosD (unmodified F-Droid APK): onClick, Toast, Intent, Back"
   dadosd="${AOM_DADOSD_APK:-$lane_root/fdroid/apks/com.tmendes.dadosd_4.apk}"

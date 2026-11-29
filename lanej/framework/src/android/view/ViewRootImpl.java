@@ -29,6 +29,9 @@ public final class ViewRootImpl implements ViewParent {
 
     private View mView;
     private long mWindow;  // native window handle
+
+    /** @hide The native window (for NativeOverlay), 0 before the window opens. */
+    long windowHandle() { return mWindow; }
     private int mWidth = -1;
     private int mHeight = -1;
     private boolean mLayoutRequested = true;

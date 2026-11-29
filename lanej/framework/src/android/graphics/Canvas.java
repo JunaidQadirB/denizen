@@ -140,6 +140,14 @@ public class Canvas {
         return clipRect(r.left, r.top, r.right, r.bottom);
     }
 
+    /**
+     * Fills the clip with color, composited by mode. CLEAR makes the pixels transparent: native
+     * overlays (WebView) use it to open a hole in the window's tiles for the NSView behind them.
+     */
+    public void drawColor(int color, PorterDuff.Mode mode) {
+        nativeDrawColorMode(context, color, mode.ordinal());
+    }
+
     public void drawColor(int color) {
         nativeDrawColor(context, color);
     }
@@ -281,6 +289,7 @@ public class Canvas {
     private static native void nativeDrawPath(long ctx, int[] verbs, float[] points, int fillType,
             int color, int style, float strokeWidth, int cap, int join, float miter);
     private static native void nativeDrawColor(long ctx, int color);
+    private static native void nativeDrawColorMode(long ctx, int color, int porterDuffMode);
     /** @hide Fills the clip with a gradient: type 0 linear (x0,y0)->(x1,y1), 1 radial at (x0,y0). */
     public void drawGradient(int type, float x0, float y0, float x1, float y1, float radius, int[] colors, float[] positions) {
         nativeDrawGradient(context, type, x0, y0, x1, y1, radius, colors, positions);

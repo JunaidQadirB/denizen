@@ -804,6 +804,119 @@ No `MAP_JIT` is needed: oat code is copied into anonymous memory and made
 read-execute, as the trampolines already are. I come back to this after the
 J4 ladder, as agreed.
 
+### WebView on WKWebView, and native overlays
+
+`android.webkit.WebView` is a mapping onto macOS's WKWebView; there is no browser engine of
+our own. The hard part is composition: a real NSView inside a window whose content is CPU-drawn
+tiles. The mechanism is general (maps and video will reuse it), so it is designed once, as a
+**native overlay**, and WebView is its first client.
+
+**Overlay: a hole in the tiles, the native view behind them.**
+
+- The overlay's NSView is a subview of the content view (AOMView), so AppKit lays it out, keeps
+  its layer and routes events to it. Its layer is ordered *below* the tile layers
+  (`zPosition` −1).
+- Where the owning View is drawn, it clears its own bounds to transparent:
+  `canvas.drawColor(0, PorterDuff.Mode.CLEAR)`, which is `CGContextClearRect` under the current
+  clip. The tiles become transparent there, and the native view shows through.
+- Everything else falls out of the draw order the tree already has:
+  - **Z-order:** views drawn after the owner (a floating button over a map, a toast, a popup)
+    paint over the cleared pixels as usual and cover the native view. Views drawn before it
+    (its parent's background) are what the clear removes.
+  - **Clipping:** the clear is clipped like any drawing, by every parent's `clipRect` (and a
+    rounded outline, when clip-to-outline lands). The native view keeps its full frame, but
+    outside the cleared area the opaque tiles hide it. A WebView half scrolled out of a
+    ScrollView shows only its visible half without any clip arithmetic on the native side.
+  - **Damage:** a cleared area is just tile pixels. Dirty-region redraw keeps it until that
+    area is redrawn, and redrawing runs the owner's `onDraw`, which clears it again.
+- **Frame and visibility:** the owner registers a pre-draw listener while attached. Each frame
+  (`ViewRootImpl.beginFrame`, after layout) it works out its rect in window pixels (offsets,
+  translations and parent scrolls, as `View.damage` walks them) and whether it is shown. It
+  tells the native side only when either changed. Detached or not shown hides the NSView.
+- **Input:** AppKit hit-testing goes by view, not by layer, so the native view would get clicks
+  even where a drawn view covers it. AOMView overrides `hitTest:` and gives a point to the
+  overlay only if the tile pixel there is transparent, that is, only if nothing was drawn over
+  the hole. Everything else goes to the tree as before.
+- **Keys:** a focused WKWebView takes typing directly. It passes Escape (Back) on to the content
+  view, so Back still reaches the Activity.
+- **Cost:** none for windows without an overlay. The tile layers were never marked opaque, so
+  the hole changes nothing in how they are composited. WebKit itself is not linked into
+  `aom-art`: it lives in `lib/art/libaom-webkit.dylib` (`lanej/launcher/aom_webview.mm`),
+  which `android.webkit.WebKitLoader` opens the first time an app touches `WebView` or
+  `CookieManager`. Apps without a WebView never load WebKit, and their launch time and
+  footprint stay as they were. `build-j2.sh` fails if `aom-art` ever links WebKit.
+
+**WebView API mapping**
+
+| Android | WKWebView |
+|---|---|
+| `new WebView(context)` | `WKWebView`, with a `WKWebViewConfiguration` per app |
+| per-app data | `[WKWebsiteDataStore dataStoreForIdentifier:]` (macOS 14+), with the UUID derived from the package name: cookies, local storage and caches stay per app |
+| `loadUrl(url[, headers])` | `loadRequest:` (an `NSMutableURLRequest` with the headers) |
+| `loadData(data, mime, enc)` / `loadDataWithBaseURL` | `loadData:MIMEType:characterEncodingName:baseURL:` (base64 decoded first when `encoding` is `"base64"`) |
+| `evaluateJavascript(js, cb)` | `evaluateJavaScript:completionHandler:`; the result goes to `cb` as the JSON text Android gives |
+| `addJavascriptInterface(obj, name)` | a user script defining `window.name` with one stub per `@JavascriptInterface` method; each stub calls `prompt("aom-bridge:" + JSON)`, which WKUIDelegate's text-input panel answers synchronously with the Java method's JSON result, because Android's bridge calls are synchronous |
+| `goBack` / `goForward` / `canGoBack` / `canGoForward` / `reload` / `stopLoading` | the WKWebView methods of the same names |
+| `getUrl` / `getTitle` / `getProgress` | `URL`, `title`, `estimatedProgress` |
+| `WebSettings.setJavaScriptEnabled` | `allowsContentJavaScript` on the `WKWebpagePreferences` of each navigation (`decidePolicyForNavigationAction:preferences:`), because a live WKWebView's `configuration` is a copy; as on Android, it applies from the next page load. Off by default, as on Android |
+| `setUserAgentString` / `getDefaultUserAgent` | `customUserAgent` / WebKit's own |
+| `setDomStorageEnabled` | kept; WKWebView always has DOM storage, in the per-app data store |
+| `setTextZoom` | `pageZoom`, which scales the whole page, not only its text |
+| `WebViewClient.shouldOverrideUrlLoading` | `decidePolicyForNavigationAction:` (cancel when it returns true), main frame only. As on Android, it is not asked about the app's own navigations: the first main-frame navigation after `loadUrl` or `loadData`, back/forward and reload |
+| `onPageStarted` / `onPageFinished` | `didStartProvisionalNavigation:` / `didFinishNavigation:` |
+| `onReceivedError` | `didFailProvisionalNavigation:` and `didFailNavigation:`, `NSError` mapped to `ERROR_*` |
+| `WebChromeClient.onProgressChanged` / `onReceivedTitle` | KVO on `estimatedProgress` / `title` |
+| `onConsoleMessage` | a user script wrapping `console.*`, posting to a `WKScriptMessageHandler` |
+| `onJsAlert` / `onJsConfirm` / `onJsPrompt` | WKUIDelegate's panels. A client that returns true answers through `JsResult` (now or later); one that returns false, or no client, gets an NSAlert |
+| `DownloadListener` | `decidePolicyForNavigationResponse:`: a response WebKit cannot show is cancelled and reported; nothing is saved |
+| `CookieManager` | `WKHTTPCookieStore` of the app's data store. Android's `getCookie` is synchronous, so a Java-side mirror is kept current through `WKHTTPCookieStoreObserver`; `setCookie` writes both |
+
+**Threads:** WebKit calls back on the main thread, and so do `@JavascriptInterface` methods
+(Android runs those on a background thread). A bridge method that blocks waiting for the main
+thread would hang here.
+
+**Not planned in the first cut:** file chooser, saving downloads, `WebView` printing, Safe Browsing,
+service workers, `WebViewAssetLoader` interception (`shouldInterceptRequest`, which needs a
+custom URL scheme handler), multiple windows (`onCreateWindow`) and geolocation.
+
+**Proof (webtest, in `build-j2.sh`).** `lanej/webtest/` is a small APK: a WebView loading a
+local page through `loadDataWithBaseURL`, with a `@JavascriptInterface`, a console message, a
+link to `aom://next` that its `WebViewClient` overrides, a cookie set through `CookieManager`,
+and a drawn Native button lying over the page's top bar. The suite clicks the page, the button
+and the link, and checks:
+
+- the bridge answers synchronously (`bridge says hello web`), and the console message, page
+  finish and `evaluateJavascript` (`"Web Test Page"`, as JSON) arrive;
+- `getCookie` answers at once from the mirror (`flavor=mint`), and the page sees the same
+  cookie in `document.cookie`, so it reached the WebKit store;
+- a click on the page reaches WebKit at the right page point (`mousedown at 100,94`), a click on
+  the drawn button reaches the button only (the page logs exactly one click), and the link goes
+  to `shouldOverrideUrlLoading`;
+- budgets, for the app's own process (suite run of 2026-11-29): first frame 198 ms (median of
+  3 warm; WebKit loads and the WKWebView is created before the first frame, so this sits close
+  to the 200 ms budget), peak footprint 42.2 MB, idle CPU 0.00 s;
+- `libaom-webkit.dylib` is opened by webtest and not by hello.
+
+Two things the first runs taught:
+
+- WKWebView ignores the first click into a window that is not key (`acceptsFirstMouse:` is NO),
+  so clicks were lost whenever another app was active. AOMWebView accepts first mouse, as
+  AOMView does: on Android a touch never needs a focusing click.
+- A bare `<WebView>` tag needs `android.webkit.` among the inflater's packages; it now tries
+  `android.widget.`, `android.webkit.`, `android.app.` and `android.view.`, as Android does.
+
+**What WKWebView costs outside the app.** Pages run in WebKit's own processes, which launchd
+starts as XPC services: with webtest open they measured GPU 129 MB, WebContent 22 MB and
+Networking 6 MB. They are outside the app's 1-process and 60 MB budgets, as they are for
+Safari and every Mac app with a web view; no in-process WebKit exists on macOS.
+
+(Separately: every app, WebView or not, maps WebKit a moment after its first frame, because
+AppKit adds Writing Tools items to the Edit menu we install, and Writing Tools loads
+SafariServices and WebKit. That predates WebView support and is already inside the measured
+footprints.)
+
+**Still to prove:** DuckDuckGo reaching its first page.
+
 ## Known hard parts
 
 - Most Play Store apps depend on Google Play Services. Out of scope.
