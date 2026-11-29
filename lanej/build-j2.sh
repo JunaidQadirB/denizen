@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Lane J: the framework jar, the framework resources, the aom-art launcher and
-# the test APK, on top of an ART build from art/build-macos.sh. Then runs the
-# test APK and an unmodified F-Droid APK (DadosD) through scripted mouse and
-# keyboard input, and enforces lane J's budgets on both.
+# Lane J: the framework jar, the framework resources, the boot image, the
+# aom-art launcher and the test APK, on top of an ART build from
+# art/build-macos.sh. Then runs the test APK and four unmodified F-Droid APKs
+# (DadosD, Mindful scale, BmiCalc, Clean Timer) through scripted mouse and
+# keyboard input, and enforces lane J's budgets on each.
 #
 #   lanej/build-j2.sh <art_standalone checkout> [--out DIR] [--build DIR] [--no-test] [--install]
 #
 # --install copies the runtime (bin/, lib/) to ~/Library/Application Support/apk-on-mac/art,
 # where `aom install` and `aom run` find aom-art (AOM_ART_ROOT overrides that path).
-# AOM_DADOSD_APK overrides where the F-Droid APK is read from (it is fetched
-# from f-droid.org and checked against its published SHA-256 when missing).
+# AOM_DADOSD_APK, AOM_MINDFUL_APK, AOM_BMICALC_APK and AOM_CLEANTIMER_APK override where
+# the F-Droid APKs are read from (each is fetched from f-droid.org and checked
+# against its published SHA-256 when missing).
 #
 # Budgets, per app: peak memory footprint < 60 MB, first frame < 300 ms
 # (median of 3 warm launches), idle CPU < 1% (cpu time over 3 s), one process.
@@ -18,6 +20,8 @@
 #   <out>/bin/aom-art                              launcher: aom-art <app.apk>
 #   <out>/lib/java/dex/art/aom-framework.jar       android.* (our own framework), dex
 #   <out>/lib/java/res/aom-framework-res.apk       @android: resources (from the SDK's android.jar)
+#   <out>/lib/java/dex/art/oat/arm64/boot*         boot image of core-oj, core-libart, aom-framework
+#   <out>/bin/aom-compile                          aom-compile <app.apk>: verify its dex ahead of time
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,7 +29,7 @@ die() { echo "build-j2: $*" >&2; exit 1; }
 step() { echo "==> $*"; }
 trap 'echo "build-j2: failed at line $LINENO" >&2' ERR
 
-[[ $# -ge 1 ]] || { sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $# -ge 1 ]] || { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 ART_SRC="$(cd "$1" && pwd)" || die "no such directory: $1"
 shift
 lane_root="$(dirname "$ART_SRC")"
@@ -54,6 +58,9 @@ MINDFUL_SHA256="af8db5fa8b4cdf385725f06033e2831740c5eaeba4606c7660896c354a38923b
 # J4 step 2: an AppCompat app built on Fragments (two <fragment> tags, one replaced at run time).
 BMICALC_URL="https://f-droid.org/repo/com.ei.bmicalc_1.apk"
 BMICALC_SHA256="973d23867addd028431409b2d7d1c441954b10a0a060f3715d1cd2aee754873f"
+# J4 step 3: an AppCompat app with a RecyclerView (LinearLayoutManager, ItemTouchHelper swipe to remove).
+CLEANTIMER_URL="https://f-droid.org/repo/com.mzhang.cleantimer_2.apk"
+CLEANTIMER_SHA256="7220acf551e8c729a0df8e1809209f2dff8eec0ec77cc88456f211b05a375cec"
 
 core_classes="$BUILD_DIR/java/core-oj-classes.jar:$BUILD_DIR/java/core-libart-classes.jar"
 for f in "$BUILD_DIR/java/core-oj-classes.jar" "$BUILD_DIR/java/core-libart-classes.jar" \
@@ -238,7 +245,7 @@ down:310,232;wait:80;wsnap:$proof/hello-2-pressed.png;up:310,232;wait:400;\
 wsnap:$proof/hello-3-second.png;key:back;wait:300;wsnap:$proof/hello-4-after.png;\
 click:310,232;wait:300;click:240,449;wait:300;quit"
   expect_log "$work/hello-run.err" \
-    "resumed work.aom.hello.MainActivity" "J4 selftest: 51 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
+    "resumed work.aom.hello.MainActivity" "J4 selftest: 64 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
     "next clicked" "resumed work.aom.hello.SecondActivity" "destroyed work.aom.hello.SecondActivity" \
     "back button clicked" "destroyed work.aom.hello.MainActivity"
   [[ "$(grep -c 'resumed work.aom.hello.SecondActivity' "$work/hello-run.err")" == 2 ]] \
@@ -358,6 +365,63 @@ key:back;wait:400;quit"
   check_budgets "BmiCalc" "$work/bmicalc-run.err" "$ff_bmicalc"
   idle_check "$bmicalc" "BmiCalc"
   expect_ahead_of_time "$bmicalc" "BmiCalc"
+
+  step "test: Clean Timer (unmodified F-Droid AppCompat APK): RecyclerView, GestureDetector, swipe to remove, theme restart"
+  cleantimer="${AOM_CLEANTIMER_APK:-$lane_root/fdroid/apks/com.mzhang.cleantimer_2.apk}"
+  if [[ ! -f "$cleantimer" ]]; then
+    mkdir -p "$(dirname "$cleantimer")"
+    curl -fsSL -o "$cleantimer.part" "$CLEANTIMER_URL" || die "could not fetch $CLEANTIMER_URL"
+    mv "$cleantimer.part" "$cleantimer"
+  fi
+  [[ "$(shasum -a 256 "$cleantimer" | cut -d' ' -f1)" == "$CLEANTIMER_SHA256" ]] \
+    || die "$cleantimer does not match F-Droid's published SHA-256"
+  "$OUT_DIR/bin/aom-compile" "$cleantimer"
+  rm -rf "$apps_dir/com.mzhang.cleantimer"
+  ff_cleantimer=$(first_frame_median "$cleantimer")
+  rm -rf "$apps_dir/com.mzhang.cleantimer"
+  # Hold to start the inspection countdown (a long press), release to start the
+  # timer, tap to stop it; 21 more solves so the list scrolls. A vertical fling
+  # opens the stats screen, whose RecyclerView lists every solve: scroll it with
+  # the wheel, fling it, swipe a row away. Back returns; the bulb restarts the
+  # activity in the light theme.
+  solves=""
+  for i in $(seq 1 21); do solves="${solves}down:240,500;wait:450;up:240,500;wait:$((60 + i * 7));click:240,500;"; done
+  run_scripted "$cleantimer" "$work/cleantimer-run.err" "wait:300;wsnap:$proof/cleantimer-1-start.png;\
+down:240,500;wait:500;wsnap:$proof/cleantimer-2-inspection.png;up:240,500;wait:300;\
+wsnap:$proof/cleantimer-3-running.png;click:240,500;wait:200;wsnap:$proof/cleantimer-4-solved.png;${solves}\
+fling:240,650,240,250,120;wait:800;wsnap:$proof/cleantimer-5-stats.png;scroll:360,500,-200;wait:400;\
+wsnap:$proof/cleantimer-6-scrolled.png;fling:360,700,360,250,100;wait:1500;wsnap:$proof/cleantimer-7-flung.png;\
+fling:300,400,470,400,120;wait:1200;wsnap:$proof/cleantimer-8-swiped.png;key:back;wait:500;\
+wsnap:$proof/cleantimer-9-back.png;click:428,748;wait:800;wsnap:$proof/cleantimer-10-light.png;quit"
+  expect_log "$work/cleantimer-run.err" \
+    "resumed com.mzhang.cleantimer.MainActivity" "resumed com.mzhang.cleantimer.stats" \
+    "destroyed com.mzhang.cleantimer.stats"
+  # The bulb's finish() + startActivity(): the new MainActivity resumes before the old one is destroyed.
+  [[ "$(grep -c 'resumed com.mzhang.cleantimer.MainActivity' "$work/cleantimer-run.err")" == 2 ]] \
+    || die "Clean Timer: the theme restart did not start a new MainActivity"
+  ! grep -q "uncaught exception" "$work/cleantimer-run.err" || { cat "$work/cleantimer-run.err"; die "Clean Timer threw"; }
+  for s in 1-start 2-inspection 3-running 4-solved 5-stats 6-scrolled 7-flung 8-swiped 9-back 10-light; do
+    [[ -s "$proof/cleantimer-$s.png" ]] || die "no snapshot $proof/cleantimer-$s.png"
+  done
+  # Each step must change the screen: the countdown, the running timer, the solve,
+  # the stats list, the wheel scroll, the fling, the removed row, the light theme.
+  for pair in "1-start 2-inspection" "2-inspection 3-running" "3-running 4-solved" "4-solved 5-stats" \
+      "5-stats 6-scrolled" "6-scrolled 7-flung" "7-flung 8-swiped" "9-back 10-light"; do
+    set -- $pair
+    ! cmp -s "$proof/cleantimer-$1.png" "$proof/cleantimer-$2.png" || die "Clean Timer: $2 did not change the screen"
+  done
+  # Solve times are what the script held: well under a second each. A main looper that
+  # starved input while the timer reposts itself would record seconds here.
+  ct_list=$(sed -n 's/.*<string name="list">\([0-9,]*\)<\/string>.*/\1/p' \
+    "$apps_dir/com.mzhang.cleantimer/data/shared_prefs/com.mzhang.cleantimer.solvesList.xml")
+  [[ -n "$ct_list" ]] || die "Clean Timer saved no solves"
+  for ms in ${ct_list//,/ }; do
+    (( ms < 1000 )) || die "Clean Timer recorded a ${ms} ms solve (saved: $ct_list)"
+  done
+  echo "    Clean Timer: saved solves $ct_list ms"
+  check_budgets "Clean Timer" "$work/cleantimer-run.err" "$ff_cleantimer"
+  idle_check "$cleantimer" "Clean Timer"
+  expect_ahead_of_time "$cleantimer" "Clean Timer"
 
   step "budgets: disk"
   disk_mb=$(du -sm "$OUT_DIR/bin" "$OUT_DIR/lib" | awk '{ s += $1 } END { print s }')

@@ -17,9 +17,11 @@ import android.util.LruCache;
 import android.util.SparseIntArray;
 import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
@@ -65,6 +67,11 @@ final class SelfTest {
         t.multiplyTint();
         t.inflaterClones();
         t.calendar();
+        t.velocityTracker();
+        t.gestureDetector();
+        t.descendantRects();
+        t.focusFinder();
+        t.asyncTask();
         if (t.failures.isEmpty()) {
             Log.i(TAG, "J4 selftest: " + t.checks + " checks passed");
         } else {
@@ -277,6 +284,110 @@ final class SelfTest {
         equal("weighted cell takes its column plus an equal share", 30 + 95, row.getChildAt(0).getWidth());
         equal("next weighted cell starts after it", 125, row.getChildAt(1).getLeft());
         equal("weighted cells fill the row", 300, row.getChildAt(1).getRight());
+    }
+
+    private static MotionEvent touch(int action, long down, long t, float x, float y) {
+        return MotionEvent.obtain(down, t, action, x, y, 0);
+    }
+
+    /** A steady drag of 10 px every 10 ms is 1000 px/s along x and none along y. */
+    private void velocityTracker() {
+        android.view.VelocityTracker vt = android.view.VelocityTracker.obtain();
+        vt.addMovement(touch(MotionEvent.ACTION_DOWN, 1000, 1000, 0, 50));
+        for (int i = 1; i <= 5; i++) vt.addMovement(touch(MotionEvent.ACTION_MOVE, 1000, 1000 + 10 * i, 10 * i, 50));
+        vt.computeCurrentVelocity(1000);
+        check("velocity along x is 1000 px/s", Math.abs(vt.getXVelocity() - 1000) < 1);
+        check("no velocity along y", Math.abs(vt.getYVelocity()) < 1);
+        vt.computeCurrentVelocity(1000, 400);
+        check("velocity is clamped to the maximum", Math.abs(vt.getXVelocity() - 400) < 1);
+        vt.recycle();
+    }
+
+    /** A fast upward drag is a fling with negative y velocity; a press and release in place is a tap. */
+    private void gestureDetector() {
+        final float[] fling = new float[2];
+        final int[] taps = new int[1];
+        android.view.GestureDetector gd = new android.view.GestureDetector(context,
+                new android.view.GestureDetector.SimpleOnGestureListener() {
+                    @Override
+                    public boolean onFling(MotionEvent e1, MotionEvent e2, float vx, float vy) {
+                        fling[0] = vx;
+                        fling[1] = vy;
+                        return true;
+                    }
+
+                    @Override
+                    public boolean onSingleTapUp(MotionEvent e) {
+                        taps[0]++;
+                        return true;
+                    }
+                });
+        long t = android.os.SystemClock.uptimeMillis();
+        gd.onTouchEvent(touch(MotionEvent.ACTION_DOWN, t, t, 100, 600));
+        for (int i = 1; i <= 5; i++) gd.onTouchEvent(touch(MotionEvent.ACTION_MOVE, t, t + 10 * i, 100, 600 - 40 * i));
+        gd.onTouchEvent(touch(MotionEvent.ACTION_UP, t, t + 50, 100, 400));
+        check("an upward drag flings upward", fling[1] < -1000 && Math.abs(fling[0]) < 1);
+        check("a fling is not a tap", taps[0] == 0);
+        gd.onTouchEvent(touch(MotionEvent.ACTION_DOWN, t + 1000, t + 1000, 50, 50));
+        gd.onTouchEvent(touch(MotionEvent.ACTION_UP, t + 1000, t + 1050, 51, 50));
+        equal("a press and release in place is one tap", 1, taps[0]);
+    }
+
+    /** offsetDescendantRectToMyCoords adds each ancestor's position up to the group. */
+    private void descendantRects() {
+        FrameLayout outer = new FrameLayout(context);
+        FrameLayout inner = new FrameLayout(context);
+        View leaf = new Fixed(context, 5, 5);
+        inner.addView(leaf);
+        outer.addView(inner);
+        outer.measure(View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.EXACTLY));
+        outer.layout(0, 0, 200, 200);
+        inner.layout(10, 20, 110, 120);
+        leaf.layout(3, 4, 8, 9);
+        android.graphics.Rect r = new android.graphics.Rect(0, 0, 5, 5);
+        outer.offsetDescendantRectToMyCoords(leaf, r);
+        equal("descendant rect in the group's coordinates", new android.graphics.Rect(13, 24, 18, 29), r);
+        outer.offsetRectIntoDescendantCoords(leaf, r);
+        equal("and back into the descendant's", new android.graphics.Rect(0, 0, 5, 5), r);
+    }
+
+    /** FocusFinder: down from the first of three stacked focusable views is the second. */
+    private void focusFinder() {
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        View[] views = new View[3];
+        for (int i = 0; i < 3; i++) {
+            views[i] = new Fixed(context, 50, 20);
+            views[i].setFocusable(true);
+            column.addView(views[i]);
+        }
+        column.measure(View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        column.layout(0, 0, 100, 100);
+        android.view.FocusFinder ff = android.view.FocusFinder.getInstance();
+        check("focus moves down to the next view", ff.findNextFocus(column, views[0], View.FOCUS_DOWN) == views[1]);
+        check("focus moves up to the previous view", ff.findNextFocus(column, views[2], View.FOCUS_UP) == views[1]);
+        check("nothing below the last view", ff.findNextFocus(column, views[2], View.FOCUS_DOWN) == null);
+        check("forward follows tree order", ff.findNextFocus(column, views[1], View.FOCUS_FORWARD) == views[2]);
+    }
+
+    /** AsyncTask runs doInBackground on a pool thread; get() waits for its result. */
+    private void asyncTask() {
+        final Thread main = Thread.currentThread();
+        android.os.AsyncTask<Integer, Void, Integer> task = new android.os.AsyncTask<Integer, Void, Integer>() {
+            @Override
+            protected Integer doInBackground(Integer... values) {
+                return Thread.currentThread() == main ? -1 : values[0] * 2;
+            }
+        };
+        Integer result;
+        try {
+            result = task.execute(21).get(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception e) {
+            result = null;
+        }
+        equal("AsyncTask computes off the main thread", 42, result);
     }
 
     private void layerGravity() {

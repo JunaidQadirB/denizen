@@ -8,8 +8,25 @@ public final class MotionEvent {
     public static final int ACTION_MOVE = 2;
     public static final int ACTION_CANCEL = 3;
     public static final int ACTION_OUTSIDE = 4;
+    public static final int ACTION_POINTER_DOWN = 5;
+    public static final int ACTION_POINTER_UP = 6;
+    public static final int ACTION_POINTER_INDEX_MASK = 0xff00;
+    public static final int ACTION_POINTER_INDEX_SHIFT = 8;
     public static final int ACTION_HOVER_MOVE = 7;
     public static final int ACTION_SCROLL = 8;
+    public static final int ACTION_HOVER_ENTER = 9;
+    public static final int ACTION_HOVER_EXIT = 10;
+    public static final int ACTION_BUTTON_PRESS = 11;
+    public static final int ACTION_BUTTON_RELEASE = 12;
+    public static final int BUTTON_PRIMARY = 1;
+    public static final int BUTTON_SECONDARY = 2;
+    public static final int BUTTON_TERTIARY = 4;
+    public static final int TOOL_TYPE_UNKNOWN = 0;
+    public static final int TOOL_TYPE_FINGER = 1;
+    public static final int TOOL_TYPE_STYLUS = 2;
+    public static final int TOOL_TYPE_MOUSE = 3;
+    public static final int AXIS_X = 0;
+    public static final int AXIS_Y = 1;
     public static final int AXIS_VSCROLL = 9;
     public static final int AXIS_HSCROLL = 10;
 

@@ -76,6 +76,12 @@ public final class Parcel {
     public ArrayList<String> createStringArrayList() { return (ArrayList<String>) next(); }
 
     @SuppressWarnings({"unchecked", "rawtypes"})
+    public ArrayList readArrayList(ClassLoader loader) {
+        Object v = next();
+        return v instanceof List ? new ArrayList((List) v) : null;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
     public void readList(List outVal, ClassLoader loader) {
         Object v = next();
         if (v instanceof List) outVal.addAll((List) v);

@@ -674,6 +674,59 @@ public abstract class ViewGroup extends View implements ViewParent {
         }
     }
 
+
+    @Override
+    public void addFocusables(ArrayList<View> views, int direction, int focusableMode) {
+        if (views == null || getVisibility() != VISIBLE) return;
+        int before = views.size();
+        if (mDescendantFocusability != FOCUS_BLOCK_DESCENDANTS) {
+            for (View child : new ArrayList<>(mChildren)) {
+                if (child.getVisibility() == VISIBLE) child.addFocusables(views, direction, focusableMode);
+            }
+        }
+        // As on Android: the group itself first when it comes before its descendants, last when
+        // after (and then only if none of them took it), alone when they are blocked.
+        if (mDescendantFocusability == FOCUS_AFTER_DESCENDANTS && views.size() > before) return;
+        int at = mDescendantFocusability == FOCUS_AFTER_DESCENDANTS ? views.size() : before;
+        ArrayList<View> self = new ArrayList<>(1);
+        super.addFocusables(self, direction, focusableMode);
+        views.addAll(at, self);
+    }
+
+    @Override
+    public View focusSearch(View focused, int direction) {
+        if (!(mParent instanceof ViewGroup)) {
+            return FocusFinder.getInstance().findNextFocus(this, focused, direction);
+        }
+        return mParent.focusSearch(focused, direction);
+    }
+
+    /** Moves {@code rect} from a descendant's (scrolled) coordinates into this group's, as Android does. */
+    public final void offsetDescendantRectToMyCoords(View descendant, Rect rect) {
+        offsetRect(descendant, rect, 1);
+    }
+
+    /** Moves {@code rect} from this group's coordinates into a descendant's. */
+    public final void offsetRectIntoDescendantCoords(View descendant, Rect rect) {
+        offsetRect(descendant, rect, -1);
+    }
+
+    private void offsetRect(View descendant, Rect rect, int sign) {
+        if (descendant == this) return;
+        View v = descendant;
+        while (v != null && v != this) {
+            rect.offset(sign * (v.mLeft - v.mScrollX), sign * (v.mTop - v.mScrollY));
+            ViewParent p = v.mParent;
+            v = p instanceof View ? (View) p : null;
+        }
+        if (v == null) throw new IllegalArgumentException("parameter must be a descendant of this view");
+    }
+
+    /** View state saving is not kept across process death here, so freezing records nothing. */
+    protected void dispatchFreezeSelfOnly(android.util.SparseArray<android.os.Parcelable> container) {}
+
+    protected void dispatchThawSelfOnly(android.util.SparseArray<android.os.Parcelable> container) {}
+
     // ---------------------------------------------------------------- lookup
 
     @Override

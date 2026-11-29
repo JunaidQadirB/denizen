@@ -11,6 +11,7 @@ public final class Message implements Parcelable {
     Handler target;
     Runnable callback;
     long when;
+    long seq;  // enqueue order, set by Looper
     private Bundle data;
     private boolean asynchronous;
 

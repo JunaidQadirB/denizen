@@ -75,6 +75,9 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final Map<BroadcastReceiver, Object[]> mReceivers = new LinkedHashMap<>();  // {context, filter}
     private boolean mClosing;
+    private int mPendingLaunches;  // startActivity calls posted but not yet run
+    // Finished last activities kept until a pending launch replaces them (finish(), then startActivity()).
+    private final List<Activity> mAwaitingReplacement = new ArrayList<>();
 
     private ActivityThread(Manifest manifest, ContextImpl base) {
         mManifest = manifest;
@@ -279,7 +282,9 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                     + cn.flattenToString() + "; have you declared this activity in your AndroidManifest.xml?");
         }
         // Delivered after the caller returns, as Android does.
+        mPendingLaunches++;
         mHandler.post(() -> {
+            mPendingLaunches--;
             if (mClosing) return;
             Activity previous = top();
             if (previous != null) {
@@ -292,6 +297,8 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                 throw new RuntimeException("Unable to start activity " + cn.flattenToString(), e);
             }
             if (previous != null && top() != previous) previous.performStop();
+            for (Activity finished : new ArrayList<>(mAwaitingReplacement)) destroy(finished);
+            mAwaitingReplacement.clear();
         });
     }
 
@@ -332,6 +339,12 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         return mStack.isEmpty() ? null : mStack.get(mStack.size() - 1);
     }
 
+    private void destroy(Activity a) {
+        a.performStop();
+        a.performDestroy();
+        Log.i(TAG, "destroyed " + a.getClass().getName());
+    }
+
     /** finish(): pause, show the one below (restart, start, resume), stop and destroy. */
     void finishActivity(final Activity a) {
         mHandler.post(() -> {
@@ -343,9 +356,11 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                 a.performPause();
                 Activity below = top();
                 if (below == null) {
-                    a.performStop();
-                    a.performDestroy();
-                    Log.i(TAG, "destroyed " + a.getClass().getName());
+                    if (mPendingLaunches > 0) {
+                        mAwaitingReplacement.add(a);  // stopped and destroyed once the new one shows
+                        return;
+                    }
+                    destroy(a);
                     mRoot.close();  // the last activity: the app quits
                     return;
                 }
@@ -355,9 +370,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                 below.performResume();
                 show(below);
             }
-            a.performStop();
-            a.performDestroy();
-            Log.i(TAG, "destroyed " + a.getClass().getName());
+            destroy(a);
         });
     }
 
@@ -373,11 +386,11 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         for (int i = mStack.size() - 1; i >= 0; i--) {
             Activity a = mStack.get(i);
             if (i == mStack.size() - 1) a.performPause();
-            a.performStop();
-            a.performDestroy();
-            Log.i(TAG, "destroyed " + a.getClass().getName());
+            destroy(a);
         }
         mStack.clear();
+        for (Activity finished : mAwaitingReplacement) destroy(finished);
+        mAwaitingReplacement.clear();
     }
 
     @Override

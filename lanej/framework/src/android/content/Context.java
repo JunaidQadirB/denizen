@@ -111,6 +111,8 @@ public abstract class Context {
             case "android.view.inputmethod.InputMethodManager": return INPUT_METHOD_SERVICE;
             case "android.app.UiModeManager": return UI_MODE_SERVICE;
             case "android.view.accessibility.AccessibilityManager": return ACCESSIBILITY_SERVICE;
+            case "android.os.Vibrator": return VIBRATOR_SERVICE;
+            case "android.app.NotificationManager": return NOTIFICATION_SERVICE;
             default: return null;
         }
     }

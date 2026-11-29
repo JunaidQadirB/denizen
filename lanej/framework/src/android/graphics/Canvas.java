@@ -128,6 +128,14 @@ public class Canvas {
         return true;
     }
 
+    public boolean clipRect(int left, int top, int right, int bottom) {
+        return clipRect((float) left, (float) top, (float) right, (float) bottom);
+    }
+
+    public boolean clipRect(RectF r) {
+        return clipRect(r.left, r.top, r.right, r.bottom);
+    }
+
     public boolean clipRect(Rect r) {
         return clipRect(r.left, r.top, r.right, r.bottom);
     }

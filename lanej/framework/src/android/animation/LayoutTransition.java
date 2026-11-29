@@ -16,4 +16,15 @@ public class LayoutTransition {
     public void setDuration(long duration) {}
     public void setAnimateParentHierarchy(boolean animateParentHierarchy) {}
     public boolean isRunning() { return false; }
+
+    private final Animator[] mAnimators = new Animator[5];
+
+    /** The animator set for a transition type; none by default, since changes apply at once. */
+    public Animator getAnimator(int transitionType) {
+        return transitionType >= 0 && transitionType < mAnimators.length ? mAnimators[transitionType] : null;
+    }
+
+    public void setAnimator(int transitionType, Animator animator) {
+        if (transitionType >= 0 && transitionType < mAnimators.length) mAnimators[transitionType] = animator;
+    }
 }

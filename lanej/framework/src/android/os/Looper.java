@@ -13,6 +13,8 @@ public final class Looper {
 
     private final List<Message> queue = new ArrayList<>();
     private Thread thread;
+    private long nextSeq = 1;
+    private long scheduledWake = Long.MAX_VALUE;  // uptime of the pending native wake, if any
 
     private Looper() {}
 
@@ -32,14 +34,19 @@ public final class Looper {
     public boolean isCurrentThread() { return thread == Thread.currentThread(); }
 
     synchronized void enqueue(Message msg) {
+        msg.seq = nextSeq++;
         int i = 0;
         while (i < queue.size() && queue.get(i).when <= msg.when) {
             i++;
         }
         queue.add(i, msg);
-        if (i == 0) {
-            nativeScheduleWake(Math.max(0, msg.when - SystemClock.uptimeMillis()));
-        }
+        if (msg.when < scheduledWake) scheduleWake(msg.when);
+    }
+
+    /** Sets the native wake for {@code when} (uptime ms); callers hold the lock. */
+    private void scheduleWake(long when) {
+        scheduledWake = when;
+        nativeScheduleWake(Math.max(0, when - SystemClock.uptimeMillis()));
     }
 
     synchronized void remove(Handler handler, Runnable r, Object token) {
@@ -90,20 +97,38 @@ public final class Looper {
         MAIN.dispatchDue();
     }
 
+    /**
+     * Runs the messages that were already queued and due when this pass began.
+     * A message posted while it runs, even with no delay, waits for the next
+     * pass: the run loop handles input and draws in between, as Android's
+     * queue lets input and frames in between a runnable that reposts itself.
+     */
     private void dispatchDue() {
+        long now;
+        long lastSeq;
+        synchronized (this) {
+            now = SystemClock.uptimeMillis();
+            scheduledWake = Long.MAX_VALUE;  // the wake that started this pass has fired
+            lastSeq = nextSeq - 1;
+        }
         while (true) {
-            Message next;
+            Message next = null;
             synchronized (this) {
-                if (queue.isEmpty()) {
+                for (int i = 0; i < queue.size(); i++) {
+                    Message m = queue.get(i);
+                    if (m.when > now) break;
+                    if (m.seq <= lastSeq) {
+                        next = queue.remove(i);
+                        break;
+                    }
+                }
+                if (next == null) {
+                    if (!queue.isEmpty()) {
+                        long first = queue.get(0).when;
+                        if (first < scheduledWake) scheduleWake(first);
+                    }
                     return;
                 }
-                next = queue.get(0);
-                long delay = next.when - SystemClock.uptimeMillis();
-                if (delay > 0) {
-                    nativeScheduleWake(delay);
-                    return;
-                }
-                queue.remove(0);
             }
             next.target.dispatchMessage(next);
         }

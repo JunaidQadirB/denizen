@@ -1453,8 +1453,35 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public boolean isScrollContainer() { return false; }
     public int getVerticalScrollbarWidth() { return 0; }
     public boolean awakenScrollBars() { return false; }
-    public void addFocusables(java.util.ArrayList<View> views, int direction) { if (isFocusable()) views.add(this); }
-    public View focusSearch(int direction) { return null; }
+    public static final int FOCUSABLES_ALL = 0x00000000;
+    public static final int FOCUSABLES_TOUCH_MODE = 0x00000001;
+
+    public void addFocusables(java.util.ArrayList<View> views, int direction) {
+        addFocusables(views, direction, FOCUSABLES_ALL);
+    }
+
+    /** Adds this view if it can take focus now (in touch mode: only if focusable in touch mode). */
+    public void addFocusables(java.util.ArrayList<View> views, int direction, int focusableMode) {
+        if (views == null || !isFocusable() || !isEnabled() || getVisibility() != VISIBLE) return;
+        if ((focusableMode & FOCUSABLES_TOUCH_MODE) != 0 && !isFocusableInTouchMode()) return;
+        views.add(this);
+    }
+
+    /** The view focus moves to in a direction: the parent chain decides, the root runs FocusFinder. */
+    public View focusSearch(int direction) {
+        return mParent != null ? mParent.focusSearch(this, direction) : null;
+    }
+
+    /** The time of the frame being drawn, for animations started during draw. */
+    public long getDrawingTime() {
+        long frame = Choreographer.getInstance().getFrameTime();
+        return frame > 0 ? frame : android.os.SystemClock.uptimeMillis();
+    }
+
+    /** Attribute inspection data (API 29, for layout inspectors): nothing records it here. */
+    public void saveAttributeDataForStyleable(Context context, int[] styleable, AttributeSet attrs,
+            TypedArray t, int defStyleAttr, int defStyleRes) {}
+
     public boolean dispatchUnhandledMove(View focused, int direction) { return false; }
     public boolean restoreDefaultFocus() { return requestFocus(); }
     public void findViewsWithText(java.util.ArrayList<View> outViews, CharSequence searched, int flags) {}

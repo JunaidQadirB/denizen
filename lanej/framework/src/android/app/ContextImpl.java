@@ -53,6 +53,7 @@ final class ContextImpl extends Context {
     private AccessibilityManager accessibility;
     private ContentResolver contentResolver;
     private NotificationManager notifications;
+    private android.os.Vibrator vibrator;
     private final Map<String, SharedPreferencesImpl> preferences = new HashMap<>();
 
     ContextImpl(Resources resources, String packageName, ClassLoader classLoader, File dataDir,
@@ -195,6 +196,9 @@ final class ContextImpl extends Context {
             case NOTIFICATION_SERVICE:
                 if (notifications == null) notifications = new NotificationManager();
                 return notifications;
+            case VIBRATOR_SERVICE:
+                if (vibrator == null) vibrator = new android.os.Vibrator.None();
+                return vibrator;
             case WINDOW_SERVICE:
                 return thread().windowManager();
             default:

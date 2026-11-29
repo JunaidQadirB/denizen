@@ -22,6 +22,7 @@
 //   AOM_FIRST_FRAME_LOG=1     log the first frame's time since process start
 //   AOM_SCRIPT=<steps>        after the first frame, run ';'-separated steps:
 //       wait:<ms>  click:<x>,<y>  down:<x>,<y>  up:<x>,<y>  drag:<x0>,<y0>,<x1>,<y1>
+//       fling:<x0>,<y0>,<x1>,<y1>,<ms> (a drag spread over ms, so it has a velocity)
 //       scroll:<x>,<y>,<dy>  type:<text>  key:<back|enter|tab|del|esc|left|right>  quit
 //       snap:<file.png> (the content view's pixels)  wsnap:<file.png> (the window, as composited)
 //     Coordinates are points (dp) in the content view, from the top-left. The
@@ -71,7 +72,7 @@ namespace {
 
 JavaVM* gVm = nullptr;
 JNIEnv* gEnv = nullptr;  // the main thread's env; every native below runs on it
-                         // except Looper.nativeScheduleWake, which only uses dispatch.
+                         // except Looper.nativeScheduleWake, which hops to the main thread.
 CGFloat gScale = 1;      // Android pixels per point (the density)
 jmethodID gOnDraw, gOnClosed, gOnMouse, gOnScroll, gOnKey;
 jmethodID gLooperDispatch = nullptr;
@@ -979,12 +980,34 @@ void Thread_openUrl(JNIEnv* env, jclass, jstring url) {
 
 // ------------------------------------------------------------------ android.os.Looper
 
+// One run loop timer runs the Looper; scheduling a wake moves its fire date. A timer fires at
+// most once per run loop pass, so a runnable that reposts itself with no delay still lets
+// input, dispatch blocks and display run in between, as Android's queue does.
+CFRunLoopTimerRef LooperTimer() {
+  static CFRunLoopTimerRef timer = [] {
+    CFRunLoopTimerRef t = CFRunLoopTimerCreateWithHandler(
+        kCFAllocatorDefault, DBL_MAX, 1e9, 0, 0, ^(CFRunLoopTimerRef) {
+          gEnv->CallStaticVoidMethod(gLooperClass, gLooperDispatch);
+          CheckJava(gEnv, "Looper.dispatch");
+        });
+    CFRunLoopAddTimer(CFRunLoopGetMain(), t, kCFRunLoopCommonModes);
+    return t;
+  }();
+  return timer;
+}
+
+// Called from any thread (a background thread posting to the main looper); the Java side
+// calls it only when the new wake is earlier than the one already set.
 void Looper_scheduleWake(JNIEnv*, jclass, jlong delayMillis) {
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delayMillis * NSEC_PER_MSEC),
-                 dispatch_get_main_queue(), ^{
-                   gEnv->CallStaticVoidMethod(gLooperClass, gLooperDispatch);
-                   CheckJava(gEnv, "Looper.dispatch");
-                 });
+  CFAbsoluteTime when = CFAbsoluteTimeGetCurrent() + static_cast<double>(delayMillis) / 1000.0;
+  if ([NSThread isMainThread]) {
+    CFRunLoopTimerSetNextFireDate(LooperTimer(), when);
+  } else {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      // Only ever earlier: a main-thread call made meanwhile may already have set a sooner wake.
+      if (when < CFRunLoopTimerGetNextFireDate(LooperTimer())) CFRunLoopTimerSetNextFireDate(LooperTimer(), when);
+    });
+  }
 }
 
 // ------------------------------------------------------------------ keys
@@ -1331,6 +1354,19 @@ CGContextRef SurfaceContext(IOSurfaceRef s) {
       [self postMouse:NSEventTypeLeftMouseDragged x:x0 + (x1 - x0) * s / 10 y:y0 + (y1 - y0) * s / 10];
     }
     [self postMouse:NSEventTypeLeftMouseUp x:x1 y:y1];
+  } else if ([verb isEqualToString:@"fling"] && nums.count == 5) {
+    // A drag spread over <ms>: ten moves at even intervals, so the app sees a velocity.
+    CGFloat x0 = nums[0].doubleValue, y0 = nums[1].doubleValue;
+    CGFloat x1 = nums[2].doubleValue, y1 = nums[3].doubleValue;
+    int64_t ms = MAX(10, nums[4].longLongValue);
+    [self postMouse:NSEventTypeLeftMouseDown x:x0 y:y0];
+    for (int s = 1; s <= 10; s++) {
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ms * s / 10 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+        [self postMouse:NSEventTypeLeftMouseDragged x:x0 + (x1 - x0) * s / 10 y:y0 + (y1 - y0) * s / 10];
+        if (s == 10) [self postMouse:NSEventTypeLeftMouseUp x:x1 y:y1];
+      });
+    }
+    delayMs = ms + 60;
   } else if ([verb isEqualToString:@"scroll"] && nums.count == 3) {
     CGEventRef cg = CGEventCreateScrollWheelEvent(nullptr, kCGScrollEventUnitPixel, 1,
                                                   static_cast<int32_t>(nums[2].intValue));

@@ -7,9 +7,10 @@ Status:
 - **J4 step 1 done:** an unmodified F-Droid AppCompat app (Mindful Attention Awareness Scale) runs end to end: AppCompatActivity, its Toolbar, radio buttons, a gradient progress bar, two AppCompat AlertDialogs and Back.
 - **J4 step 2 done:** an unmodified F-Droid app built on AndroidX Fragments (BmiCalc) runs: two `<fragment>` tags, one replaced at run time, in a ConstraintLayout with a CalendarView, Spinners, a TableLayout, the overflow menu and Up navigation.
 - **J4 install-time work done:** a boot image plus an odex verified once at install. First frames are now 137 to 165 ms and launch footprint is 4 to 7 MB lower.
-- **Next:** J4 step 3 (RecyclerView). The sizing is at the end of this page.
+- **J4 step 3 done:** an unmodified F-Droid app with a RecyclerView (Clean Timer) runs: a GestureDetector-driven timer, a list that scrolls, flings and drops a row on swipe, and a theme switch that restarts the activity.
+- **Next:** not decided. Material Components (CoordinatorLayout, AppBarLayout, FloatingActionButton) is the largest gap left; the sizing is at the end of this page.
 
-**Budgets, per app** (enforced by `lanej/build-j2.sh` on all four APKs):
+**Budgets, per app** (enforced by `lanej/build-j2.sh` on all five APKs):
 - peak memory footprint under 60 MB (the number Activity Monitor shows);
 - first frame under 300 ms after exec (median of 3 warm launches);
 - idle CPU under 1%;
@@ -22,6 +23,108 @@ lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone      # framework, resources
 out-macos/bin/aom-art app.apk                              # or: aom run app.apk
 aom install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
 ```
+
+## J4 step 3: RecyclerView
+
+![Clean Timer: start, the inspection countdown, the timer running, a solve recorded, the stats screen's RecyclerView, after a fling, after swiping a row away, the light theme](images/lane-j4-cleantimer-sequence.png)
+
+That is **Clean Timer** 1.1 (`com.mzhang.cleantimer_2.apk`), a cube timer, as
+F-Droid serves it. The build checks its SHA-256 against F-Droid's index.
+
+How I picked it: I scanned the 401 small F-Droid APKs already downloaded for
+app classes that extend AndroidX `RecyclerView.Adapter` (`dexdump`). Clean
+Timer is the smallest non-minified one without Material Components or Kotlin:
+- 1.6 MB, targetSdk 29, AndroidX AppCompat, ConstraintLayout and RecyclerView;
+- the main screen is driven by a `GestureDetector`: a long press starts the
+  15 s inspection countdown, releasing starts the timer (a runnable that
+  reposts itself with no delay), and a tap stops it;
+- a vertical fling opens the stats screen. It shows averages and a
+  `RecyclerView` with a `LinearLayoutManager`, a `DividerItemDecoration` and
+  an `ItemTouchHelper` whose swipe removes a solve;
+- the bulb switches themes with `finish()` and then `startActivity()` on
+  itself; solves are kept in SharedPreferences.
+
+The ten frames come from the build test's scripted input:
+1. the start screen;
+2. holding: "Begin inspection!" and the countdown;
+3. released: "Go!" and the timer running;
+4. tapped: the solve is recorded;
+5. after 21 more solves, a fling opens the stats screen. Its list holds every
+   solve and runs past the bottom of its box;
+6. a wheel scroll moves the list;
+7. a fling scrolls it to the end, decelerating through `OverScroller`;
+8. a sideways swipe on a row removes it, and the averages change;
+9. Back returns to the timer;
+10. the bulb restarts the activity in the light theme.
+
+The test checks that:
+- each step changes the screen;
+- the log shows both activities, and two MainActivity starts for the theme restart;
+- nothing throws;
+- every saved solve time is under a second. The script holds the timer for
+  about 250 ms, so a main loop that starved input would record seconds.
+
+**What step 3 needed.** RecyclerView itself needed little. It and the app
+statically reference 11 framework members we lacked, and RecyclerView calls 5
+more that it inherits from ViewGroup. The rest of the work came from the app.
+- **GestureDetector and VelocityTracker** (new): down, show press, tap, long
+  press, scroll, fling and double tap, with ViewConfiguration's timeouts and
+  slops. Velocity is a least-squares fit over the last 100 ms.
+- **The main looper is fair.** The timer's runnable reposts itself with
+  no delay. Our Looper used to drain every due message before returning, so
+  this hung the app. Each pass now runs only the messages queued and due when
+  it began.
+- **Looper wakes come from one run loop timer.** Each pass also scheduled its
+  own `dispatch_after` wake, so wake blocks multiplied and pushed input and
+  script steps back by seconds. One `CFRunLoopTimer` now runs the Looper, and
+  scheduling a wake moves its fire date. A timer fires at most once per run
+  loop pass, so input, dispatch blocks and display get their turn between
+  passes, as they do between messages on Android.
+- **finish() then startActivity()** keeps the app alive. The finishing
+  activity waits, the new one resumes, and then the old one is stopped and
+  destroyed. That is Android's order. Before, the finish closed the window.
+- `Vibrator` (no vibrator: `hasVibrator()` is false, vibrations do nothing)
+  and `VibrationEffect`.
+- `FocusFinder`, `View.focusSearch`, `ViewGroup.addFocusables` with focus modes,
+  `offsetDescendantRectToMyCoords` and `offsetRectIntoDescendantCoords`,
+  `getDrawingTime`, `Canvas.clipRect` overloads, `PointF`,
+  `Parcel.readArrayList`, `LayoutTransition.getAnimator`, and the
+  multi-pointer and button constants of `MotionEvent`.
+- `AsyncTask` (RecyclerView references its executor): serial and pooled
+  executors, results on the main looper. The pool's threads end after 30 s idle.
+- The launcher's test script gained `fling:x0,y0,x1,y1,ms`, a drag spread over
+  time so it has a velocity. A `drag` delivers all of its moves in the same
+  millisecond.
+
+SelfTest has 13 new checks (64 in all), covering velocity, fling and tap
+detection, descendant rects, FocusFinder and AsyncTask.
+
+**Numbers** (one full `build-j2.sh` run after step 3; all five apps pass
+every budget):
+
+| | Clean Timer | BmiCalc | Mindful scale | hello.apk | DadosD | budget |
+|---|---|---|---|---|---|---|
+| First frame, median of 3 warm | 145 ms | 165 ms | 137 ms | 155 ms | 138 ms | 300 ms |
+| Peak footprint, scripted run | 53.9 MB | 48.8 MB | 47.4 MB | 43.1 MB | 41.3 MB | 60 MB |
+| Idle CPU, 2 s to 5 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | < 0.03 s |
+| Processes | 1 | 1 | 1 | 1 | 1 | 1 |
+
+Runtime on disk: 72 MB. Clean Timer's launch footprint is 28.8 MB (median of
+3). Its scripted peak is the highest of the five because the running timer
+redraws the whole window at about 50 fps. While it runs, footprint holds near
+46 MB, about 24 MB of which is purgeable IOSurface backing stores (frames in
+flight at 960x1664). It falls back when the timer stops; there is no leak.
+Redrawing only the changed region would cut that.
+
+### Not done in step 3
+
+- Item animations were not checked frame by frame: the test looks only at the
+  list after the swipe has settled.
+- `GridLayoutManager`, `StaggeredGridLayoutManager`, nested scrolling with an
+  `AppBarLayout`, and item drag (`ItemTouchHelper`'s move) are not exercised.
+  No step-3 app needs them; Material Components apps will.
+- View state saving across process death is not implemented
+  (`dispatchFreezeSelfOnly` records nothing).
 
 ## J4: install-time work (boot image, ahead-of-time verify)
 
