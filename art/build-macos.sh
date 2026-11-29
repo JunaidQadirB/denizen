@@ -211,4 +211,46 @@ if [[ "$RUN_TEST" == 1 ]]; then
     "$tdir/libjniargs.dylib" > "$tdir/jniargs.out" 2> "$tdir/jniargs.err" \
     || { cat "$tdir/jniargs.out" "$tdir/jniargs.err"; die "JniArgs failed"; }
   sed 's/^/    /' "$tdir/jniargs.out"
+
+  # Footprint budgets (pass criteria next to J1, see docs/ART_PORT.md):
+  # runtime on disk < 100 MB; Hello max RSS < 60 MB and startup < 300 ms
+  # (median of 3 warm runs); idle CPU ~0%.
+  step "budgets"
+  disk_kb=$(du -sk "$OUT_DIR/bin" "$OUT_DIR/lib" | awk '{s += $1} END {print s}')
+  echo "    disk: $((disk_kb / 1024)) MB (bin + lib, budget 100 MB)"
+  [[ $disk_kb -lt $((100 * 1024)) ]] || die "runtime is ${disk_kb} KB on disk, over 100 MB"
+
+  ANDROID_DATA="$tdir/android-data" "$OUT_DIR/bin/dalvikvm64" -cp "$tdir/hello.dex" Hello \
+    > /dev/null 2>&1  # warm the file cache and dyld's closure for the new binaries
+  : > "$tdir/hello-time.txt"
+  for _ in 1 2 3; do
+    ANDROID_DATA="$tdir/android-data" /usr/bin/time -l "$OUT_DIR/bin/dalvikvm64" \
+      -cp "$tdir/hello.dex" Hello 2>&1 > /dev/null \
+      | awk '/ real /{r=$1} /maximum resident set size/{m=$1} END {print r, m}' >> "$tdir/hello-time.txt"
+  done
+  read -r real_s rss_b < <(sort -n "$tdir/hello-time.txt" | sed -n 2p)
+  rss_max=$(awk '{print $2}' "$tdir/hello-time.txt" | sort -n | tail -1)
+  echo "    hello: median ${real_s} s, max RSS $((rss_max / 1048576)) MB (budgets 0.3 s, 60 MB)"
+  [[ $rss_max -lt $((60 * 1048576)) ]] || die "hello max RSS ${rss_max} B is over 60 MB"
+  awk -v r="$real_s" 'BEGIN {exit !(r < 0.3)}' || die "hello took ${real_s} s, over 300 ms"
+
+  mkdir -p "$tdir/idle-classes"
+  "$javac" --release 8 -nowarn -d "$tdir/idle-classes" "$here/test/Idle.java" 2> /dev/null
+  "$d8" --min-api 28 --output "$tdir" "$tdir/idle-classes/Idle.class"
+  mv "$tdir/classes.dex" "$tdir/idle.dex"
+  ANDROID_DATA="$tdir/android-data" "$OUT_DIR/bin/dalvikvm64" -cp "$tdir/idle.dex" Idle 6000 \
+    > "$tdir/idle.out" 2> /dev/null &
+  idle_pid=$!
+  for _ in $(seq 50); do grep -q idle "$tdir/idle.out" 2> /dev/null && break; sleep 0.1; done
+  cpu_cs() {  # CPU time of a process in centiseconds, from ps's [h:]mm:ss.cc
+    ps -o cputime= -p "$1" | awk -F'[:.]' '{n = NF; print ((n > 3 ? $(n-3) * 3600 : 0) + $(n-2) * 60 + $(n-1)) * 100 + $n}'
+  }
+  sleep 1
+  cpu0=$(cpu_cs "$idle_pid")
+  sleep 3
+  cpu1=$(cpu_cs "$idle_pid")
+  idle_rss_kb=$(ps -o rss= -p "$idle_pid" | tr -d ' ')
+  wait "$idle_pid" || die "Idle exited non-zero"
+  echo "    idle: $((cpu1 - cpu0)) cs CPU over 3 s, RSS $((idle_rss_kb / 1024)) MB, 1 process"
+  [[ $((cpu1 - cpu0)) -le 3 ]] || die "idle VM used $((cpu1 - cpu0)) cs CPU in 3 s (budget ~0%)"
 fi

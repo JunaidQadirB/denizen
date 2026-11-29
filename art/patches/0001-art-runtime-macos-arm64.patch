@@ -36,10 +36,21 @@ index 97eae635..e4294b95 100644
  // Clion, clang analyzer, etc can falsely believe that "if (kIsDebugBuild)" always
  // returns the same value. By wrapping into a call to another constexpr function, we force it
 diff --git a/art/libartbase/base/mem_map.cc b/art/libartbase/base/mem_map.cc
-index 3dbe7b83..d6efb250 100644
+index 3dbe7b83..762b7276 100644
 --- a/art/libartbase/base/mem_map.cc
 +++ b/art/libartbase/base/mem_map.cc
-@@ -140,7 +140,7 @@ static uintptr_t GenerateNextMemPos() {
+@@ -20,6 +20,10 @@
+ #include <stdlib.h>
+ #if !defined(ANDROID_OS) && !defined(__Fuchsia__) && !defined(_WIN32)
+ #include <sys/resource.h>
++#if defined(__APPLE__)
++#include <mach/mach.h>
++#include <mach/mach_vm.h>
++#endif
+ #endif
+ 
+ #if defined(__linux__)
+@@ -140,7 +144,7 @@ static uintptr_t GenerateNextMemPos() {
    return CreateStartPos(random_data);
  #else
    // No arc4random on host, see above.
@@ -48,7 +59,7 @@ index 3dbe7b83..d6efb250 100644
  #endif
  }
  
-@@ -265,7 +265,9 @@ void* MemMap::TryMemMapLow4GB(void* ptr,
+@@ -265,7 +269,9 @@ void* MemMap::TryMemMapLow4GB(void* ptr,
    if (actual != MAP_FAILED) {
      // Since we didn't use MAP_FIXED the kernel may have mapped it somewhere not in the low
      // 4GB. If this is the case, unmap and retry.
@@ -59,7 +70,16 @@ index 3dbe7b83..d6efb250 100644
        TargetMUnmap(actual, page_aligned_byte_count);
        actual = MAP_FAILED;
      }
-@@ -1028,7 +1030,7 @@ void* MemMap::MapInternalArtLow4GBAllocator(size_t length,
+@@ -816,7 +822,7 @@ void MemMap::MadviseDontNeedAndZero() {
+     // It is benign not to madvise away the pages here.
+     PLOG(WARNING) << "MemMap::MadviseDontNeedAndZero does not madvise on Windows.";
+ #else
+-    int result = madvise(base_begin_, base_size_, MADV_DONTNEED);
++    int result = ReleaseAnonymousPages(base_begin_, base_size_);
+     if (result == -1) {
+       PLOG(WARNING) << "madvise failed";
+     }
+@@ -1028,7 +1034,7 @@ void* MemMap::MapInternalArtLow4GBAllocator(size_t length,
    bool first_run = true;
  
    std::lock_guard<std::mutex> mu(*mem_maps_lock_);
@@ -68,7 +88,7 @@ index 3dbe7b83..d6efb250 100644
      // Use gMaps as an optimization to skip over large maps.
      // Find the first map which is address > ptr.
      auto it = gMaps->upper_bound(reinterpret_cast<void*>(ptr));
-@@ -1059,11 +1061,11 @@ void* MemMap::MapInternalArtLow4GBAllocator(size_t length,
+@@ -1059,11 +1065,11 @@ void* MemMap::MapInternalArtLow4GBAllocator(size_t length,
        return actual;
      }
  
@@ -82,7 +102,7 @@ index 3dbe7b83..d6efb250 100644
          first_run = false;
          continue;
        } else {
-@@ -1120,11 +1122,11 @@ void* MemMap::MapInternal(void* addr,
+@@ -1120,11 +1126,11 @@ void* MemMap::MapInternal(void* addr,
  #ifdef __LP64__
    // When requesting low_4g memory and having an expectation, the requested range should fit into
    // 4GB.
@@ -97,6 +117,89 @@ index 3dbe7b83..d6efb250 100644
      LOG(ERROR) << "The requested address space (" << addr << ", "
                 << reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(addr) + length)
                 << ") cannot fit in low_4gb";
+@@ -1203,6 +1209,46 @@ void MemMap::TryReadable() {
+   }
+ }
+ 
++int ReleaseAnonymousPages(void* begin, size_t length) {
++#if defined(__APPLE__)
++  // Darwin's MADV_DONTNEED neither zeroes the range nor reliably frees it (RosAlloc's
++  // memset-then-madvise of its whole capacity alone kept ~256 MB resident). Mapping fresh
++  // private anonymous memory over the range does both, like MADV_DONTNEED on Linux. Each
++  // VM region inside the range is replaced with its own current protection, so guard
++  // regions (PROT_NONE tails of spaces) stay guards.
++  mach_vm_address_t cursor = reinterpret_cast<mach_vm_address_t>(begin);
++  const mach_vm_address_t end = cursor + length;
++  while (cursor < end) {
++    mach_vm_address_t region = cursor;
++    mach_vm_size_t region_size = 0;
++    vm_region_basic_info_data_64_t info;
++    mach_msg_type_number_t count = VM_REGION_BASIC_INFO_COUNT_64;
++    mach_port_t object_name = MACH_PORT_NULL;
++    kern_return_t kr = mach_vm_region(mach_task_self(), &region, &region_size,
++                                      VM_REGION_BASIC_INFO_64,
++                                      reinterpret_cast<vm_region_info_t>(&info), &count,
++                                      &object_name);
++    if (kr != KERN_SUCCESS || region > cursor) {
++      errno = ENOMEM;  // A hole in the range, which madvise also reports as ENOMEM.
++      return -1;
++    }
++    const mach_vm_address_t chunk_end = std::min(end, region + region_size);
++    const int prot = ((info.protection & VM_PROT_READ) ? PROT_READ : 0) |
++                     ((info.protection & VM_PROT_WRITE) ? PROT_WRITE : 0) |
++                     ((info.protection & VM_PROT_EXECUTE) ? PROT_EXEC : 0);
++    void* result = mmap(reinterpret_cast<void*>(cursor), chunk_end - cursor, prot,
++                        MAP_FIXED | MAP_PRIVATE | MAP_ANON, -1, 0);
++    if (result == MAP_FAILED) {
++      return -1;
++    }
++    cursor = chunk_end;
++  }
++  return 0;
++#else
++  return madvise(begin, length, MADV_DONTNEED);
++#endif
++}
++
+ void ZeroAndReleasePages(void* address, size_t length) {
+   if (length == 0) {
+     return;
+@@ -1223,7 +1269,7 @@ void ZeroAndReleasePages(void* address, size_t length) {
+ #ifdef _WIN32
+     LOG(WARNING) << "ZeroAndReleasePages does not madvise on Windows.";
+ #else
+-    CHECK_NE(madvise(page_begin, page_end - page_begin, MADV_DONTNEED), -1) << "madvise failed";
++    CHECK_NE(ReleaseAnonymousPages(page_begin, page_end - page_begin), -1) << "madvise failed";
+ #endif
+     std::fill(page_end, mem_end, 0);
+   }
+diff --git a/art/libartbase/base/mem_map.h b/art/libartbase/base/mem_map.h
+index 525e6226..cfab9661 100644
+--- a/art/libartbase/base/mem_map.h
++++ b/art/libartbase/base/mem_map.h
+@@ -42,6 +42,10 @@ namespace art {
+ #ifdef __linux__
+ static constexpr bool kMadviseZeroes = true;
+ #define HAVE_MREMAP_SYSCALL true
++#elif defined(__APPLE__)
++// ReleaseAnonymousPages() zeroes on Darwin (see mem_map.cc), so callers need not memset.
++static constexpr bool kMadviseZeroes = true;
++#define HAVE_MREMAP_SYSCALL false
+ #else
+ static constexpr bool kMadviseZeroes = false;
+ // We cannot ever perform MemMap::ReplaceWith on non-linux hosts since the syscall is not
+@@ -49,6 +53,11 @@ static constexpr bool kMadviseZeroes = false;
+ #define HAVE_MREMAP_SYSCALL false
+ #endif
+ 
++// Give the pages of a page-aligned range of private anonymous memory back to the OS and
++// leave it reading as zero: what Linux MADV_DONTNEED does, and what ART relies on.
++// Protections are unchanged. Returns 0, or -1 with errno set.
++int ReleaseAnonymousPages(void* begin, size_t length);
++
+ // Used to keep track of mmap segments.
+ //
+ // On 64b systems not supporting MAP_32BIT, the implementation of MemMap will do a linear scan
 diff --git a/art/libartbase/base/time_utils.cc b/art/libartbase/base/time_utils.cc
 index aa6c9876..d472781b 100644
 --- a/art/libartbase/base/time_utils.cc
@@ -1868,6 +1971,19 @@ index 93355c42..71b403f9 100644
      RESTORE_SAVE_REFS_AND_ARGS_FRAME
      REFRESH_MARKING_REGISTER
      fmov    d0, x0                    // Copy result to double result register.
+diff --git a/art/runtime/debugger.cc b/art/runtime/debugger.cc
+index c5b111f8..580114c0 100644
+--- a/art/runtime/debugger.cc
++++ b/art/runtime/debugger.cc
+@@ -2702,7 +2702,7 @@ JDWP::JdwpError Dbg::GetLocalValue(const StackVisitor& visitor, ScopedObjectAcce
+       if (!visitor.GetVReg(m, vreg, kReferenceVReg, &intVal)) {
+         return FailGetLocalValue(visitor, vreg, tag);
+       }
+-      mirror::Object* o = reinterpret_cast<mirror::Object*>(intVal);
++      mirror::Object* o = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(intVal));
+       VLOG(jdwp) << "get " << tag << " object local " << vreg << " = " << o;
+       if (!Runtime::Current()->GetHeap()->IsValidObjectAddress(o)) {
+         LOG(FATAL) << StringPrintf("Found invalid object %#" PRIxPTR " in register v%u",
 diff --git a/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc b/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc
 index ecf6f670..e9c3560b 100644
 --- a/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc
@@ -2044,11 +2160,71 @@ index 7718e0f1..a99941d6 100644
      }
      PLOG(ERROR) << "Failed to execve(" << command_line << ")";
      // _exit to avoid atexit handlers in child.
+diff --git a/art/runtime/gc/allocator/dlmalloc.cc b/art/runtime/gc/allocator/dlmalloc.cc
+index a9f39639..06ce9c81 100644
+--- a/art/runtime/gc/allocator/dlmalloc.cc
++++ b/art/runtime/gc/allocator/dlmalloc.cc
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "base/mem_map.h"
+ #include "dlmalloc.h"
+ 
+ #include <android-base/logging.h>
+@@ -73,7 +74,7 @@ extern "C" void DlmallocMadviseCallback(void* start, void* end, size_t used_byte
+   end = reinterpret_cast<void*>(art::RoundDown(reinterpret_cast<uintptr_t>(end), art::kPageSize));
+   if (end > start) {
+     size_t length = reinterpret_cast<uint8_t*>(end) - reinterpret_cast<uint8_t*>(start);
+-    int rc = madvise(start, length, MADV_DONTNEED);
++    int rc = art::ReleaseAnonymousPages(start, length);
+     if (UNLIKELY(rc != 0)) {
+       errno = rc;
+       PLOG(FATAL) << "madvise failed during heap trimming";
+diff --git a/art/runtime/gc/allocator/rosalloc.cc b/art/runtime/gc/allocator/rosalloc.cc
+index 2faa7e58..38f1af1c 100644
+--- a/art/runtime/gc/allocator/rosalloc.cc
++++ b/art/runtime/gc/allocator/rosalloc.cc
+@@ -72,7 +72,7 @@ RosAlloc::RosAlloc(void* base, size_t capacity, size_t max_capacity,
+   if (!kMadviseZeroes) {
+     memset(base_, 0, max_capacity);
+   }
+-  CHECK_EQ(madvise(base_, max_capacity, MADV_DONTNEED), 0);
++  CHECK_EQ(ReleaseAnonymousPages(base_, max_capacity), 0);
+   if (!initialized_) {
+     Initialize();
+   }
+@@ -1373,7 +1373,7 @@ bool RosAlloc::Trim() {
+       if (!kMadviseZeroes) {
+         memset(madvise_begin, 0, madvise_size);
+       }
+-      CHECK_EQ(madvise(madvise_begin, madvise_size, MADV_DONTNEED), 0);
++      CHECK_EQ(ReleaseAnonymousPages(madvise_begin, madvise_size), 0);
+     }
+     if (madvise_begin - zero_begin) {
+       memset(zero_begin, 0, madvise_begin - zero_begin);
+@@ -2053,7 +2053,7 @@ size_t RosAlloc::ReleasePageRange(uint8_t* start, uint8_t* end) {
+     // TODO: Do this when we resurrect the page instead.
+     memset(start, 0, end - start);
+   }
+-  CHECK_EQ(madvise(start, end - start, MADV_DONTNEED), 0);
++  CHECK_EQ(ReleaseAnonymousPages(start, end - start), 0);
+   size_t pm_idx = ToPageMapIndex(start);
+   size_t reclaimed_bytes = 0;
+   // Calculate reclaimed bytes and upate page map.
 diff --git a/art/runtime/gc/heap.cc b/art/runtime/gc/heap.cc
-index ff53f789..99463b68 100644
+index ff53f789..6526bf7f 100644
 --- a/art/runtime/gc/heap.cc
 +++ b/art/runtime/gc/heap.cc
-@@ -156,7 +156,7 @@ static constexpr size_t kPostForkMaxHeapDurationMS = 2000;
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "base/mem_map.h"
+ #include "heap.h"
+ 
+ #include <limits>
+@@ -156,7 +157,7 @@ static constexpr size_t kPostForkMaxHeapDurationMS = 2000;
  #if defined(__LP64__) || !defined(ADDRESS_SANITIZER)
  // 300 MB (0x12c00000) - (default non-moving space capacity).
  uint8_t* const Heap::kPreferredAllocSpaceBegin =
@@ -2057,7 +2233,7 @@ index ff53f789..99463b68 100644
  #else
  #ifdef __ANDROID__
  // For 32-bit Android, use 0x20000000 because asan reserves 0x04000000 - 0x20000000.
-@@ -400,7 +400,7 @@ Heap::Heap(size_t initial_size,
+@@ -400,7 +401,7 @@ Heap::Heap(size_t initial_size,
      if (foreground_collector_type_ == kCollectorTypeMS && Runtime::Current()->IsAotCompiler()) {
        // Currently only enabled for MS collector since that is what the deterministic dex2oat uses.
        // b/26849108
@@ -2066,7 +2242,7 @@ index ff53f789..99463b68 100644
      }
    }
  
-@@ -590,7 +590,7 @@ Heap::Heap(size_t initial_size,
+@@ -590,7 +591,7 @@ Heap::Heap(size_t initial_size,
    // Start at 4 KB, we can be sure there are no spaces mapped this low since the address range is
    // reserved by the kernel.
    static constexpr size_t kMinHeapAddress = 4 * KB;
@@ -2075,6 +2251,120 @@ index ff53f789..99463b68 100644
                                                    4 * GB - kMinHeapAddress));
    CHECK(card_table_.get() != nullptr) << "Failed to create card table";
    if (foreground_collector_type_ == kCollectorTypeCC && kUseTableLookupReadBarrier) {
+@@ -2485,7 +2486,7 @@ void Heap::PreZygoteFork() {
+     zygote_collector.Run(kGcCauseCollectorTransition, false);
+     if (reset_main_space) {
+       main_space_->GetMemMap()->Protect(PROT_READ | PROT_WRITE);
+-      madvise(main_space_->Begin(), main_space_->Capacity(), MADV_DONTNEED);
++      ReleaseAnonymousPages(main_space_->Begin(), main_space_->Capacity());
+       MemMap mem_map = main_space_->ReleaseMemMap();
+       RemoveSpace(main_space_);
+       space::Space* old_main_space = main_space_;
+diff --git a/art/runtime/gc/space/bump_pointer_space.cc b/art/runtime/gc/space/bump_pointer_space.cc
+index 609ccee7..2a92380b 100644
+--- a/art/runtime/gc/space/bump_pointer_space.cc
++++ b/art/runtime/gc/space/bump_pointer_space.cc
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "base/mem_map.h"
+ #include "bump_pointer_space.h"
+ #include "bump_pointer_space-inl.h"
+ #include "mirror/class-inl.h"
+@@ -77,7 +78,7 @@ void BumpPointerSpace::Clear() {
+   if (!kMadviseZeroes) {
+     memset(Begin(), 0, Limit() - Begin());
+   }
+-  CHECK_NE(madvise(Begin(), Limit() - Begin(), MADV_DONTNEED), -1) << "madvise failed";
++  CHECK_NE(ReleaseAnonymousPages(Begin(), Limit() - Begin()), -1) << "madvise failed";
+   // Reset the end of the space back to the beginning, we move the end forward as we allocate
+   // objects.
+   SetEnd(Begin());
+diff --git a/art/runtime/gc/space/dlmalloc_space.cc b/art/runtime/gc/space/dlmalloc_space.cc
+index 7955ff92..d9996606 100644
+--- a/art/runtime/gc/space/dlmalloc_space.cc
++++ b/art/runtime/gc/space/dlmalloc_space.cc
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "base/mem_map.h"
+ #include "dlmalloc_space-inl.h"
+ 
+ #include "base/logging.h"  // For VLOG.
+@@ -336,7 +337,7 @@ uint64_t DlMallocSpace::GetObjectsAllocated() {
+ 
+ void DlMallocSpace::Clear() {
+   size_t footprint_limit = GetFootprintLimit();
+-  madvise(GetMemMap()->Begin(), GetMemMap()->Size(), MADV_DONTNEED);
++  ReleaseAnonymousPages(GetMemMap()->Begin(), GetMemMap()->Size());
+   live_bitmap_->Clear();
+   mark_bitmap_->Clear();
+   SetEnd(Begin() + starting_size_);
+diff --git a/art/runtime/gc/space/large_object_space.cc b/art/runtime/gc/space/large_object_space.cc
+index 2c18888c..9f949210 100644
+--- a/art/runtime/gc/space/large_object_space.cc
++++ b/art/runtime/gc/space/large_object_space.cc
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "base/mem_map.h"
+ #include "large_object_space.h"
+ 
+ #include <sys/mman.h>
+@@ -470,7 +471,7 @@ size_t FreeListSpace::Free(Thread* self, mirror::Object* obj) {
+   --num_objects_allocated_;
+   DCHECK_LE(allocation_size, num_bytes_allocated_);
+   num_bytes_allocated_ -= allocation_size;
+-  madvise(obj, allocation_size, MADV_DONTNEED);
++  ReleaseAnonymousPages(obj, allocation_size);
+   if (kIsDebugBuild) {
+     // Can't disallow reads since we use them to find next chunks during coalescing.
+     CheckedCall(mprotect, __FUNCTION__, obj, allocation_size, PROT_READ);
+diff --git a/art/runtime/gc/space/malloc_space.cc b/art/runtime/gc/space/malloc_space.cc
+index 474231bb..9798e625 100644
+--- a/art/runtime/gc/space/malloc_space.cc
++++ b/art/runtime/gc/space/malloc_space.cc
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "base/mem_map.h"
+ #include "malloc_space.h"
+ 
+ #include <ostream>
+@@ -169,7 +170,7 @@ void* MallocSpace::MoreCore(intptr_t increment) {
+       // removing ignoring the memory protection change here and in Space::CreateAllocSpace. It's
+       // likely just a useful debug feature.
+       size_t size = -increment;
+-      CheckedCall(madvise, GetName(), new_end, size, MADV_DONTNEED);
++      CheckedCall(ReleaseAnonymousPages, GetName(), new_end, size);
+       CheckedCall(mprotect, GetName(), new_end, size, PROT_NONE);
+     }
+     // Update end_.
+diff --git a/art/runtime/gc/space/rosalloc_space.cc b/art/runtime/gc/space/rosalloc_space.cc
+index 36fd864b..e552c903 100644
+--- a/art/runtime/gc/space/rosalloc_space.cc
++++ b/art/runtime/gc/space/rosalloc_space.cc
+@@ -15,6 +15,7 @@
+  * limitations under the License.
+  */
+ 
++#include "base/mem_map.h"
+ #include "rosalloc_space-inl.h"
+ 
+ #include "base/logging.h"  // For VLOG.
+@@ -426,7 +427,7 @@ void RosAllocSpace::AssertAllThreadLocalBuffersAreRevoked() {
+ 
+ void RosAllocSpace::Clear() {
+   size_t footprint_limit = GetFootprintLimit();
+-  madvise(GetMemMap()->Begin(), GetMemMap()->Size(), MADV_DONTNEED);
++  ReleaseAnonymousPages(GetMemMap()->Begin(), GetMemMap()->Size());
+   live_bitmap_->Clear();
+   mark_bitmap_->Clear();
+   SetEnd(begin_ + starting_size_);
 diff --git a/art/runtime/gc/space/space.cc b/art/runtime/gc/space/space.cc
 index e7961eb2..32989b2c 100644
 --- a/art/runtime/gc/space/space.cc
@@ -2096,6 +2386,27 @@ index e7961eb2..32989b2c 100644
                                                             capacity));
    CHECK(mark_bitmap_.get() != nullptr);
  }
+diff --git a/art/runtime/indirect_reference_table.cc b/art/runtime/indirect_reference_table.cc
+index 361dccbd..a4b5489c 100644
+--- a/art/runtime/indirect_reference_table.cc
++++ b/art/runtime/indirect_reference_table.cc
+@@ -14,6 +14,7 @@
+  * limitations under the License.
+  */
+ 
++#include "base/mem_map.h"
+ #include "indirect_reference_table-inl.h"
+ 
+ #include "base/mutator_locked_dumpable.h"
+@@ -447,7 +448,7 @@ void IndirectReferenceTable::Trim() {
+   const size_t top_index = Capacity();
+   auto* release_start = AlignUp(reinterpret_cast<uint8_t*>(&table_[top_index]), kPageSize);
+   uint8_t* release_end = table_mem_map_.End();
+-  madvise(release_start, release_end - release_start, MADV_DONTNEED);
++  ReleaseAnonymousPages(release_start, release_end - release_start);
+ }
+ 
+ void IndirectReferenceTable::VisitRoots(RootVisitor* visitor, const RootInfo& root_info) {
 diff --git a/art/runtime/interpreter/interpreter.cc b/art/runtime/interpreter/interpreter.cc
 index db116f5a..a3e868c6 100644
 --- a/art/runtime/interpreter/interpreter.cc
@@ -2357,6 +2668,20 @@ index ac7890c1..8aabd8ce 100644
    }
  
    static LockWord FromHashCode(uint32_t hash_code, uint32_t gc_state) {
+diff --git a/art/runtime/method_handles.cc b/art/runtime/method_handles.cc
+index 5471d387..90ca6b83 100644
+--- a/art/runtime/method_handles.cc
++++ b/art/runtime/method_handles.cc
+@@ -323,7 +323,8 @@ inline void CopyArgumentsFromCallerFrame(const ShadowFrame& caller_frame,
+     // If both register locations contains the same value, the register probably holds a reference.
+     // Note: As an optimization, non-moving collectors leave a stale reference value
+     // in the references array even after the original vreg was overwritten to a non-reference.
+-    if (src_value == reinterpret_cast<uintptr_t>(o.Ptr())) {
++    // A reference vreg holds the 32-bit reference, i.e. the pointer truncated to 32 bits.
++    if (src_value == static_cast<uint32_t>(reinterpret_cast<uintptr_t>(o.Ptr()))) {
+       callee_frame->SetVRegReference(dst_reg, o);
+     } else {
+       callee_frame->SetVReg(dst_reg, src_value);
 diff --git a/art/runtime/mirror/object_reference.h b/art/runtime/mirror/object_reference.h
 index f01bcbd8..b8ae7b6d 100644
 --- a/art/runtime/mirror/object_reference.h
@@ -2372,6 +2697,34 @@ index f01bcbd8..b8ae7b6d 100644
    }
  
    // Convert an ObjPtr to a compressed reference.
+diff --git a/art/runtime/mirror/var_handle.cc b/art/runtime/mirror/var_handle.cc
+index d887b5a1..5c638459 100644
+--- a/art/runtime/mirror/var_handle.cc
++++ b/art/runtime/mirror/var_handle.cc
+@@ -1970,7 +1970,9 @@ bool ByteBufferViewVarHandle::Access(AccessMode access_mode,
+         GetMemberOffset(WellKnownClasses::java_nio_ByteBuffer_hb));
+     data = heap_byte_array->GetData();
+   } else {
+-    data = reinterpret_cast<int8_t*>(static_cast<uint32_t>(native_address));
++    // A direct buffer's native memory is an ordinary 64-bit address (malloc on macOS
++    // returns addresses above 4 GiB); truncating it to 32 bits pointed elsewhere.
++    data = reinterpret_cast<int8_t*>(static_cast<intptr_t>(native_address));
+   }
+ 
+   bool byte_swap = !GetNativeByteOrder();
+diff --git a/art/runtime/monitor.cc b/art/runtime/monitor.cc
+index 676bceb7..01f8b467 100644
+--- a/art/runtime/monitor.cc
++++ b/art/runtime/monitor.cc
+@@ -1483,7 +1483,7 @@ void Monitor::VisitLocks(StackVisitor* stack_visitor,
+       uint32_t value;
+       success = stack_visitor->GetVReg(m, dex_reg, kReferenceVReg, &value);
+       if (success) {
+-        ObjPtr<mirror::Object> o = reinterpret_cast<mirror::Object*>(value);
++        ObjPtr<mirror::Object> o = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(value));
+         callback(o, callback_context);
+         break;
+       }
 diff --git a/art/runtime/monitor_pool.h b/art/runtime/monitor_pool.h
 index 4521a22c..5fe30640 100644
 --- a/art/runtime/monitor_pool.h
@@ -2646,6 +2999,19 @@ index 8da5feee..5058e64b 100644
    // Create a raw pthread; its start routine will attach to the runtime.
    CHECK_PTHREAD_CALL(pthread_create, (&pthread_, nullptr, &Run, this), "signal catcher thread");
  
+diff --git a/art/runtime/stack.cc b/art/runtime/stack.cc
+index 80a563b5..36e9f1c1 100644
+--- a/art/runtime/stack.cc
++++ b/art/runtime/stack.cc
+@@ -142,7 +142,7 @@ mirror::Object* StackVisitor::GetThisObject() const {
+       if (!GetVReg(m, reg, kReferenceVReg, &value)) {
+         return nullptr;
+       }
+-      return reinterpret_cast<mirror::Object*>(value);
++      return reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(value));
+     }
+   }
+ }
 diff --git a/art/runtime/thread.cc b/art/runtime/thread.cc
 index b0b29bc6..6a760d06 100644
 --- a/art/runtime/thread.cc

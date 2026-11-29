@@ -19,7 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class Smoke {
     private static int failures = 0;
 
-    interface Check { void run() throws Exception; }
+    interface Check { void run() throws Throwable; }
 
     private static void check(String name, Check c) {
         try {
@@ -67,6 +67,14 @@ public class Smoke {
         check("reflection", () -> {
             Method m = String.class.getMethod("toUpperCase");
             expect("MAC".equals(m.invoke("mac")), "invoke");
+        });
+        check("method-handles", () -> {
+            // invoke-polymorphic copies reference arguments between frames.
+            java.lang.invoke.MethodHandle concat = java.lang.invoke.MethodHandles.lookup()
+                    .findVirtual(String.class, "concat",
+                            java.lang.invoke.MethodType.methodType(String.class, String.class));
+            String s = (String) concat.invokeExact("mac", "OS");
+            expect("macOS".equals(s), "got " + s);
         });
         check("threads-sync", () -> {
             final AtomicInteger counter = new AtomicInteger();
@@ -138,6 +146,24 @@ public class Smoke {
             }
             Runtime.getRuntime().gc();
             expect(keep.size() == 20, "kept");
+        });
+        check("fresh-memory-zeroed", () -> {
+            // Freed large objects are released and reused; new arrays must read as zero.
+            for (int round = 0; round < 20; round++) {
+                byte[][] dirty = new byte[16][];
+                for (int i = 0; i < dirty.length; i++) {
+                    dirty[i] = new byte[256 * 1024];
+                    java.util.Arrays.fill(dirty[i], (byte) 0x5a);
+                }
+                dirty = null;
+                Runtime.getRuntime().gc();
+                for (int i = 0; i < 16; i++) {
+                    byte[] fresh = new byte[256 * 1024];
+                    for (int j = 0; j < fresh.length; j += 4093) {
+                        if (fresh[j] != 0) throw new AssertionError("round " + round + " byte " + j);
+                    }
+                }
+            }
         });
         check("properties", () -> {
             expect(System.getProperty("java.vm.name") != null, "java.vm.name");

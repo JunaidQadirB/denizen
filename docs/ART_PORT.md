@@ -11,9 +11,62 @@ $ echo $?
 0
 ```
 
-It starts in about 80 ms (`/usr/bin/time`: real 0.08 s) because nothing is
-compiled ahead of time and there is no boot image to map. Stderr carries three
-informational lines (no boot image; boot jars "not in a known location").
+Stderr carries three informational lines (no boot image; boot jars "not in a
+known location").
+
+## Footprint (pass criteria next to J1)
+
+All four budgets pass; `build-macos.sh` checks them on every build and fails
+if one is missed.
+
+| Budget | Measured | Limit |
+|---|---|---|
+| Processes | 1 per app: `dalvikvm64` (ART + the app), 10 threads. No VM, no init, zygote, system_server or OS image | 1 |
+| Hello max RSS (`/usr/bin/time -l`) | **24.7 MB** (peak footprint 16.2 MB) | 60 MB |
+| Hello startup, warm (median of 3) | **0.05 s** wall | 0.3 s |
+| Hello startup, first run after a rebuild | 1.6-4.6 s, once (seen twice; likely dyld and code-signature checks of the new dylibs, not measured further) | |
+| Idle CPU (`Idle.java` sleeping) | **0 cs over 3 s (0.0%)**, 0 idle wakeups in `top`, RSS 23 MB | ~0% |
+| Runtime on disk (bin + libs + boot jars) | **23 MB**: dalvikvm64 36 KB, `lib/art` 11 MB, core-oj 2.0 MB, core-libart 10 MB | 100 MB |
+
+For comparison, lane F runs Note A Spend at 148 MB RSS and 0.8% idle CPU. The
+emulator takes several GB.
+
+`/usr/bin/time -l out-macos/bin/dalvikvm64 -cp hello.dex Hello`, warm:
+
+```
+Hello from ART on macOS
+        0.05 real         0.04 user         0.00 sys
+            24756224  maximum resident set size
+                1859  page reclaims
+                   4  page faults
+                   1  voluntary context switches
+                  47  involuntary context switches
+           625118833  instructions retired
+           205895085  cycles elapsed
+            16155152  peak memory footprint
+```
+
+What the shipped set contains: release build only (no `libartd`/`*d.so`
+debug variants), no dex2oat, no libart-compiler, no boot image, two boot jars.
+core-libart is 10 MB because it carries ICU4J's data (21 MB uncompressed);
+its dex is 2.6 MB, core-oj's 4.4 MB. The libraries keep their symbols for
+crash backtraces; `strip -x` would save only 2.4 MB.
+
+**The fix that made RSS fit.** The first J1 build used 274 MB RSS for Hello.
+ART assumes Linux's `MADV_DONTNEED` semantics (the range then reads as zero
+and its memory is freed). Off Linux it memsets the range before the madvise
+instead. RosAlloc does that to its whole capacity when it starts, so about
+256 MB was written and stayed resident. Darwin's `MADV_DONTNEED` neither
+zeroes nor reliably frees. `ReleaseAnonymousPages()` (`mem_map.cc`) now maps
+fresh private anonymous memory over the range, keeping each region's current
+protection. All ART call sites use it: RosAlloc, the bump-pointer, dlmalloc,
+RosAlloc and malloc spaces, the large object space, the heap, IRT, and
+`MemMap::MadviseDontNeedAndZero`. `kMadviseZeroes` is now true on Darwin.
+
+The same bug was a correctness bug too. The large object space frees a block
+with a bare `madvise` and expects the block to read as zero when reused. The
+`fresh-memory-zeroed` check in `Smoke.java` covers that. It passes now; I did
+not run it against the old build.
 
 ## Build
 
@@ -56,8 +109,11 @@ pointer is still truncation; decompressing ORs the base back in
 (`HeapReferenceToAddress`). Moved onto the window: MemMap's low-4G linear-scan
 allocator, the card table, the large-object-space bitmaps, the heap's
 preferred address, lock-word forwarding addresses, and every place that turned
-a raw `uint32` vreg or arg back into a pointer (interpreter JNI args,
-unstarted runtime). The sentinel fault page is skipped (its address is inside
+a raw `uint32` vreg or arg back into a pointer: interpreter JNI args, unstarted
+runtime, `StackVisitor::GetThisObject`, monitor lock visiting, the debugger,
+and method-handle argument copying (which compared a 32-bit vreg with a 64-bit
+pointer). VarHandle views of direct ByteBuffers no longer truncate the native
+address to 32 bits. The sentinel fault page is skipped (its address is inside
 `__PAGEZERO`, which already faults).
 
 **16 KiB pages.** `kPageSize` is 16384 on Apple arm64; stack-overflow gaps are
@@ -129,8 +185,44 @@ libart; the seam for a future ELF loader), `backtrace_stub.cc`,
 | `test/Hello.java` | prints `Hello from ART on macOS`, exit 0 |
 | `test/Smoke.java` (`-Xmx16m`) | collections, exceptions with stack traces, `String.format`, reflection, 4 threads with `synchronized` and atomics, wait/notify, park/unpark, `ExecutorService`, `Thread.sleep`, file I/O, GC including the large object space, system properties |
 | `test/JniArgs.java` + `jniargs.c` | native methods with 10-12 mixed int, long, byte, short, char, boolean, float, double arguments |
+| budgets (`test/Idle.java`) | the footprint table above: disk, Hello RSS and startup, idle CPU |
 
-All three pass on a clean clone.
+Smoke also checks method handles and that reused large-object memory reads as
+zero. Everything passes on a clean clone.
+
+## Prior art: AIM and MacLauncher
+
+[AIM](https://github.com/hahnlee/aim) (Apache-2.0) runs Android on macOS.
+MacLauncher's ART binding ([maclauncher-android](https://github.com/procrastinine/maclauncher-android),
+MIT) uses "AIM's port of the Android Runtime" with Robolectric's framework in
+one app host process.
+
+AIM has done this two ways:
+
+- **Until 2026-09-28: a native Mach-O ART.** It was ART 16 rebuilt for Darwin with 184 patches (`patches/art/`, kept in git history at `c55513e7`), the same kind of port as this one.
+- **Now: the unmodified Android 16 userspace.** It runs on an in-process Linux syscall layer (ADR 0012). Only ART is patched (`patches/art-android/`, 8 patches, a base-relative heap window).
+  - Their measurements: 74 guest processes, about 2.8 GB RSS and 25 s to `boot_completed`.
+  - That architecture is the opposite of our budgets, so we do not take it.
+
+**What I took, by reading their docs and patches.** I copied no code; every change here is written against ART 10.
+
+- **Confirmation of the heap design.** AIM's `docs/art-exception-patches.md` arrives at the same scheme independently: a 4 GiB-aligned base, references as the low 32 bits, decode as `base | ref`, `MemMap`'s low-4G allocator moved into the window. They chose 1 TiB so that `orr xN, xN, #base` is one instruction. Our base (2^45) is also a single-bit logical immediate, so the same holds when we generate code.
+- **Their audited list of decode sites.** It pointed at four places this port had missed: `StackVisitor::GetThisObject`, `Monitor::VisitLocks`, method-handle argument copying, and the debugger's reference locals. All four are fixed.
+- **Retired patches whose ideas applied here:**
+  - `0057-darwin-large-object-zero-on-release`: the same bug as the `ReleaseAnonymousPages` fix above.
+  - `0076-darwin-bytebuffer-native-address`: the VarHandle direct-buffer address fix.
+  - `0035-darwin-rosalloc-clear-tail-protection`: why `ReleaseAnonymousPages` keeps each region's protection.
+- **Open risks taken from their list, not yet hit here:**
+  - `0036`: Darwin's `pthread_rwlock` prefers writers, so recursive shared locking can deadlock when a writer waits. ART uses pthread rwlocks on Darwin because there are no futexes.
+  - `0078`: pthread waits cannot be interrupted for empty checkpoints.
+  - Both matter once real apps run with several threads and GC.
+- **For later:**
+  - The window reservation idea: reserve the whole window up front so that no other mapping can land in it. Today the window relies on its address being out of the way.
+  - Their notes on a JIT under the hardened runtime (dual RW/RX mapping).
+
+The license allows reuse: AIM's own work is Apache-2.0, and its ART patches
+carry AOSP's Apache-2.0 terms. If code is copied from AIM later, keep their
+copyright headers and add it to a NOTICE.
 
 ## Next steps toward J2 (an Activity drawing through our framework)
 
