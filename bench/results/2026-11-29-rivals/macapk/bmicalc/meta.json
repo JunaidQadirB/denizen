@@ -1,0 +1,23 @@
+{
+  "rival": "macapk",
+  "app": {
+    "apk": "com.ei.bmicalc_1.apk",
+    "kind": "java",
+    "pkg": "com.ei.bmicalc",
+    "label": "bmicalc"
+  },
+  "version": {
+    "macapk_version": "1.0.2404",
+    "macapk_build": [
+      "CONVERTER_ID=59c50d681d7186e4",
+      "FRAMEWORK_ID=5191f4fe9a77cb2d",
+      "JAVA_ID=a8aebdb7864bbf92",
+      "JARS_ID=de947c9944aac499",
+      "NATIVE_ID=8f55fb6aaf5aca9e"
+    ]
+  },
+  "settle_s": 12.0,
+  "settled_at_s": 15.0,
+  "cpu_window_s": 5.0,
+  "date": "2026-11-29 18:14:43 +0500"
+}

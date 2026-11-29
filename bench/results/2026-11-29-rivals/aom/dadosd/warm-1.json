@@ -1,0 +1,323 @@
+{
+  "rival": "aom",
+  "app": "dadosd",
+  "run": "warm-1",
+  "user_idle_wait": {
+    "hid_idle_s": 46.332880208,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 92.78,
+    "waited_s": 2.4,
+    "load1": 2.63,
+    "load5": 3.29
+  },
+  "command": [
+    "~/Library/Application Support/apk-on-mac/art/bin/aom-art",
+    "/Volumes/aom/rivals/apks/com.tmendes.dadosd_4.apk"
+  ],
+  "watch": {
+    "captures": 292,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 216,
+    "final_window": {
+      "h": 832,
+      "owner": "aom-art",
+      "pid": 66659,
+      "w": 480,
+      "wid": 91671
+    },
+    "first_content_ms": 167.4206256866455,
+    "first_window": {
+      "h": 816,
+      "owner": "aom-art",
+      "pid": 66659,
+      "w": 472,
+      "wid": 91671
+    },
+    "first_window_ms": 164.68262672424316,
+    "png_ok": true,
+    "visually_complete_ms": 364.18890953063965
+  },
+  "settled": {
+    "t_ms": 15173,
+    "footprint": 27313136,
+    "resident": 113950720,
+    "nproc": 1,
+    "load": {
+      "load1": 2.41,
+      "load5": 3.21
+    },
+    "procs": [
+      {
+        "pid": 66659,
+        "ppid": 66520,
+        "comm": "aom-art",
+        "path": "~/Library/Application Support/apk-on-mac/art/bin/aom-art",
+        "footprint": 27313136,
+        "peak_footprint": 27509744,
+        "resident": 113950720,
+        "cpu_s": 0.11399475
+      }
+    ]
+  },
+  "cpu_pct_5s": 0.0,
+  "cpu_window_load": {
+    "load1": 2.54,
+    "load5": 3.22
+  },
+  "peak_footprint_lifetime_sum": 27509744,
+  "footprint_tool": {
+    "66659": 27280368
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 9,
+      "footprint": 2064768,
+      "resident": 10092544,
+      "nproc": 1
+    },
+    {
+      "t_ms": 524,
+      "footprint": 27509744,
+      "resident": 114147328,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1037,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1549,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2061,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2575,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3091,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3605,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4120,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4635,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 5149,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 5664,
+      "footprint": 27493360,
+      "resident": 114163712,
+      "nproc": 1
+    },
+    {
+      "t_ms": 6179,
+      "footprint": 27362288,
+      "resident": 114032640,
+      "nproc": 1
+    },
+    {
+      "t_ms": 6692,
+      "footprint": 27362288,
+      "resident": 114032640,
+      "nproc": 1
+    },
+    {
+      "t_ms": 7207,
+      "footprint": 27362288,
+      "resident": 114032640,
+      "nproc": 1
+    },
+    {
+      "t_ms": 7723,
+      "footprint": 27362288,
+      "resident": 114032640,
+      "nproc": 1
+    },
+    {
+      "t_ms": 8239,
+      "footprint": 27362288,
+      "resident": 114032640,
+      "nproc": 1
+    },
+    {
+      "t_ms": 8750,
+      "footprint": 27362288,
+      "resident": 114032640,
+      "nproc": 1
+    },
+    {
+      "t_ms": 9267,
+      "footprint": 27362288,
+      "resident": 114032640,
+      "nproc": 1
+    },
+    {
+      "t_ms": 9781,
+      "footprint": 27362288,
+      "resident": 114032640,
+      "nproc": 1
+    },
+    {
+      "t_ms": 10294,
+      "footprint": 27362288,
+      "resident": 114049024,
+      "nproc": 1
+    },
+    {
+      "t_ms": 10810,
+      "footprint": 27362288,
+      "resident": 114049024,
+      "nproc": 1
+    },
+    {
+      "t_ms": 11325,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 11840,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 12360,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 12885,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 13412,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 13931,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 14448,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 14959,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 15474,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 16002,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 16532,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 17059,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 17580,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 18107,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 18628,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 19158,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 19686,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    },
+    {
+      "t_ms": 20204,
+      "footprint": 27313136,
+      "resident": 113950720,
+      "nproc": 1
+    }
+  ],
+  "hid_idle_s_at_end": 79.185561458,
+  "user_input_during_run": false,
+  "runtime_reported_first_frame_ms": 152.0,
+  "peak_footprint_sampled": 27509744,
+  "peak_resident_sampled": 114163712,
+  "max_nproc": 1
+}

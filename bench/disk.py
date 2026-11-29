@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Disk footprint: aom runtime + per-app folders vs the emulator's binaries, system image and AVD.
-Run after aom_bench.py (so AOM_APPS_DIR holds the unpacked benchmark apps). Output: <out>/disk.json"""
+"""Disk footprint: denizen runtime + per-app folders vs the emulator's binaries, system image and AVD.
+Run after aom_bench.py (so DENIZEN_APPS_DIR holds the unpacked benchmark apps). Output: <out>/disk.json"""
 import argparse
 import os
 import sys
@@ -23,17 +23,17 @@ def main():
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
-    res = {"unit": "KiB (du -sk, allocated blocks)", "aom": {}, "emulator": {}}
-    rt = C.AOM_SUPPORT / "runtime"
-    res["aom"]["runtime_dirs"] = {p.name: du_kb(p) for p in sorted(rt.glob("*"))} if rt.exists() else {}
-    res["aom"]["runtime_total"] = du_kb(rt)
-    res["aom"]["substitutes"] = du_kb(C.AOM_SUPPORT / "substitutes")
-    res["aom"]["cli_binary"] = du_kb(os.path.realpath(C.AOM_BIN))
-    apps = Path(C.AOM_APPS_DIR)
-    res["aom"]["per_app"] = {}
+    res = {"unit": "KiB (du -sk, allocated blocks)", "denizen": {}, "emulator": {}}
+    rt = C.DENIZEN_SUPPORT / "runtime"
+    res["denizen"]["runtime_dirs"] = {p.name: du_kb(p) for p in sorted(rt.glob("*"))} if rt.exists() else {}
+    res["denizen"]["runtime_total"] = du_kb(rt)
+    res["denizen"]["substitutes"] = du_kb(C.DENIZEN_SUPPORT / "substitutes")
+    res["denizen"]["cli_binary"] = du_kb(os.path.realpath(C.DENIZEN_BIN))
+    apps = Path(C.DENIZEN_APPS_DIR)
+    res["denizen"]["per_app"] = {}
     for label, apk in C.available_apks().items():
         pkg, _ = C.apk_identity(apk)
-        res["aom"]["per_app"][label] = {"package": pkg, "apk_bytes": os.path.getsize(apk),
+        res["denizen"]["per_app"][label] = {"package": pkg, "apk_bytes": os.path.getsize(apk),
                                         "unpacked_kb": du_kb(apps / pkg)}
 
     avd = C.HOME / ".android/avd" / f"{C.AVD}.avd"
@@ -52,7 +52,7 @@ def main():
     res["emulator"]["note"] = ("AVD size is whatever this AVD has accumulated (userdata, snapshots); a fresh AVD is smaller. "
                                "Per-app guest sizes (installed code dir) are in emu/<label>/meta.json.")
     C.write_json(Path(a.out) / "disk.json", res)
-    print(f"[disk] aom runtime {res['aom']['runtime_total']} KiB; emulator dir {res['emulator']['emulator_dir']} KiB, "
+    print(f"[disk] denizen runtime {res['denizen']['runtime_total']} KiB; emulator dir {res['emulator']['emulator_dir']} KiB, "
           f"system image {res['emulator']['system_image']} KiB, AVD {res['emulator']['avd_total']} KiB")
 
 

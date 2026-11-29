@@ -1,0 +1,119 @@
+{
+  "rival": "aom",
+  "app": "bmicalc",
+  "run": "warmup",
+  "user_idle_wait": {
+    "hid_idle_s": 20.019035208,
+    "waited_s": 5.8
+  },
+  "quiet": {
+    "cpu_idle_pct": 93.23,
+    "waited_s": 2.4,
+    "load1": 4.51,
+    "load5": 3.88
+  },
+  "command": [
+    "~/Library/Application Support/apk-on-mac/art/bin/aom-art",
+    "/Volumes/aom/rivals/apks/com.ei.bmicalc_1.apk"
+  ],
+  "watch": {
+    "captures": 96,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 225,
+    "final_window": {
+      "h": 832,
+      "owner": "aom-art",
+      "pid": 89984,
+      "w": 480,
+      "wid": 93738
+    },
+    "first_content_ms": 396.20208740234375,
+    "first_window": {
+      "h": 816,
+      "owner": "aom-art",
+      "pid": 89984,
+      "w": 470,
+      "wid": 93738
+    },
+    "first_window_ms": 390.31100273132324,
+    "png_ok": true,
+    "visually_complete_ms": 597.6121425628662
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 16,
+      "footprint": 1491280,
+      "resident": 7766016,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": false
+    },
+    {
+      "t_ms": 619,
+      "footprint": 39879712,
+      "resident": 131219456,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 1186,
+      "footprint": 40027168,
+      "resident": 133103616,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 1750,
+      "footprint": 38061088,
+      "resident": 131137536,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 2314,
+      "footprint": 38061088,
+      "resident": 131137536,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 2878,
+      "footprint": 38061088,
+      "resident": 131137536,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 3438,
+      "footprint": 38061088,
+      "resident": 131137536,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 3999,
+      "footprint": 38061088,
+      "resident": 131137536,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    }
+  ],
+  "hid_idle_s_at_end": 36.931287083,
+  "user_input_during_run": false,
+  "cursor_over_app_window": false,
+  "app_was_frontmost": true,
+  "touched": false,
+  "runtime_reported_first_frame_ms": 382.0,
+  "peak_footprint_sampled": 40027168,
+  "peak_resident_sampled": 133103616,
+  "max_nproc": 1
+}

@@ -1,0 +1,369 @@
+{
+  "rival": "macapk",
+  "app": "bmicalc",
+  "run": "warm-2",
+  "user_idle_wait": {
+    "hid_idle_s": 185.931755333,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 89.41,
+    "waited_s": 2.4,
+    "load1": 5.01,
+    "load5": 3.98
+  },
+  "command": [
+    "/Applications/BmiCalc.app/Contents/MacOS/BmiCalc"
+  ],
+  "watch": {
+    "captures": 245,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 216,
+    "final_window": {
+      "h": 1129,
+      "owner": "BmiCalc",
+      "pid": 91682,
+      "w": 1800,
+      "wid": 93945
+    },
+    "first_content_ms": 225.5849838256836,
+    "first_window": {
+      "h": 1129,
+      "owner": "BmiCalc",
+      "pid": 91682,
+      "w": 1800,
+      "wid": 93945
+    },
+    "first_window_ms": 222.78308868408203,
+    "png_ok": true,
+    "visually_complete_ms": 1532.355785369873
+  },
+  "settled": {
+    "t_ms": 15237,
+    "footprint": 436848608,
+    "resident": 567869440,
+    "nproc": 1,
+    "load": {
+      "load1": 4.27,
+      "load5": 3.87
+    },
+    "procs": [
+      {
+        "pid": 91682,
+        "ppid": 91012,
+        "comm": "macapk-runtime",
+        "path": "~/Library/Application Support/Mac.apk/runtime/Resources/macapk-runtime",
+        "footprint": 436848608,
+        "peak_footprint": 437323744,
+        "resident": 567869440,
+        "cpu_s": 4.136863166666666
+      }
+    ]
+  },
+  "cpu_pct_5s": 5.63,
+  "cpu_window_load": {
+    "load1": 4.16,
+    "load5": 3.85
+  },
+  "peak_footprint_lifetime_sum": 437323744,
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 31,
+      "footprint": 4915728,
+      "resident": 15319040,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": false
+    },
+    {
+      "t_ms": 630,
+      "footprint": 282953024,
+      "resident": 361562112,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": true
+    },
+    {
+      "t_ms": 1191,
+      "footprint": 318261096,
+      "resident": 447463424,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": true
+    },
+    {
+      "t_ms": 1763,
+      "footprint": 430065608,
+      "resident": 560726016,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": true
+    },
+    {
+      "t_ms": 2332,
+      "footprint": 431589320,
+      "resident": 562331648,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": true
+    },
+    {
+      "t_ms": 2889,
+      "footprint": 431671240,
+      "resident": 562413568,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": true
+    },
+    {
+      "t_ms": 3455,
+      "footprint": 431982536,
+      "resident": 562724864,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": true
+    },
+    {
+      "t_ms": 4023,
+      "footprint": 432523208,
+      "resident": 563478528,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 4593,
+      "footprint": 436881376,
+      "resident": 567885824,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 5158,
+      "footprint": 437012448,
+      "resident": 568016896,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 5748,
+      "footprint": 436996064,
+      "resident": 568098816,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 6309,
+      "footprint": 437028832,
+      "resident": 568131584,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 6867,
+      "footprint": 437045216,
+      "resident": 568147968,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 7429,
+      "footprint": 437061600,
+      "resident": 568164352,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 7993,
+      "footprint": 437061600,
+      "resident": 568164352,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 8561,
+      "footprint": 437061600,
+      "resident": 568180736,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 9125,
+      "footprint": 437061600,
+      "resident": 568180736,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 9687,
+      "footprint": 437061600,
+      "resident": 568180736,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 10243,
+      "footprint": 437061600,
+      "resident": 568180736,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 10804,
+      "footprint": 437061600,
+      "resident": 568180736,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 11368,
+      "footprint": 437077984,
+      "resident": 568197120,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 11931,
+      "footprint": 437176288,
+      "resident": 568295424,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 12500,
+      "footprint": 437192672,
+      "resident": 568311808,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 13068,
+      "footprint": 437209056,
+      "resident": 568328192,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 13652,
+      "footprint": 437323744,
+      "resident": 568442880,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 14233,
+      "footprint": 436848608,
+      "resident": 567967744,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 14806,
+      "footprint": 436848608,
+      "resident": 567967744,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 15380,
+      "footprint": 436848608,
+      "resident": 567869440,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 15951,
+      "footprint": 437094368,
+      "resident": 568115200,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 16529,
+      "footprint": 437094368,
+      "resident": 568115200,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 17121,
+      "footprint": 437110752,
+      "resident": 568131584,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 17700,
+      "footprint": 437110752,
+      "resident": 568131584,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 18284,
+      "footprint": 437127136,
+      "resident": 568147968,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 18863,
+      "footprint": 437225440,
+      "resident": 568180736,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 19441,
+      "footprint": 437176288,
+      "resident": 568229888,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 20031,
+      "footprint": 437225440,
+      "resident": 568279040,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    }
+  ],
+  "hid_idle_s_at_end": 218.878898083,
+  "user_input_during_run": false,
+  "cursor_over_app_window": true,
+  "app_was_frontmost": true,
+  "touched": false,
+  "peak_footprint_sampled": 437323744,
+  "peak_resident_sampled": 568442880,
+  "max_nproc": 1
+}

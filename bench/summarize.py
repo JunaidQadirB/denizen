@@ -27,7 +27,7 @@ def ratio_cell(a, e, higher_better):
     if abs(r - 1) < 0.05:
         who = "tie"
     else:
-        who = "aom" if (r > 1) == higher_better else "emulator"
+        who = "denizen" if (r > 1) == higher_better else "emulator"
     return f"{r:.2f}×", who
 
 
@@ -36,7 +36,7 @@ def main():
     env = load(root / "env.json") or {}
     emu_info = load(root / "emu/emulator.json") or {}
     disk = load(root / "disk.json") or {}
-    labels = [p.name for p in sorted((root / "aom").glob("*")) if p.is_dir()] if (root / "aom").exists() else []
+    labels = [p.name for p in sorted((root / "denizen").glob("*")) if p.is_dir()] if (root / "denizen").exists() else []
     labels += [p.name for p in sorted((root / "emu").glob("*")) if p.is_dir() and p.name not in labels]
 
     S = {"env": env, "emulator": {k: v for k, v in emu_info.items() if k != "host_graphics_log_lines"}, "apps": {}}
@@ -44,19 +44,19 @@ def main():
     for lab in labels:
         am = load(root / f"aom/{lab}/meta.json") or {}
         em = load(root / f"emu/{lab}/meta.json") or {}
-        aom = {k: [load(f) for f in sorted((root / f"aom/{lab}").glob(f"{k}-*.json"))] for k in ("cold", "warm")}
+        denizen = {k: [load(f) for f in sorted((root / f"aom/{lab}").glob(f"{k}-*.json"))] for k in ("cold", "warm")}
         emu = [load(f) for f in sorted((root / f"emu/{lab}").glob("run-*.json"))]
         g = lambda recs, key: C.stats([r.get(key) for r in recs if r and "error" not in r])
         a = {
             "package": am.get("package") or em.get("package"),
             "apk_bytes": am.get("apk_bytes") or em.get("apk_bytes"),
-            "aom_cold_wall_ms": g(aom["cold"], "wall_ms"), "aom_cold_host_ms": g(aom["cold"], "host_ms"),
-            "aom_warm_wall_ms": g(aom["warm"], "wall_ms"), "aom_warm_host_ms": g(aom["warm"], "host_ms"),
-            "aom_rss_mb": C.stats([r["rss_kb"] / 1024 for r in aom["warm"] if r and r.get("rss_kb")]),
-            "aom_footprint_mb": C.stats([r["footprint_bytes"] / 2**20 for r in aom["warm"] if r and r.get("footprint_bytes")]),
-            "aom_cpu_pct": g(aom["warm"], "cpu_pct_5s"),
-            "aom_renderer": sorted({r.get("renderer") for r in aom["warm"] if r}),
-            "aom_unpacked_mb": C.stats([r["apps_dir_kb"] / 1024 for r in aom["warm"] if r and r.get("apps_dir_kb")]),
+            "aom_cold_wall_ms": g(denizen["cold"], "wall_ms"), "aom_cold_host_ms": g(denizen["cold"], "host_ms"),
+            "aom_warm_wall_ms": g(denizen["warm"], "wall_ms"), "aom_warm_host_ms": g(denizen["warm"], "host_ms"),
+            "aom_rss_mb": C.stats([r["rss_kb"] / 1024 for r in denizen["warm"] if r and r.get("rss_kb")]),
+            "aom_footprint_mb": C.stats([r["footprint_bytes"] / 2**20 for r in denizen["warm"] if r and r.get("footprint_bytes")]),
+            "aom_cpu_pct": g(denizen["warm"], "cpu_pct_5s"),
+            "aom_renderer": sorted({r.get("renderer") for r in denizen["warm"] if r}),
+            "aom_unpacked_mb": C.stats([r["apps_dir_kb"] / 1024 for r in denizen["warm"] if r and r.get("apps_dir_kb")]),
             "emu_cold_total_ms": C.stats([r["cold"]["am_start"]["total_ms"] for r in emu]),
             "emu_cold_drawn_ms": C.stats([r["cold"]["fully_drawn_ms"] for r in emu]),
             "emu_warm_total_ms": C.stats([r["warm"]["am_start"]["total_ms"] for r in emu]),
@@ -74,16 +74,16 @@ def main():
             "emu_install_s": em.get("install_s"),
             "emu_launch_states": sorted({r["cold"]["am_start"]["launch_state"] for r in emu if r}),
         }
-        # BENCH results (aom: warm runs; emulator: the post-force-stop cold launch of each run)
+        # BENCH results (denizen: warm runs; emulator: the post-force-stop cold launch of each run)
         if lab == C.BENCH_LABEL:
-            ab = [r["bench"] for r in aom["warm"] if r and r.get("bench")]
+            ab = [r["bench"] for r in denizen["warm"] if r and r.get("bench")]
             eb = [r["cold"]["bench"] for r in emu if r and r["cold"].get("bench")]
             names = list(ab[0].keys()) if ab else (list(eb[0].keys()) if eb else [])
             a["bench"] = {}
             for n in names:
                 unit = (ab[0] if ab else eb[0])[n]["unit"]
                 a["bench"][n] = {"unit": unit,
-                                 "aom": C.stats([b[n]["value"] for b in ab if n in b]),
+                                 "denizen": C.stats([b[n]["value"] for b in ab if n in b]),
                                  "emu": C.stats([b[n]["value"] for b in eb if n in b])}
         S["apps"][lab] = a
 
@@ -99,14 +99,14 @@ def main():
     md = []
     apps = S["apps"]
     md += ["### Start time to first frame (ms, median (min–max), 3 runs)", "",
-           "| App | aom cold, wall | aom cold, host | aom warm, wall | aom warm, host | emu cold | emu warm | emu hot |",
+           "| App | denizen cold, wall | denizen cold, host | denizen warm, wall | denizen warm, host | emu cold | emu warm | emu hot |",
            "|---|---|---|---|---|---|---|---|"]
     for lab, a in apps.items():
         md.append(f"| {lab} | {fmt(a['aom_cold_wall_ms'])} | {fmt(a['aom_cold_host_ms'])} | {fmt(a['aom_warm_wall_ms'])} | "
                   f"{fmt(a['aom_warm_host_ms'])} | {fmt(a['emu_cold_total_ms'])} | {fmt(a['emu_warm_total_ms'])} | "
                   f"{fmt(a['emu_hot_total_ms'])} |")
     md += ["", "### Memory after 10 s idle (MB, median (min–max))", "",
-           "| App | aom RSS | aom footprint | emu app PSS (guest) | emu qemu RSS (host) | emu qemu `top` MEM (host) | emu qemu compressed (host) |",
+           "| App | denizen RSS | denizen footprint | emu app PSS (guest) | emu qemu RSS (host) | emu qemu `top` MEM (host) | emu qemu compressed (host) |",
            "|---|---|---|---|---|---|---|"]
     for lab, a in apps.items():
         md.append(f"| {lab} | {fmt(a['aom_rss_mb'])} | {fmt(a['aom_footprint_mb'])} | {fmt(a['emu_app_pss_mb'])} | "
@@ -116,31 +116,31 @@ def main():
                f"`top` MEM {b['qemu_top_mem_mb']} MB, compressed {b['qemu_cmprs_mb']} MB, "
                f"footprint {b['qemu_footprint_mb']} MB (None = footprint hung), CPU {b['qemu_cpu_pct']}% of one core.", "",
            "### Idle CPU over 5 s after 10 s idle (% of one core, median (min–max))", "",
-           "| App | aom-host | emulator (qemu, whole VM) |", "|---|---|---|"]
+           "| App | denizen-host | emulator (qemu, whole VM) |", "|---|---|---|"]
     for lab, a in apps.items():
         md.append(f"| {lab} | {fmt(a['aom_cpu_pct'], digits=1)} | {fmt(a['emu_qemu_cpu_pct'], digits=1)} |")
     bench = apps.get(C.BENCH_LABEL, {}).get("bench")
     if bench:
         md += ["", "### aom_bench (median (min–max) over 3 runs; higher is better except ms/s)", "",
-               "| Test | aom | Emulator | aom ÷ emu | better |", "|---|---|---|---|---|"]
+               "| Test | denizen | Emulator | denizen ÷ emu | better |", "|---|---|---|---|---|"]
         for n, v in bench.items():
             hb = v["unit"] in ("runs/s", "fps")
             neutral = v["unit"] in ("count",)
-            r, who = ratio_cell(v["aom"], v["emu"], hb)
+            r, who = ratio_cell(v["denizen"], v["emu"], hb)
             if neutral:
                 who = ""
-            d = 2 if v["unit"] in ("ms", "s") else (1 if v["aom"] and v["aom"]["median"] < 100 else 0)
-            md.append(f"| {n} ({v['unit']}) | {fmt(v['aom'], digits=d)} | {fmt(v['emu'], digits=d)} | {r} | {who} |")
+            d = 2 if v["unit"] in ("ms", "s") else (1 if v["denizen"] and v["denizen"]["median"] < 100 else 0)
+            md.append(f"| {n} ({v['unit']}) | {fmt(v['denizen'], digits=d)} | {fmt(v['emu'], digits=d)} | {r} | {who} |")
     if disk:
-        ao, em = disk.get("aom", {}), disk.get("emulator", {})
+        ao, em = disk.get("denizen", {}), disk.get("emulator", {})
         mb = lambda kb: "n/a" if kb is None else f"{kb / 1024:,.0f} MB"
         md += ["", "### Disk", "",
                "| Item | Size |", "|---|---|",
-               f"| aom runtime (engine + host, shared by all apps) | {mb(ao.get('runtime_total'))} |",
-               f"| aom library substitutes (TFLite, llama.cpp) | {mb(ao.get('substitutes'))} |",
-               f"| aom CLI binary | {mb(ao.get('cli_binary'))} |"]
+               f"| denizen runtime (engine + host, shared by all apps) | {mb(ao.get('runtime_total'))} |",
+               f"| denizen library substitutes (TFLite, llama.cpp) | {mb(ao.get('substitutes'))} |",
+               f"| denizen CLI binary | {mb(ao.get('cli_binary'))} |"]
         for lab, v in ao.get("per_app", {}).items():
-            md.append(f"| aom per-app folder, {lab} (APK {v['apk_bytes'] / 2**20:,.0f} MB) | {mb(v['unpacked_kb'])} |")
+            md.append(f"| denizen per-app folder, {lab} (APK {v['apk_bytes'] / 2**20:,.0f} MB) | {mb(v['unpacked_kb'])} |")
         md += [f"| Emulator binaries | {mb(em.get('emulator_dir'))} |",
                f"| Emulator system image (android-36 google_apis arm64) | {mb(em.get('system_image'))} |",
                f"| AVD {env.get('avd', '')} (userdata + snapshots) | {mb(em.get('avd_total'))} |"]

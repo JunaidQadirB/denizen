@@ -1,4 +1,4 @@
-"""Shared helpers for the aom vs Android Emulator benchmark. Standard library only."""
+"""Shared helpers for the denizen vs Android Emulator benchmark. Standard library only."""
 import json
 import os
 import re
@@ -20,9 +20,9 @@ APKS = {
 }
 BENCH_LABEL = "aom_bench"  # the app that prints "BENCH <name> <value> <unit>" lines
 
-AOM_BIN = os.environ.get("AOM_BIN", str(REPO / ".build/release/aom"))
-AOM_APPS_DIR = os.environ.get("AOM_APPS_DIR", "/tmp/aom-bench-apps")
-AOM_SUPPORT = HOME / "Library/Application Support/apk-on-mac"
+DENIZEN_BIN = os.environ.get("DENIZEN_BIN", str(REPO / ".build/release/denizen"))
+DENIZEN_APPS_DIR = os.environ.get("DENIZEN_APPS_DIR", "/tmp/denizen-bench-apps")
+DENIZEN_SUPPORT = HOME / "Library/Application Support/Denizen"
 
 SDK = Path(os.environ.get("ANDROID_SDK_ROOT", HOME / "Library/Android/sdk"))
 EMULATOR = os.environ.get("EMULATOR_BIN", str(SDK / "emulator/emulator"))
@@ -134,7 +134,7 @@ def footprint_detail(pids):
 
 def top_mem(pids):
     """`top` MEM and CMPRS columns per pid, in MiB. MEM tracks phys_footprint closely for a normal process
-    (76M vs footprint 78M on aom-host) and, unlike footprint, never hung on qemu."""
+    (76M vs footprint 78M on denizen-host) and, unlike footprint, never hung on qemu."""
     def mib(s):
         m = re.match(r"([\d.]+)([BKMG])", s or "")
         if not m:
@@ -197,7 +197,7 @@ def collect_env():
         "power": sh(["pmset", "-g", "batt"])[1].splitlines()[0].strip() if sh(["pmset", "-g", "batt"])[0] == 0 else None,
         "displays": [l.strip() for l in sh(["system_profiler", "SPDisplaysDataType"], timeout=60)[1].splitlines()
                      if re.search(r"Resolution|Chipset Model|Total Number of Cores|Refresh|UI Looks like", l)],
-        "aom_bin": AOM_BIN,
+        "aom_bin": DENIZEN_BIN,
         "aom_git": sh(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"])[1].strip(),
         "emulator_version": (re.search(r"version ([\d.]+)", sh([EMULATOR, "-version"])[1]) or [None, None])[1],
         "avd": AVD,

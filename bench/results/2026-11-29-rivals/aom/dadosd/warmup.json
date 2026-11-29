@@ -1,0 +1,106 @@
+{
+  "rival": "aom",
+  "app": "dadosd",
+  "run": "warmup",
+  "user_idle_wait": {
+    "hid_idle_s": 29.379767041,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 90.53,
+    "waited_s": 2.4,
+    "load1": 2.73,
+    "load5": 3.34
+  },
+  "command": [
+    "~/Library/Application Support/apk-on-mac/art/bin/aom-art",
+    "/Volumes/aom/rivals/apks/com.tmendes.dadosd_4.apk"
+  ],
+  "watch": {
+    "captures": 96,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 216,
+    "final_window": {
+      "h": 832,
+      "owner": "aom-art",
+      "pid": 66530,
+      "w": 480,
+      "wid": 91665
+    },
+    "first_content_ms": 241.77098274230957,
+    "first_window": {
+      "h": 818,
+      "owner": "aom-art",
+      "pid": 66530,
+      "w": 472,
+      "wid": 91665
+    },
+    "first_window_ms": 239.71986770629883,
+    "png_ok": true,
+    "visually_complete_ms": 360.98384857177734
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 9,
+      "footprint": 442632,
+      "resident": 819200,
+      "nproc": 1
+    },
+    {
+      "t_ms": 525,
+      "footprint": 27411440,
+      "resident": 113967104,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1040,
+      "footprint": 27411440,
+      "resident": 113967104,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1556,
+      "footprint": 27411440,
+      "resident": 113967104,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2072,
+      "footprint": 27411440,
+      "resident": 113967104,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2589,
+      "footprint": 27411440,
+      "resident": 113967104,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3104,
+      "footprint": 27411440,
+      "resident": 113967104,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3620,
+      "footprint": 27411440,
+      "resident": 113967104,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4132,
+      "footprint": 27411440,
+      "resident": 113967104,
+      "nproc": 1
+    }
+  ],
+  "hid_idle_s_at_end": 46.318699,
+  "user_input_during_run": false,
+  "runtime_reported_first_frame_ms": 224.0,
+  "peak_footprint_sampled": 27411440,
+  "peak_resident_sampled": 113967104,
+  "max_nproc": 1
+}

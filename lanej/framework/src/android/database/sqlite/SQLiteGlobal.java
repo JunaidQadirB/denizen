@@ -1,6 +1,6 @@
 /*
  * Copyright (C) 2011 The Android Open Source Project
- * Modified for apk-on-mac: the defaults read from internal config resources are constants (AOSP's
+ * Modified for Denizen: the defaults read from internal config resources are constants (AOSP's
  * config.xml values, with FULL as the WAL sync mode), and the default page size comes from "/".
  *
  * Licensed under the Apache License, Version 2.0 (the "License");

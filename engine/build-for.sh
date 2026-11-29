@@ -1,14 +1,14 @@
 #!/bin/bash
 # Build an engine runtime for another Flutter version, so APKs built with it
 # run too. Each APK needs the engine revision it was built with; get it from
-#   aom probe app.apk      ->  "engine: <rev> ..."
+#   denizen probe app.apk      ->  "engine: <rev> ..."
 #
 #   engine/build-for.sh <engine-revision> [engine-root]
 #
 # Reuses the one checkout (default /Volumes/aom/flutter): fetches the
-# revision, checks it out, re-syncs dependencies, applies the apk-on-mac
+# revision, checks it out, re-syncs dependencies, applies the Denizen
 # patches, builds into out/mac_release_arm64_aom_<rev>, then stages
-# ~/Library/Application Support/apk-on-mac/runtime/<rev>.
+# ~/Library/Application Support/Denizen/runtime/<rev>.
 #
 # Works for revisions from the flutter/flutter monorepo era (the engine moved
 # into flutter/flutter in 2024). Expect ~1 hour and several GB per version.
@@ -32,4 +32,4 @@ bash "$HERE/.build-for-tmp.sh" "$ROOT"
 rm -f "$HERE/.build-for-tmp.sh"
 
 "$HERE/../host/build.sh" "$ROOT/engine/src/out/$OUT_NAME"
-echo "runtime for $REV is ready; aom picks it automatically for APKs built with it."
+echo "runtime for $REV is ready; denizen picks it automatically for APKs built with it."

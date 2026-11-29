@@ -1,0 +1,314 @@
+{
+  "rival": "aom",
+  "app": "dadosd",
+  "run": "warm-3",
+  "user_idle_wait": {
+    "hid_idle_s": 112.017470416,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 91.93,
+    "waited_s": 2.4,
+    "load1": 3.21,
+    "load5": 3.34
+  },
+  "command": [
+    "~/Library/Application Support/apk-on-mac/art/bin/aom-art",
+    "/Volumes/aom/rivals/apks/com.tmendes.dadosd_4.apk"
+  ],
+  "watch": {
+    "captures": 292,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 216,
+    "final_window": {
+      "h": 832,
+      "owner": "aom-art",
+      "pid": 67395,
+      "w": 480,
+      "wid": 91686
+    },
+    "first_content_ms": 190.42396545410156,
+    "first_window": {
+      "h": 816,
+      "owner": "aom-art",
+      "pid": 67395,
+      "w": 472,
+      "wid": 91686
+    },
+    "first_window_ms": 184.8461627960205,
+    "png_ok": true,
+    "visually_complete_ms": 299.7171878814697
+  },
+  "settled": {
+    "t_ms": 15207,
+    "footprint": 27214832,
+    "resident": 113819648,
+    "nproc": 1,
+    "load": {
+      "load1": 3.03,
+      "load5": 3.29
+    },
+    "procs": [
+      {
+        "pid": 67395,
+        "ppid": 66520,
+        "comm": "aom-art",
+        "path": "~/Library/Application Support/apk-on-mac/art/bin/aom-art",
+        "footprint": 27214832,
+        "peak_footprint": 27444208,
+        "resident": 113819648,
+        "cpu_s": 0.12327570833333333
+      }
+    ]
+  },
+  "cpu_pct_5s": 0.01,
+  "cpu_window_load": {
+    "load1": 3.19,
+    "load5": 3.32
+  },
+  "peak_footprint_lifetime_sum": 27444208,
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 9,
+      "footprint": 1458536,
+      "resident": 7618560,
+      "nproc": 1
+    },
+    {
+      "t_ms": 519,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1035,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1551,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2062,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2578,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3093,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3609,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4125,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4641,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 5156,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 5673,
+      "footprint": 27395056,
+      "resident": 113999872,
+      "nproc": 1
+    },
+    {
+      "t_ms": 6188,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 6704,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 7220,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 7737,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 8253,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 8768,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 9288,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 9803,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 10318,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 10835,
+      "footprint": 27263984,
+      "resident": 113868800,
+      "nproc": 1
+    },
+    {
+      "t_ms": 11351,
+      "footprint": 27214832,
+      "resident": 113819648,
+      "nproc": 1
+    },
+    {
+      "t_ms": 11867,
+      "footprint": 27214832,
+      "resident": 113819648,
+      "nproc": 1
+    },
+    {
+      "t_ms": 12387,
+      "footprint": 27214832,
+      "resident": 113819648,
+      "nproc": 1
+    },
+    {
+      "t_ms": 12919,
+      "footprint": 27214832,
+      "resident": 113819648,
+      "nproc": 1
+    },
+    {
+      "t_ms": 13447,
+      "footprint": 27214832,
+      "resident": 113819648,
+      "nproc": 1
+    },
+    {
+      "t_ms": 13975,
+      "footprint": 27214832,
+      "resident": 113819648,
+      "nproc": 1
+    },
+    {
+      "t_ms": 14505,
+      "footprint": 27214832,
+      "resident": 113819648,
+      "nproc": 1
+    },
+    {
+      "t_ms": 15027,
+      "footprint": 27214832,
+      "resident": 113819648,
+      "nproc": 1
+    },
+    {
+      "t_ms": 15556,
+      "footprint": 27214832,
+      "resident": 113819648,
+      "nproc": 1
+    },
+    {
+      "t_ms": 16082,
+      "footprint": 27296752,
+      "resident": 113901568,
+      "nproc": 1
+    },
+    {
+      "t_ms": 16611,
+      "footprint": 27296752,
+      "resident": 113901568,
+      "nproc": 1
+    },
+    {
+      "t_ms": 17135,
+      "footprint": 27329520,
+      "resident": 113934336,
+      "nproc": 1
+    },
+    {
+      "t_ms": 17662,
+      "footprint": 27329520,
+      "resident": 113934336,
+      "nproc": 1
+    },
+    {
+      "t_ms": 18177,
+      "footprint": 27329520,
+      "resident": 113934336,
+      "nproc": 1
+    },
+    {
+      "t_ms": 18702,
+      "footprint": 27329520,
+      "resident": 113934336,
+      "nproc": 1
+    },
+    {
+      "t_ms": 19228,
+      "footprint": 27329520,
+      "resident": 113934336,
+      "nproc": 1
+    },
+    {
+      "t_ms": 19746,
+      "footprint": 27329520,
+      "resident": 113934336,
+      "nproc": 1
+    }
+  ],
+  "hid_idle_s_at_end": 144.912397541,
+  "user_input_during_run": false,
+  "runtime_reported_first_frame_ms": 170.0,
+  "peak_footprint_sampled": 27395056,
+  "peak_resident_sampled": 113999872,
+  "max_nproc": 1
+}

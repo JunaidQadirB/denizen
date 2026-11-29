@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * Connects a View tree to one macOS window (an NSWindow with a flipped NSView,
- * created by the aom-art launcher). Sizes and coordinates are Android pixels
+ * created by the denizen-art launcher). Sizes and coordinates are Android pixels
  * (backing-store pixels); the launcher scales them to points. Each frame the native
  * view calls beginFrame() and then onDraw(), clipped to what changed; invalidate() and
  * requestLayout() mark the NSView dirty, so nothing runs while the window is

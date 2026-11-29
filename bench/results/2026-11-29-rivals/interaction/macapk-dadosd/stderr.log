@@ -1,0 +1,355 @@
+[MacApkAppStub] starting com.tmendes.dadosd (DadosD 20160914_V4) from /Applications/DadosD.app
+[MacApkAppStub] runtime identity: CONVERTER_ID=59c50d681d7186e4 FRAMEWORK_ID=5191f4fe9a77cb2d JAVA_ID=a8aebdb7864bbf92 JARS_ID=de947c9944aac499 NATIVE_ID=8f55fb6aaf5aca9e
+[MacApkAppStub] resolved runtime: ~/Library/Application Support/Mac.apk/runtime/Resources/macapk-runtime
+[MacApkAppStub] exec /Applications/DadosD.app/Contents/MacOS/.DadosD --apk /Applications/DadosD.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/com.tmendes.dadosd-Qm4c4pk0Zx9AbC1dEfGh8Q==/base.apk --android-root /Applications/DadosD.app/Contents/android
+[macapk] run lock fd 3 (~/Library/Application Support/Mac.apk/run/com.tmendes.dadosd_20160914_V4.pid) is now close-on-exec
+[boot-clock] +62 ms main() entered (stub pre-exec + dyld before this) (native)
+[macapk] build identity: java=a8aebdb7864bbf92 native=8f55fb6aaf5aca9e (build-id.txt)
+[macapk] runtime v1.0.2404 -- binary /Applications/DadosD.app/Contents/MacOS/.DadosD mtime 2026-11-26 05:07:01 java-id a8aebdb7864bbf92 native-id 8f55fb6aaf5aca9e
+[macapk] pairip refs dir: ~/Library/Application Support/Mac.apk/runtime/Resources/../lib/pairip-refs (top-level)
+[macapk] pairip refs: pref=~/Library/Application Support/Mac.apk/runtime/Resources/../lib/pairip-refs exists=1 | IMPORT_TABLE=set INJECT_STRINGS=set CODE_PATCH_DIR=set
+[macapk] cache dir = /Applications/DadosD.app/Contents/android/.macapk/code (from env)
+[macapk] display density: 320 dpi (density 2) from screen (screen backing scale 2)
+[macapk] window-policy (early): class=C1-free box=1800x1097pt (3600x2194px) universal=0 sizecompat=0 resizeable=1 app-sees=land 1800x1097dp sw1097 xlarge maxAspect=0 minAspect=0 why=launcher=com.tmendes.dadosd.MainActivity targetSdk=24 orientation=unspecified resizeMode=1 category=-1 | budget 1800x1097pt @2x, letterbox=1.333 unresizable=splitscreen universal=sdk36 ignoreOrientationRequest=auto position=0.5,0 sizeCompatUpscale=bywindowingmode relaunch=0, pref=default (file)
+[drawable] nextDrawable swizzle installed (bounded=0 timeout=33ms trace=0)
+2026-11-29 17:25:34.616 .DadosD[66118:21274987] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/28/6_py4qpx3s75kfx99vdbqw5c0000gn/T/org.macapk.app.com.tmendes.dadosd-20160914-V4.savedState
+[macapk] window: placeholder shown
+[boot-clock] +173 ms placeholder window shown (T0) (native)
+[macapk] unpack worker: entered (pid 66118)
+[macapk] ApkNeedsGles31: cache hit (GLES 2.0/3.0) -- skipping scan
+[macapk] ApkNeedsGles1: cache hit (ES2) -- skipping scan
+[macapk] cache hit (split layout) for com.tmendes.dadosd -> /Applications/DadosD.app/Contents/android/.macapk/code/com.tmendes.dadosd_20160914_V4
+[cache-gc] dry-run: bundle com.tmendes.dadosd: 0 stale code dir(s) (0 superseded, 0 foreign), 0.0 MB reclaimable (MACAPK_CACHE_GC=1 reclaims)
+[cache-compress] mode=jar: 0 file(s) already compressed (0.0 MB on disk for 0.0 MB), 0 to queue (0.0 MB)
+[cache-maint] 0.14 ms on the launch path
+[macapk] unpack worker: returned (pid 66118)
+[focus] NSWindowDidBecomeKeyNotification: active=1 keyWindow=none front=DadosD (pid 66118, self 66118)
+[focus] NSApplicationDidBecomeActiveNotification: active=1 keyWindow=yes front=DadosD (pid 66118, self 66118)
+[boot-clock] +217 ms unpack worker joined (native)
+[macapk] ANGLE backend auto-detect: app does NOT use GLES 3.1 APIs -> Metal
+[macapk] GLES1 auto-detect: app does NOT use ES1 fixed-function APIs -> requesting an ES2 context
+[macapk] app=com.tmendes.dadosd jar=/Applications/DadosD.app/Contents/android/.macapk/code/com.tmendes.dadosd_20160914_V4/classes.jar
+[macapk] install dir: lib/- already holds this APK's native libraries -- skipping unzip (MACAPK_FORCE_REEXTRACT=1 to force)
+[macapk] stage assets-extracted
+[macapk] android root = /Applications/DadosD.app/Contents/android (data/data/com.tmendes.dadosd_20160914_V4 populated)
+[boot-clock] +230 ms android root ready (assets, native exec reconcile, DEX settled) (native)
+[macapk] window-policy (authoritative): class=C1-free box=1800x1097pt (3600x2194px) universal=0 sizecompat=0 resizeable=1 app-sees=land 1800x1097dp sw1097 xlarge maxAspect=0 minAspect=0 why=launcher=com.tmendes.dadosd.MainActivity targetSdk=24 orientation=unspecified resizeMode=1 category=-1 | budget 1800x1097pt @2x, letterbox=1.333 unresizable=splitscreen universal=sdk36 ignoreOrientationRequest=auto position=0.5,0 sizeCompatUpscale=bywindowingmode relaunch=0, pref=default (file)
+[boot-clock] +230 ms JVM create begins (native)
+[macapk] reserved guest arena band [0x300000000,0x400000000) 4.00 GiB pre-JVM so the Java heap cannot overlap the libunity arena
+[jitwx] guard installed on ~/Library/Application Support/Mac.apk/runtime/Resources/jre/lib/server/libjvm.dylib
+[jitwx] stats: dyld calls=96 wx switches=76266 write re-asserts=86
+[jvm] 21.0.11 (spec 21) home=~/Library/Application Support/Mac.apk/runtime/Resources/jre gc=Serial jni-critical-release=COLLECT-AT-RELEASE (GCLocker, JDK<=24): guest stores after ReleasePrimitiveArrayCritical can be lost
+[boot-clock] +338 ms JVM created (native)
+[I] NativeSqlite: registered 26 methods, libsqlite3 3.51.0
+[I] NativeAudio: registered 43 methods
+[I] AudioInputBridge: registered 10 methods
+[I] NativeMedia: registered 17 methods
+[I] NativeMedia: registered 11 video methods (VideoToolbox)
+[I] NativeMedia: registered 5 VP8 methods (libvpx)
+[I] NativeMedia: registered 5 VP9 methods (libvpx)
+[I] CameraBridge: registered 30 methods
+[I] webview: WKWebView bridge registered
+[boot-clock] +359 ms JNI natives registered (native)
+[svc-brk] SIGTRAP emulator installed (tag=0x4d41 insn=0xd429a820)
+[macapk] procfs: reaped 2 stale /proc synth entries
+[macapk-shim] AssetManager bridge initialized
+[nativeactivity] natives registered (NativeActivity=1 InputQueue=1)
+[nmb] NativeMethodBind ABI re-marshal installed (name-based guest natives now covered)
+[macapk-shim] apkt dir set to '/Applications/DadosD.app/Contents/android/.macapk/code/com.tmendes.dadosd_20160914_V4/_apkt'
+[macapk-shim] runtime APK path set to '/Applications/DadosD.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/com.tmendes.dadosd-Qm4c4pk0Zx9AbC1dEfGh8Q==/base.apk'
+[macapk-shim] android root set to '/Applications/DadosD.app/Contents/android'
+[macapk-shim] package set to 'com.tmendes.dadosd'
+[macapk-shim] data subdir set to 'com.tmendes.dadosd_20160914_V4'
+[boot-clock] +377 ms bionic shim loaded and configured (native)
+[I] Mac.apk.BootClock: [boot-clock] +382 ms Boot.run entered (main)
+[I] Looper: MAIN.thread pinned to "main" (id=18)
+[I] Mac.apk.Boot: boot: apk=/Applications/DadosD.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/com.tmendes.dadosd-Qm4c4pk0Zx9AbC1dEfGh8Q==/base.apk
+[I] Mac.apk.Boot: boot: set=base.apk (no splits)
+[I] Mac.apk.Boot: boot: jar=/Applications/DadosD.app/Contents/android/.macapk/code/com.tmendes.dadosd_20160914_V4/classes.jar
+[I] Mac.apk.Boot: boot: dir=/Applications/DadosD.app/Contents/android/.macapk/code/com.tmendes.dadosd_20160914_V4
+[I] Mac.apk.Boot: boot: manifest=/Applications/DadosD.app/Contents/android/.macapk/code/com.tmendes.dadosd_20160914_V4/AndroidManifest.xml
+[I] Monet: Material You seed #4894C9 from /System/Library/CoreServices/DefaultDesktop.heic (3600x2338px, scaling -1) (cached)
+[I] Mac.apk.PresentedSdk: per-app presentation: targetSdk=24 -> presenting 29 (clamp [29,36])
+[I] Mac.apk.PresentedSdk: presenting API 29 (Android 10), explicit=true, source=MACAPK_SDK_FROM_TARGET(targetSdk=24) [default=29 clamp=29..36]
+[I] Mac.apk.Manifest: parsed BINARY AndroidManifest.xml from apk (2220 bytes)
+[I] Mac.apk.Resources: framework resource table indexed: 14777 ids from ~/Library/Application Support/Mac.apk/runtime/Resources/tools/framework-res.apk
+[I] Mac.apk.Manifest: package=com.tmendes.dadosd version=20160914_V4 application= appComponentFactory=null launchable=com.tmendes.dadosd.MainActivity minSdk=17 targetSdk=24 versionCode=4 meta-data entries=0 providers=0 services=0 uses-permission=0 permission=0 permission-group=0 uses-feature=0 activities=2 receivers=0 queries-package=0
+[I] Mac.apk.Manifest:   activity: com.tmendes.dadosd.AboutUsActivity meta=1 filters=0
+[I] Mac.apk.BootClock: [boot-clock] +566 ms manifest parsed (main)
+[I] Mac.apk.Boot: extracted 0 META-INF/services file(s) from 0 entries across 1 apk(s) -> /Applications/DadosD.app/Contents/android/.macapk/code/com.tmendes.dadosd_20160914_V4/services_root/META-INF/services
+[jni-order] JNI libraries searched in ART path-sorted order per class loader (MACAPK_JNI_ART_LIB_ORDER=0 restores HotSpot hash order)
+[I] Mac.apk.AppCl: loadClass(java.lang.Object, resolve=false)
+[I] Mac.apk.BootClock: [boot-clock] +575 ms class loader built (main)
+[I] Mac.apk.Boot: window policy: max aspect 0 applied natively to every box (application-level reading: 0.0); in-app cap off
+[I] Mac.apk.Boot: display 3600x2194 px -> metrics 3600x2194, 1800x1097dp sw1097
+[I] Mac.apk.Boot: window policy C1-free: Android 1800x1097 sw1097, promised 1800x1097 sw1097, configuration 1800x1097 sw1097 (MATCH)
+[I] Mac.apk.Boot: screenLayout derived: 1800x1097dp -> long=NO size=4
+[I] Mac.apk.Boot: BouncyCastle provider constructed in 206ms on background thread macapk-bc-provider-init
+[I] Boot: macOS appearance -> DARK (UI_MODE_NIGHT_YES)
+[I] Mac.apk.BootClock: [boot-clock] +611 ms configuration + Resources built (main)
+[I] Mac.apk.Resources: resources.arsc ingest (the installed apk set, in place): 1 table(s), 46 ids, 50 rows, 1/6 configs selected: (default); size/aspect configs selected (0): none
+[I] Mac.apk.Resources: loaded 25 string values (arsc)
+[I] Mac.apk.Resources: loaded 0 plural resources (arsc)
+[I] Mac.apk.Resources: loaded 0 integer values (arsc)
+[I] Mac.apk.Resources: loaded 1 string-array(s) + 0 integer-array(s) (arsc)
+[I] Mac.apk.Resources: loaded 0 color values + 0 color refs (arsc)
+[I] Mac.apk.Resources: loaded 0 style definitions (arsc)
+[I] Mac.apk.Resources: loaded 0 file-alias entries (arsc)
+[I] Mac.apk.Resources: loaded 3 file rows across 1 member(s) (arsc; served in place)
+[I] Mac.apk.Resources: loaded 0 dimen + fraction values (arsc)
+[I] Mac.apk.Resources: loaded 0 bool values (arsc)
+[I] Mac.apk.Resources: loaded 0 enum/flag constants (from the app's attr bags, arsc)
+[I] Mac.apk.Resources: framework resolution view: replayed 1343 styles, 10883 values from disk cache in 13ms (cfg 320|true|2|1280x720|900|en-US,fa-PK,ur-PK|29|sl4)
+[I] Mac.apk.Boot: AWT initialised on the AppKit main thread (main) in 381 ms
+[I] Mac.apk.BootClock: [boot-clock] +993 ms AWT initialised (overlapped with the resource index) (main)
+[I] Mac.apk.BootClock: [boot-clock] +993 ms resource index joined (main)
+[I] Mac.apk.Resources: application theme set to Theme.DeviceDefault.Light.DarkActionBar
+[I] Mac.apk.Boot: no manifest theme; AOSP default for targetSdk=24 -> Theme.DeviceDefault.Light.DarkActionBar
+[I] Mac.apk.BootClock: [boot-clock] +1030 ms starting window painted (T1 marker) (main)
+[D] Mac.apk.Resources: openRawResource(0x7f020000) -> res/mipmap-xhdpi-v4/ic_launcher.png (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f020000) -> res/mipmap-xhdpi-v4/ic_launcher.png (in place)
+[I] Mac.apk.BootClock: [boot-clock] +1055 ms launcher icon done (main)
+[I] Mac.apk.Boot: java-side /proc mirror: /Applications/DadosD.app/Contents/android/proc/meminfo (MemTotal=25165824kB MemFree=94256kB), alias=/tmp/mcmeminf
+[I] Mac.apk.Boot: data dir: /Applications/DadosD.app/Contents/android/data/data/com.tmendes.dadosd_20160914_V4
+[macapk-shim] data subdir set to 'com.tmendes.dadosd_20160914_V4'
+[arm64-native] guest libraries will be reported in /proc/self/maps under /Applications/DadosD.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/com.tmendes.dadosd-Qm4c4pk0Zx9AbC1dEfGh8Q==/lib/arm64/ (pushed by the Java side, so maps and ApplicationInfo.nativeLibraryDir agree)
+[I] Mac.apk.Boot: system fonts: ~/Library/Caches/MacApk/android-system-fonts/1049aab44e95869d (8.6 ms)
+[I] Mac.apk.SystemProperties: pushed 36 properties to the native store (ro.build.version.sdk=29)
+[I] SharedStorage: left alone: /Applications/DadosD.app/Contents/android/sdcard/Pictures -> ../../sdcard/Pictures (not ours to change)
+[I] SharedStorage: left alone: /Applications/DadosD.app/Contents/android/sdcard/Movies -> ../../sdcard/Movies (not ours to change)
+[I] SharedStorage: left alone: /Applications/DadosD.app/Contents/android/sdcard/Music -> ../../sdcard/Music (not ours to change)
+[I] SharedStorage: left alone: /Applications/DadosD.app/Contents/android/sdcard/Download -> ../../sdcard/Download (not ours to change)
+[I] SharedStorage: left alone: /Applications/DadosD.app/Contents/android/sdcard/Documents -> ../../sdcard/Documents (not ours to change)
+[I] SharedStorage: shared volume ~/Library/Application Support/MacApk/sdcard: 0 link(s) made in ~/Library/Application Support/MacApk/com.tmendes.dadosd/sdcard
+[I] SharedStorage: one volume path: ~/Library/Caches/MacApk/storage/emulated/0 -> ~/Library/Application Support/MacApk/sdcard (Android/*/com.tmendes.dadosd -> own)
+[I] Mac.apk.Boot: AndroidKeyStore provider installed
+[I] Mac.apk.Boot: Conscrypt provider alias installed
+[I] Mac.apk.Boot: default HostnameVerifier installed (OkHostnameVerifier)
+[I] Mac.apk.Boot: BouncyCastle provider latch: awaited at t+729ms, returned at t+729ms (blocked 0ms)
+[I] Mac.apk.Boot: BouncyCastle provider installed (BC)
+[I] Mac.apk.BootClock: [boot-clock] +1124 ms providers installed; Application init handed to the main thread (main)
+[I] Mac.apk.Boot: setupGraphicsSupport: java.io.tmpdir and TMPDIR = /Applications/DadosD.app/Contents/android/data/data/com.tmendes.dadosd_20160914_V4/cache
+[I] Mac.apk.Boot: launch: ActivityThread pipeline OFF
+[I] Mac.apk.AppCl: loadClass(com.pairip.VMRunner, resolve=false)
+[W] Mac.apk.AppCl: findClass(com.pairip.VMRunner) -> ClassNotFound
+[I] Mac.apk.Boot: pairip gate-emu: com.pairip.VMRunner not present (java.lang.ClassNotFoundException: com.pairip.VMRunner)
+[I] Mac.apk.Boot: Application.attachBaseContext dispatched to android.app.Application
+[I] Mac.apk.Boot: no auto-init providers declared
+[I] Mac.apk.Boot: system provider media onCreate returned true
+[I] Mac.apk.AppCl: loadClass(com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl, resolve=false)
+[I] Mac.apk.Manifest: parsed BINARY AndroidManifest.xml from apk (2220 bytes)
+[I] Mac.apk.Manifest: package=com.tmendes.dadosd version=20160914_V4 application= appComponentFactory=null launchable=com.tmendes.dadosd.MainActivity minSdk=17 targetSdk=24 versionCode=4 meta-data entries=0 providers=0 services=0 uses-permission=0 permission=0 permission-group=0 uses-feature=0 activities=2 receivers=0 queries-package=0
+[I] Mac.apk.Manifest:   activity: com.tmendes.dadosd.AboutUsActivity meta=1 filters=0
+[I] Mac.apk.Boot: Firebase: FirebaseApp class=class com.google.firebase.FirebaseApp loader=jdk.internal.loader.ClassLoaders$AppClassLoader@81a6a09 appLoader=jdk.internal.loader.ClassLoaders$AppClassLoader@81a6a09
+[I] Mac.apk.Boot: Firebase: initializeApp(Context) -> OK
+[I] Mac.apk.Boot: Firebase: getInstance() post-init -> OK (942693267)
+[I] Mac.apk.Boot: FCM: dispatcher armed; MCS channel deferred (com.tmendes.dadosd declares no push receiver)
+[I] Mac.apk.BootClock: [boot-clock] +1136 ms Application init returned (providers + Application.onCreate) (main)
+[touch] CocoaRegisterTouchDispatcher: vm=0x1079e7630 dispatcher=0x9dac680c2
+[I] gamepad: watching GameController.framework (0 connected)
+[I] Mac.apk.XAPP: doorbell listening at ~/Library/Application Support/Mac.apk/run/door-c16deafacf9b4a91.sock
+[I] Mac.apk.BootClock: [boot-clock] +1160 ms entering the Cocoa runloop (AppKit pumps from here) (main)
+[I] Mac.apk.Boot: entering Cocoa runloop
+[I] Mac.apk.ActivityHost: M3: posted LAUNCH_ACTIVITY; entering main loop on macapk-activity
+[I] Looper: MACAPK_REAL_LOOPER: real main loop START on thread=main
+[I] Looper: MACAPK_REAL_LOOPER: main loop blocks in the native poll (MACAPK_MAIN_NATIVE_POLL) nativeLooper=0x9d6c48e00
+[I] Mac.apk.AppCl: loadClass(com.tmendes.dadosd.MainActivity, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.tmendes.dadosd.MainActivity)
+[I] Mac.apk.AppCl: loadClass(android.app.Activity, resolve=false)
+[I] Mac.apk.URL: [URL] schemes [] -> DadosD.app: UNCHANGED
+[I] cocoa: activity start (a new task) -> none: app 1800x1097 in a 1800x1097 window (com.tmendes.dadosd.MainActivity start (a new task): C1-free box 1800x1097, a new task: the window takes it)
+[I] Mac.apk.ActivityHost: window: starting-window background #EBEEF3 (AOSP windowBackground)
+[I] Mac.apk.ActivityHost: starting activity com.tmendes.dadosd.MainActivity
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeLifecycleOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeLifecycleOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeViewModelStoreOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeViewModelStoreOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeFullyDrawnReporterOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeFullyDrawnReporterOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.ActivityHost: registerViewTreeOwnerKeys: registered 0/6 owner tag ids (pkg=com.tmendes.dadosd)
+[I] Mac.apk.AppCl: loadClass(android.view.View, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.TextView, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.os.Bundle, resolve=false)
+[D] Mac.apk.Resources: openRawResource(0x7f030001) -> res/layout/activity_main.xml (in place)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatImageView, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatImageView) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(android.support.v7.widget.AppCompatImageView, resolve=false)
+[W] Mac.apk.AppCl: findClass(android.support.v7.widget.AppCompatImageView) -> ClassNotFound
+[I] Mac.apk.LayoutInflater: buildLP: parent=RelativeLayout child=<ImageView>
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatTextView, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatTextView) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(android.support.v7.widget.AppCompatTextView, resolve=false)
+[W] Mac.apk.AppCl: findClass(android.support.v7.widget.AppCompatTextView) -> ClassNotFound
+[I] Mac.apk.LayoutInflater: buildLP: parent=RelativeLayout child=<TextView>
+[I] Mac.apk.LayoutInflater: rlpAttr: layout_alignParentStart=true
+[I] Mac.apk.LayoutInflater: rlpAttr: layout_below=@id/ivLogo
+[I] Mac.apk.LayoutInflater: buildLP: parent=RelativeLayout child=<TextView>
+[I] Mac.apk.LayoutInflater: rlpAttr: layout_alignParentEnd=true
+[I] Mac.apk.LayoutInflater: rlpAttr: layout_below=@id/ivLogo
+[I] Mac.apk.LayoutInflater: buildLP: parent=RelativeLayout child=<TextView>
+[I] Mac.apk.LayoutInflater: rlpAttr: layout_below=@id/txCpfTitle
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatButton, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatButton) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(android.support.v7.widget.AppCompatButton, resolve=false)
+[W] Mac.apk.AppCl: findClass(android.support.v7.widget.AppCompatButton) -> ClassNotFound
+[I] Mac.apk.LayoutInflater: buildLP: parent=RelativeLayout child=<Button>
+[I] Mac.apk.LayoutInflater: rlpAttr: layout_below=@id/txInfo
+[I] Mac.apk.LayoutInflater: buildLP: parent=RelativeLayout child=<Button>
+[I] Mac.apk.LayoutInflater: rlpAttr: layout_below=@id/btnGenData
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeLifecycleOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeLifecycleOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeViewModelStoreOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeViewModelStoreOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeFullyDrawnReporterOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeFullyDrawnReporterOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner) -> ClassNotFound
+[vsync] display rate 120 Hz (cap 120, MACAPK_MAX_FPS) -- paces present + guest drive + Display.getRefreshRate()
+[I] cocoa_v2: setRenderer view=0x9d8e84f00 target=com.macapk.loader.ViewCanvasDriver
+[I] Mac.apk.AppCl: loadClass(com.tmendes.dadosd.a, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.tmendes.dadosd.a)
+[I] Mac.apk.AppCl: loadClass(android.content.res.Resources, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeLifecycleOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeLifecycleOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeViewModelStoreOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeViewModelStoreOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeFullyDrawnReporterOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeFullyDrawnReporterOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycle$Event, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycle$Event) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(java.lang.String, resolve=false)
+[I] cocoa_v2: drawInMTKView first fired (javaVm=0x1079e7630 ref=0x9dac680fa paused=0 bounds=1800x1097 drawable=3600x2194)
+[vsync] display vsync now ticks on its own thread (MACAPK_VSYNC_THREAD; =0 ticks on the AppKit main thread)
+[choreo] fire #0 moved=0 loopers=1
+[I] cocoa_v2: app-window box display=3600x2194 -> window=3600x2194 px (insets top=0 bottom=0 left=0 right=0)
+[I] cocoa_v2: ANGLE sublayer added bounds=1800x1097 drawable=3600x2194 scale=2.0 window-insets top=0 bottom=0 frame=(0,0 1800x1097)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycle$Event, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycle$Event) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycle$Event, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycle$Event) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycle$Event, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycle$Event) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycle$Event, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycle$Event) -> ClassNotFound
+[I] Mac.apk.ActivityHost: lifecycle: null (not an androidx app)
+[I] angle: EGL initialized: 1.5
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentContainerView, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentContainerView) -> ClassNotFound
+[choreo] fire #1 moved=0 loopers=1
+[I] angle: blob cache: enabled at /Applications/DadosD.app/Contents/android/.macapk/code/.angle_blob/fd0e3eb6b9a2ff92 (0 entries, 0 KB warm, budget 256 MB)
+[I] Mac.apk.FragmentLifecycle: M4: drove 1 FragmentManager(s), 0 fragment(s) to the host state
+[I] Looper: MACAPK_REAL_LOOPER: main loop dispatched #1 on thread=main
+[I] angle: EGL context client version: 2
+[I] angle: initial context state: GLES spec defaults (MACAPK_GL_DEFAULTS)
+[I] angle: ANGLE active: GL_RENDERER=ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Version 26.7.3 (Build 25G342))
+[I] angle: AngleBeginFrame call #1 tid=21274987 makeCurrent=1 ctx=0x1
+[I] cocoa_v2: native-EGL window layer created at surface creation 3600x2194 (hidden, published by ANativeWindow_fromSurface; MACAPK_SV_LAYER_AT_CREATE)
+[I] angle: AngleEndFrame call #1 (g_init=1, surface=0x1)
+[I] angle: first frame presented 7 ms after EGL init
+[I] angle: blob cache (first-frame): 0 lookups -> 0 hit / 0 miss (0% hit), 0 stored (0 KB), 0 KB served, 0 skipped, dir=0 KB
+[I] angle: DUMPFRAME env=<unset>
+[I] angle: AngleBeginFrame call #2 tid=21274987 makeCurrent=1 ctx=0x1
+[I] angle: AngleEndFrame call #2 (g_init=1, surface=0x1)
+[I] Mac.apk.ViewCanvasDriver: surfaceChanged 3600x2194 [owner=true tid=18]
+[choreo] fire #2 moved=0 loopers=1
+[choreo] fire #3 moved=0 loopers=1
+[I] angle: AngleBeginFrame call #3 tid=21274987 makeCurrent=1 ctx=0x1
+[I] angle: AngleEndFrame call #3 (g_init=1, surface=0x1)
+[choreo] fire #4 moved=0 loopers=1
+[choreo] fire #5 moved=0 loopers=1
+[choreo] fire #6 moved=0 loopers=1
+[choreo] fire #7 moved=0 loopers=1
+[I] Mac.apk.ViewCanvasDriver: snapshot-pump: not resolvable here -- EXPECTED and HARMLESS, the app's own Recomposer/GlobalSnapshotManager does this itself (changelog 2026-06-21 'THE PUMP IS REFUTED'); not a missing API: java.lang.ClassNotFoundException: androidx.compose.runtime.snapshots.Snapshot
+[I] Mac.apk.SurfaceView: video sink state -> NONE
+[I] Mac.apk.ViewCanvasDriver: MRV-first-entry root=FrameLayout
+[I] Mac.apk.ViewCanvasDriver: inset-dispatch attempted=1 delivered=1 OK
+[I] Mac.apk.GlideRescue: scan#1: 1 ImageViews, 0 with non-empty keyedTags
+[I] Mac.apk.ViewCanvasDriver: FrameLayout@637c9540 [0,0-3600,2194] vis=0 meas=3600x2194
+[I] Mac.apk.ViewCanvasDriver:   RelativeLayout@6a4bc26f [0,0-3600,2194] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x2194
+[I] Mac.apk.ViewCanvasDriver:     ImageView@552f3405 [20,20-3580,116] vis=0 lp=-1x-2 margins=20,20,20,20 lpcls=LayoutParams meas=3560x96 id=0x7f060000 clk=true oc=true drawable=BitmapDrawable(96x96)
+[I] Mac.apk.ViewCanvasDriver:     TextView@53ccf5b9 [10,146-61,184] vis=0 lp=-2x-2 margins=10,10,10,10 lpcls=LayoutParams meas=51x38 id=0x7f06000c text='Cpf:' tc=0xff6f757c ts=28.0
+[I] Mac.apk.ViewCanvasDriver:     TextView@549dac15 [3377,146-3590,184] vis=0 lp=-2x-2 margins=10,10,10,10 lpcls=LayoutParams meas=213x38 id=0x7f06000d text='111.111.111.111' tc=0xff6f757c ts=28.0
+[I] Mac.apk.ViewCanvasDriver:     TextView@4ea308e4 [10,204-3590,253] vis=0 lp=-1x-2 margins=10,10,10,10 lpcls=LayoutParams meas=3580x49 id=0x7f06000e text='Este aplicativo é de uso exclusívo para desenvolvedores testarem suas plataformas' tc=0xff41474d ts=36.0
+[I] Mac.apk.ViewCanvasDriver:     Button@72af75de [10,273-3590,369] vis=0 lp=-1x-2 pad=8,12,8,12 margins=10,10,10,10 lpcls=LayoutParams meas=3580x96 id=0x7f06000f clk=true oc=true text='Gerar Dados' tc=0xff181c20 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:     Button@1538ba75 [10,389-3590,485] vis=0 lp=-1x-2 pad=8,12,8,12 margins=10,10,10,10 lpcls=LayoutParams meas=3580x96 id=0x7f060010 clk=true oc=true text='Sobre' tc=0xff181c20 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #1 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=533431
+[present-iosurface] colour tag device -> kCGColorSpaceSRGB
+[I] cocoa_v2: canvas overlay (re)attached to MTKView=0x9d8e84f00 host=path-a zPos=1.0 bounds=1800x1097
+[I] Mac.apk.ActivityHost: delivering window focus to com.tmendes.dadosd.MainActivity (surface ready)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycle$Event, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycle$Event) -> ClassNotFound
+[frame-score] src=canvas verdict=TINTED distinct=1324 modal=#ebeef3 modal_share=93.2% coverage=6.7% edges=0.41% cells=4/16 top_row=4 size=3600x2194 note=chrome_only
+[focus] placeholder shown +1.5s: active=1 keyWindow=yes front=DadosD (pid 66118, self 66118)
+[I] frame heartbeat #0 frame=60
+[I] Looper: MACAPK_REAL_LOOPER: main loop dispatched #60 on thread=main
+[I] Mac.apk.GlideRescue: scan#60: 1 ImageViews, 0 with non-empty keyedTags
+[I] Mac.apk.ViewCanvasDriver: FrameLayout@637c9540 [0,0-3600,2194] vis=0 meas=3600x2194
+[I] Mac.apk.ViewCanvasDriver:   RelativeLayout@6a4bc26f [0,0-3600,2194] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x2194
+[I] Mac.apk.ViewCanvasDriver:     ImageView@552f3405 [20,20-3580,116] vis=0 lp=-1x-2 margins=20,20,20,20 lpcls=LayoutParams meas=3560x96 id=0x7f060000 clk=true oc=true drawable=BitmapDrawable(96x96)
+[I] Mac.apk.ViewCanvasDriver:     TextView@53ccf5b9 [10,146-61,184] vis=0 lp=-2x-2 margins=10,10,10,10 lpcls=LayoutParams meas=51x38 id=0x7f06000c text='Cpf:' tc=0xff6f757c ts=28.0
+[I] Mac.apk.ViewCanvasDriver:     TextView@549dac15 [3377,146-3590,184] vis=0 lp=-2x-2 margins=10,10,10,10 lpcls=LayoutParams meas=213x38 id=0x7f06000d text='111.111.111.111' tc=0xff6f757c ts=28.0
+[I] Mac.apk.ViewCanvasDriver:     TextView@4ea308e4 [10,204-3590,253] vis=0 lp=-1x-2 margins=10,10,10,10 lpcls=LayoutParams meas=3580x49 id=0x7f06000e text='Este aplicativo é de uso exclusívo para desenvolvedores testarem suas plataformas' tc=0xff41474d ts=36.0
+[I] Mac.apk.ViewCanvasDriver:     Button@72af75de [10,273-3590,369] vis=0 lp=-1x-2 pad=8,12,8,12 margins=10,10,10,10 lpcls=LayoutParams meas=3580x96 id=0x7f06000f clk=true oc=true text='Gerar Dados' tc=0xff181c20 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:     Button@1538ba75 [10,389-3590,485] vis=0 lp=-1x-2 pad=8,12,8,12 margins=10,10,10,10 lpcls=LayoutParams meas=3580x96 id=0x7f060010 clk=true oc=true text='Sobre' tc=0xff181c20 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #60 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=533431
+[I] frame heartbeat #1 frame=120
+[I] frame heartbeat #2 frame=180
+[focus] window shown +1.5s: active=1 keyWindow=yes front=DadosD (pid 66118, self 66118)
+[I] frame heartbeat #3 frame=240
+[I] frame heartbeat #4 frame=300
+[I] Mac.apk.ViewCanvasDriver: M6: skipped 203/300 traversals (idle), 0/300 draw-only (scroll/anim, no relayout) partial=0 [S1 absent]
+[I] Mac.apk.ViewCanvasDriver: FrameLayout@637c9540 [0,0-3600,2194] vis=0 meas=3600x2194
+[I] Mac.apk.ViewCanvasDriver:   RelativeLayout@6a4bc26f [0,0-3600,2194] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x2194
+[I] Mac.apk.ViewCanvasDriver:     ImageView@552f3405 [20,20-3580,116] vis=0 lp=-1x-2 margins=20,20,20,20 lpcls=LayoutParams meas=3560x96 id=0x7f060000 clk=true oc=true drawable=BitmapDrawable(96x96)
+[I] Mac.apk.ViewCanvasDriver:     TextView@53ccf5b9 [10,146-61,184] vis=0 lp=-2x-2 margins=10,10,10,10 lpcls=LayoutParams meas=51x38 id=0x7f06000c text='Cpf:' tc=0xff6f757c ts=28.0
+[I] Mac.apk.ViewCanvasDriver:     TextView@549dac15 [3377,146-3590,184] vis=0 lp=-2x-2 margins=10,10,10,10 lpcls=LayoutParams meas=213x38 id=0x7f06000d text='111.111.111.111' tc=0xff6f757c ts=28.0
+[I] Mac.apk.ViewCanvasDriver:     TextView@4ea308e4 [10,204-3590,253] vis=0 lp=-1x-2 margins=10,10,10,10 lpcls=LayoutParams meas=3580x49 id=0x7f06000e text='Este aplicativo é de uso exclusívo para desenvolvedores testarem suas plataformas' tc=0xff41474d ts=36.0
+[I] Mac.apk.ViewCanvasDriver:     Button@72af75de [10,273-3590,369] vis=0 lp=-1x-2 pad=8,12,8,12 margins=10,10,10,10 lpcls=LayoutParams meas=3580x96 id=0x7f06000f clk=true oc=true text='Gerar Dados' tc=0xff181c20 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:     Button@1538ba75 [10,389-3590,485] vis=0 lp=-1x-2 pad=8,12,8,12 margins=10,10,10,10 lpcls=LayoutParams meas=3580x96 id=0x7f060010 clk=true oc=true text='Sobre' tc=0xff181c20 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #300 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=533431
+[I] frame heartbeat #5 frame=360
+[I] frame heartbeat #6 frame=420
+[heartbeat-diff] changed=0/10 heartbeat frames rows=0
+[I] frame heartbeat #7 frame=480
+[I] frame heartbeat #8 frame=540
+[I] Mac.apk.Touch: dispatch action=0 ptCoords=(900.0,935.0) viewSize=1800.0x1097.0 activity=com.tmendes.dadosd.MainActivity@7a84ea4a
+[I] Mac.apk.Touch:   -> activity.dispatchTouchEvent returned true (px=1800.0 py=324.0)
+[present-iosurface] ring grew to 4 (every surface busy)
+[present-iosurface] FALLBACK #1: no ring surface free, CGImage path for this frame
+[I] Mac.apk.Touch: dispatch action=1 ptCoords=(900.0,935.0) viewSize=1800.0x1097.0 activity=com.tmendes.dadosd.MainActivity@7a84ea4a
+[I] Mac.apk.AppCl: loadClass(java.util.Random, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.StringBuilder, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.CharSequence, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.Toast, resolve=false)
+[I] Mac.apk.Toast: Copiado: 510.768.518-86
+[I] Mac.apk.AppCl: loadClass(android.os.Build$VERSION, resolve=false)
+[I] ctx: getSystemService("clipboard") -> android.content.ClipboardManager [via AppBaseContext]
+[I] Mac.apk.AppCl: loadClass(android.content.ClipboardManager, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.content.ClipData, resolve=false)
+[I] Mac.apk.Touch:   -> activity.dispatchTouchEvent returned true (px=1800.0 py=324.0)
+[I] Mac.apk.Overlay: addView android.widget.TextView (stack=1) w=-2 h=-2 gravity=81 type=2005 flags=0x98 by=android.widget.Toast$1.run <- android.os.Handler.dispatchMessage <- android.os.Looper.runRealMainLoopNative thread=main app=? text=[Copiado: 510.768.518-86]
+[frame-score] src=canvas verdict=TINTED distinct=1730 modal=#ebeef3 modal_share=92.6% coverage=7.3% edges=0.50% cells=6/16 top_row=4 size=3600x2194
+[choreo] fire #600 moved=0 loopers=1
+[I] fps: 119.6
+[I] frame heartbeat #9 frame=0
+[I] angle: AngleBeginFrame call #600 tid=21274987 makeCurrent=1 ctx=0x1
+[I] angle: AngleEndFrame call #600 (g_init=1, surface=0x1)
+[I] Looper: MACAPK_REAL_LOOPER: main loop dispatched #600 on thread=main
+[I] Mac.apk.ViewCanvasDriver: M6: skipped 232/300 traversals (idle), 57/300 draw-only (scroll/anim, no relayout) partial=0 [S1 absent]
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #600 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=562604

@@ -9,7 +9,7 @@ import java.security.Provider;
  */
 public final class TlsUnavailableProvider extends Provider {
     public TlsUnavailableProvider() {
-        super("AomTlsUnavailable", 1.0, "SSLContext for a runtime without TLS yet");
+        super("DzTlsUnavailable", 1.0, "SSLContext for a runtime without TLS yet");
         for (String protocol : new String[] {"TLS", "Default", "TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "SSL"}) {
             put("SSLContext." + protocol, TlsUnavailableContext.class.getName());
         }

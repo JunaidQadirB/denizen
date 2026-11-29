@@ -1,0 +1,117 @@
+{
+  "rival": "macapk-phone",
+  "app": "mindful",
+  "run": "warmup",
+  "user_idle_wait": {
+    "hid_idle_s": 118.8704175,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 91.9,
+    "waited_s": 2.4,
+    "load1": 4.48,
+    "load5": 4.12
+  },
+  "command": [
+    "/Applications/Mindful-Attention-Awareness-Scale.app/Contents/MacOS/Mindful-Attention-Awareness-Scale"
+  ],
+  "watch": {
+    "captures": 94,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 219,
+    "final_window": {
+      "h": 1129,
+      "owner": "Mindful Attention Awareness Sca",
+      "pid": 87729,
+      "w": 536,
+      "wid": 93629
+    },
+    "first_content_ms": 230.51095008850098,
+    "first_window": {
+      "h": 1129,
+      "owner": "Mindful Attention Awareness Sca",
+      "pid": 87729,
+      "w": 536,
+      "wid": 93629
+    },
+    "first_window_ms": 223.8309383392334,
+    "png_ok": true,
+    "visually_complete_ms": 1495.8600997924805
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 9,
+      "footprint": 2425264,
+      "resident": 10125312,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": false
+    },
+    {
+      "t_ms": 589,
+      "footprint": 249496920,
+      "resident": 326959104,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 1164,
+      "footprint": 319342440,
+      "resident": 439975936,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 1726,
+      "footprint": 373688216,
+      "resident": 504627200,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 2286,
+      "footprint": 376670104,
+      "resident": 507609088,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 2845,
+      "footprint": 376833944,
+      "resident": 507854848,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 3407,
+      "footprint": 376883096,
+      "resident": 507904000,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    },
+    {
+      "t_ms": 3969,
+      "footprint": 377292696,
+      "resident": 508313600,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": true
+    }
+  ],
+  "hid_idle_s_at_end": 135.602247708,
+  "user_input_during_run": false,
+  "cursor_over_app_window": false,
+  "app_was_frontmost": true,
+  "touched": false,
+  "peak_footprint_sampled": 377292696,
+  "peak_resident_sampled": 508313600,
+  "max_nproc": 1
+}

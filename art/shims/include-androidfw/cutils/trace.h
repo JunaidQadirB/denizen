@@ -2,8 +2,8 @@
 // only needs the begin/end calls and tag constants, which compile to nothing.
 // The real header in system/core/include is Android 6 era and does not build
 // as C++ with current libc++ (it re-declares the C11 atomics in namespace std).
-#ifndef AOM_CUTILS_TRACE_H_
-#define AOM_CUTILS_TRACE_H_
+#ifndef DENIZEN_CUTILS_TRACE_H_
+#define DENIZEN_CUTILS_TRACE_H_
 
 #include <stdint.h>
 
@@ -26,4 +26,4 @@ static inline void atrace_begin(uint64_t tag, const char* name) { (void)tag; (vo
 static inline void atrace_end(uint64_t tag) { (void)tag; }
 static inline uint64_t atrace_is_tag_enabled(uint64_t tag) { (void)tag; return 0; }
 
-#endif  // AOM_CUTILS_TRACE_H_
+#endif  // DENIZEN_CUTILS_TRACE_H_

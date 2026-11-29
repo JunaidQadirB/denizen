@@ -384,7 +384,7 @@ set(OPENJDK_SRCS
 list(TRANSFORM OPENJDK_SRCS PREPEND ${OJ}/)
 add_library(openjdk SHARED ${OPENJDK_SRCS} ${SHIMS}/jvm_timeout.c)
 art_module(openjdk)
-target_compile_options(openjdk PRIVATE -include ${SHIMS}/include/aom_darwin_linux_compat.h)
+target_compile_options(openjdk PRIVATE -include ${SHIMS}/include/denizen_darwin_linux_compat.h)
 target_include_directories(openjdk PRIVATE ${ART_SRC}/libcore/include ${OJ} ${FD} ${ICU_INCLUDE_DIR})
 target_link_libraries(openjdk PRIVATE openjdkjvm art nativehelper log base fdlibm ${ICUUC_LIBRARY}
                       ZLIB::ZLIB)

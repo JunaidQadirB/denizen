@@ -37,7 +37,7 @@ mkdir -p "$work/compiled" "$work/gen" "$work/classes" "$work/dex"
 "$bt/zipalign" -f -p 4 "$work/unaligned.apk" "$work/aligned.apk"
 key="$work/debug.keystore"
 "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$key" -storepass android -keypass android \
-  -alias debug -keyalg RSA -keysize 2048 -validity 365 -dname "CN=aom test" > /dev/null 2>&1
+  -alias debug -keyalg RSA -keysize 2048 -validity 365 -dname "CN=denizen test" > /dev/null 2>&1
 "$bt/apksigner" sign --ks "$key" --ks-pass pass:android --key-pass pass:android \
   --out "$out/$name.apk" "$work/aligned.apk"
 echo "$out/$name.apk"

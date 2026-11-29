@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Lane J: the framework jar, the framework resources, the boot image, the
-# aom-art launcher and the test APK, on top of an ART build from
+# denizen-art launcher and the test APK, on top of an ART build from
 # art/build-macos.sh. Then runs the test APK and four unmodified F-Droid APKs
 # (DadosD, Mindful scale, BmiCalc, Clean Timer) through scripted mouse and
 # keyboard input, and enforces lane J's budgets on each.
 #
 #   lanej/build-j2.sh <art_standalone checkout> [--out DIR] [--build DIR] [--no-test] [--install]
 #
-# --install copies the runtime (bin/, lib/) to ~/Library/Application Support/apk-on-mac/art,
-# where `aom install` and `aom run` find aom-art (AOM_ART_ROOT overrides that path).
-# AOM_DADOSD_APK, AOM_MINDFUL_APK, AOM_BMICALC_APK and AOM_CLEANTIMER_APK override where
+# --install copies the runtime (bin/, lib/) to ~/Library/Application Support/Denizen/art,
+# where `denizen install` and `denizen run` find denizen-art (DENIZEN_ART_ROOT overrides that path).
+# DENIZEN_DADOSD_APK, DENIZEN_MINDFUL_APK, DENIZEN_BMICALC_APK and DENIZEN_CLEANTIMER_APK override where
 # the F-Droid APKs are read from (each is fetched from f-droid.org and checked
 # against its published SHA-256 when missing).
 #
@@ -17,11 +17,11 @@
 # (median of 3 warm launches), idle CPU < 1% (cpu time over 3 s), one process.
 #
 # Installs into the ART output tree:
-#   <out>/bin/aom-art                              launcher: aom-art <app.apk>
-#   <out>/lib/java/dex/art/aom-framework.jar       android.* (our own framework), dex
-#   <out>/lib/java/res/aom-framework-res.apk       @android: resources (from the SDK's android.jar)
-#   <out>/lib/java/dex/art/oat/arm64/boot*         boot image of core-oj, core-libart, bouncycastle, okhttp, aom-framework
-#   <out>/bin/aom-compile                          aom-compile <app.apk>: verify its dex ahead of time
+#   <out>/bin/denizen-art                              launcher: denizen-art <app.apk>
+#   <out>/lib/java/dex/art/denizen-framework.jar       android.* (our own framework), dex
+#   <out>/lib/java/res/denizen-framework-res.apk       @android: resources (from the SDK's android.jar)
+#   <out>/lib/java/dex/art/oat/arm64/boot*         boot image of core-oj, core-libart, bouncycastle, okhttp, denizen-framework
+#   <out>/bin/denizen-compile                          denizen-compile <app.apk>: verify its dex ahead of time
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -130,7 +130,7 @@ rm -f "$work/ok-unaligned.jar"
 (cd "$work/ok-dex" && zip -q -0 -X "$work/ok-unaligned.jar" classes*.dex)
 "$(dirname "$d8")/zipalign" -f -p 4 "$work/ok-unaligned.jar" "$OUT_DIR/lib/java/dex/art/okhttp-hostdex.jar"
 
-step "framework: android.* -> aom-framework.jar"
+step "framework: android.* -> denizen-framework.jar"
 rm -rf "$work/fw-classes" "$work/fw-dex"
 mkdir -p "$work/fw-classes" "$work/fw-dex"
 "$JAVA_HOME/bin/javac" -source 8 -target 8 -encoding UTF-8 -nowarn -Xlint:-options \
@@ -140,13 +140,13 @@ mkdir -p "$work/fw-classes" "$work/fw-dex"
 "$d8" --min-api 28 --classpath "$BUILD_DIR/java/core-oj-classes.jar" \
   --classpath "$BUILD_DIR/java/core-libart-classes.jar" --output "$work/fw-dex" \
   $(find "$work/fw-classes" -name '*.class')
-rm -f "$work/aom-framework.jar"
+rm -f "$work/denizen-framework.jar"
 rm -f "$work/fw-unaligned.jar"
 (cd "$work/fw-dex" && zip -q -0 -X "$work/fw-unaligned.jar" classes*.dex)  # stored: ART maps it
-"$(dirname "$d8")/zipalign" -f -p 4 "$work/fw-unaligned.jar" "$work/aom-framework.jar"
-cp "$work/aom-framework.jar" "$OUT_DIR/lib/java/dex/art/"
+"$(dirname "$d8")/zipalign" -f -p 4 "$work/fw-unaligned.jar" "$work/denizen-framework.jar"
+cp "$work/denizen-framework.jar" "$OUT_DIR/lib/java/dex/art/"
 
-step "framework resources: android.jar (android-35) -> aom-framework-res.apk"
+step "framework resources: android.jar (android-35) -> denizen-framework-res.apk"
 # The SDK's android.jar carries the platform's compiled framework resources
 # (resources.arsc + res/): the @android: styles, themes, drawables and colors.
 # resources.arsc stays stored so libandroidfw maps it instead of inflating
@@ -160,17 +160,17 @@ mkdir -p "$work/fwres" "$OUT_DIR/lib/java/res"
        -x 'res/*-ldpi*' 'res/*watch*' 'res/*-car*' 'res/*television*' \
   && zip -q -0 -X "$work/fwres-unaligned.apk" resources.arsc \
   && zip -q -X -r "$work/fwres-unaligned.apk" AndroidManifest.xml res)
-"$(dirname "$d8")/zipalign" -f -p 4 "$work/fwres-unaligned.apk" "$OUT_DIR/lib/java/res/aom-framework-res.apk"
+"$(dirname "$d8")/zipalign" -f -p 4 "$work/fwres-unaligned.apk" "$OUT_DIR/lib/java/res/denizen-framework-res.apk"
 
 
-step "boot image: core-oj + core-libart + bouncycastle + okhttp + aom-framework -> lib/java/dex/art/oat/arm64"
-# Every aom-framework class and the core classes in framework/preloaded-classes
+step "boot image: core-oj + core-libart + bouncycastle + okhttp + denizen-framework -> lib/java/dex/art/oat/arm64"
+# Every denizen-framework class and the core classes in framework/preloaded-classes
 # go into the boot image: verified, their strings and types resolved and, where
 # dex2oat can do it safely, initialised. The image maps at the address it was
 # built for, inside the heap's reference window (kHeapReferenceBase + 0x70000000),
 # so its pages stay clean and file-backed. quicken compiles no machine code.
-# The boot jars are recorded under fixed names (/aom/art/<jar>, which the launcher and
-# aom-compile pass as -Xbootclasspath-locations), not their paths here, so the image and
+# The boot jars are recorded under fixed names (/denizen/art/<jar>, which the launcher and
+# denizen-compile pass as -Xbootclasspath-locations), not their paths here, so the image and
 # odex files compiled against it still match when the runtime is installed elsewhere.
 dex2oat="$OUT_DIR/bin/dex2oat"
 [[ -x "$dex2oat" ]] || die "no $dex2oat (run art/build-macos.sh first)"
@@ -183,48 +183,48 @@ jars="$OUT_DIR/lib/java/dex/art"
 rm -rf "$jars/oat"
 mkdir -p "$jars/oat/arm64"
 "$dex2oat" --runtime-arg -Xms64m --runtime-arg -Xmx1g \
-  --dex-file="$jars/core-oj-hostdex.jar" --dex-location=/aom/art/core-oj-hostdex.jar \
-  --dex-file="$jars/core-libart-hostdex.jar" --dex-location=/aom/art/core-libart-hostdex.jar \
-  --dex-file="$jars/bouncycastle-hostdex.jar" --dex-location=/aom/art/bouncycastle-hostdex.jar \
-  --dex-file="$jars/okhttp-hostdex.jar" --dex-location=/aom/art/okhttp-hostdex.jar \
-  --dex-file="$jars/aom-framework.jar" --dex-location=/aom/art/aom-framework.jar \
+  --dex-file="$jars/core-oj-hostdex.jar" --dex-location=/denizen/art/core-oj-hostdex.jar \
+  --dex-file="$jars/core-libart-hostdex.jar" --dex-location=/denizen/art/core-libart-hostdex.jar \
+  --dex-file="$jars/bouncycastle-hostdex.jar" --dex-location=/denizen/art/bouncycastle-hostdex.jar \
+  --dex-file="$jars/okhttp-hostdex.jar" --dex-location=/denizen/art/okhttp-hostdex.jar \
+  --dex-file="$jars/denizen-framework.jar" --dex-location=/denizen/art/denizen-framework.jar \
   --image="$jars/oat/arm64/boot.art" --oat-file="$jars/oat/arm64/boot.oat" \
   --oat-location="$jars/oat/arm64/boot.oat" --base=0x200070000000 --instruction-set=arm64 \
   --compiler-filter=quicken --image-classes="$work/image-classes.txt" \
   > "$work/boot-image.log" 2>&1 || { cat "$work/boot-image.log"; die "dex2oat failed on the boot image"; }
 echo "    $(wc -l < "$work/image-classes.txt" | tr -d ' ') image classes, $(du -ch "$jars"/oat/arm64/boot* | tail -1 | cut -f1) on disk"
-install -m 755 "$here/launcher/aom-compile" "$OUT_DIR/bin/aom-compile"
+install -m 755 "$here/launcher/denizen-compile" "$OUT_DIR/bin/denizen-compile"
 
-step "launcher: aom-art"
+step "launcher: denizen-art"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \
   -I"$ART_SRC/libnativehelper/include/nativehelper" -I"$ART_SRC/libandroidfw/include" \
-  "$here/launcher/aom_art.mm" "$here/launcher/aom_sqlite.mm" -o "$OUT_DIR/bin/aom-art" \
+  "$here/launcher/denizen_art.mm" "$here/launcher/denizen_sqlite.mm" -o "$OUT_DIR/bin/denizen-art" \
   -L"$OUT_DIR/lib/art" -lart -landroidfw -lsqlite3 -Wl,-rpath,@executable_path/../lib/art \
   -framework AppKit -framework CoreText -framework CoreGraphics -framework ImageIO -framework QuartzCore -framework IOSurface
 
-step "launcher: libaom-webkit.dylib (android.webkit on WKWebView, opened on first use)"
+step "launcher: libdenizen-webkit.dylib (android.webkit on WKWebView, opened on first use)"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \
   -I"$ART_SRC/libnativehelper/include/nativehelper" \
-  "$here/launcher/aom_webview.mm" -o "$OUT_DIR/lib/art/libaom-webkit.dylib" \
-  -install_name @rpath/libaom-webkit.dylib -framework WebKit -framework AppKit
-# aom-art itself must not link WebKit: apps without a WebView would pay its launch cost.
-if otool -L "$OUT_DIR/bin/aom-art" | grep -q WebKit.framework; then die "aom-art links WebKit"; fi
+  "$here/launcher/denizen_webview.mm" -o "$OUT_DIR/lib/art/libdenizen-webkit.dylib" \
+  -install_name @rpath/libdenizen-webkit.dylib -framework WebKit -framework AppKit
+# denizen-art itself must not link WebKit: apps without a WebView would pay its launch cost.
+if otool -L "$OUT_DIR/bin/denizen-art" | grep -q WebKit.framework; then die "denizen-art links WebKit"; fi
 
 step "test app: hello.apk"
 "$here/testapp/build-apk.sh" "$work/testapp" > /dev/null
 apk="$work/testapp/hello.apk"
-# What aom install does: verify and quicken the dex once (oat/arm64/hello.odex next to it).
-"$OUT_DIR/bin/aom-compile" "$apk"
+# What denizen install does: verify and quicken the dex once (oat/arm64/hello.odex next to it).
+"$OUT_DIR/bin/denizen-compile" "$apk"
 
 # ---------------------------------------------------------------- test helpers
 
 proof="$work/proof"
 apps_dir="$work/test-apps-data"
 
-# aom-art with test isolation: app data under the build dir, a private clipboard,
+# denizen-art with test isolation: app data under the build dir, a private clipboard,
 # and URLs the app opens logged instead of opened in the browser.
 run_app() {
-  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 "$OUT_DIR/bin/aom-art" "$@"
+  DENIZEN_APPS_DIR="$apps_dir" DENIZEN_TEST_PASTEBOARD=1 DENIZEN_TEST_NO_OPEN_URL=1 "$OUT_DIR/bin/denizen-art" "$@"
 }
 
 footprint_mb() { awk '/peak memory footprint/ {printf "%.1f", $1 / 1048576}' "$1"; }
@@ -234,30 +234,30 @@ cpu_seconds() { ps -o cputime= -p "$1" | awk -F: '{ printf "%.2f", $1 * 60 + $2 
 # Median warm first frame of one APK, in ms (one warm-up launch first).
 first_frame_median() {
   local app="$1" i times=()
-  AOM_QUIT_AFTER_MS=100 run_app "$app" > /dev/null 2>&1 || true
+  DENIZEN_QUIT_AFTER_MS=100 run_app "$app" > /dev/null 2>&1 || true
   for i in 1 2 3; do
-    times+=("$(AOM_QUIT_AFTER_MS=100 AOM_FIRST_FRAME_LOG=1 run_app "$app" 2>&1 \
+    times+=("$(DENIZEN_QUIT_AFTER_MS=100 DENIZEN_FIRST_FRAME_LOG=1 run_app "$app" 2>&1 \
       | sed -n 's/.*first frame \([0-9]*\) ms.*/\1/p' | head -1)")
   done
   printf '%s\n' "${times[@]}" | sort -n | sed -n 2p
 }
 
 # Runs one APK through a script under /usr/bin/time -l; log in $2. Then runs the same script
-# again with AOM_DAMAGE_CHECK=1 (fresh app data, snapshots aside): at every snapshot the
+# again with DENIZEN_DAMAGE_CHECK=1 (fresh app data, snapshots aside): at every snapshot the
 # launcher redraws the whole window and compares it with what the tiles show, so a change some
 # view never invalidated fails the test. That run is kept apart from the measured one, since
 # the check's full-window bitmaps would add to its peak footprint.
 run_scripted() {
   local app="$1" log="$2" script="$3"
-  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_SCRIPT="$script" AOM_FIRST_FRAME_LOG=1 \
-    /usr/bin/time -l "$OUT_DIR/bin/aom-art" "$app" \
-    > /dev/null 2> "$log" < /dev/null || { cat "$log"; die "aom-art exited non-zero on $app"; }
+  DENIZEN_APPS_DIR="$apps_dir" DENIZEN_TEST_PASTEBOARD=1 DENIZEN_TEST_NO_OPEN_URL=1 DENIZEN_SCRIPT="$script" DENIZEN_FIRST_FRAME_LOG=1 \
+    /usr/bin/time -l "$OUT_DIR/bin/denizen-art" "$app" \
+    > /dev/null 2> "$log" < /dev/null || { cat "$log"; die "denizen-art exited non-zero on $app"; }
   local dc="$work/damage-check"
   rm -rf "$dc"
   mkdir -p "$dc/apps" "$dc/proof"
-  AOM_APPS_DIR="$dc/apps" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_DAMAGE_CHECK=1 \
-    AOM_SCRIPT="${script//$proof\//$dc/proof/}" "$OUT_DIR/bin/aom-art" "$app" \
-    > /dev/null 2> "$log.damage" < /dev/null || { cat "$log.damage"; die "aom-art exited non-zero on $app (damage check)"; }
+  DENIZEN_APPS_DIR="$dc/apps" DENIZEN_TEST_PASTEBOARD=1 DENIZEN_TEST_NO_OPEN_URL=1 DENIZEN_DAMAGE_CHECK=1 \
+    DENIZEN_SCRIPT="${script//$proof\//$dc/proof/}" "$OUT_DIR/bin/denizen-art" "$app" \
+    > /dev/null 2> "$log.damage" < /dev/null || { cat "$log.damage"; die "denizen-art exited non-zero on $app (damage check)"; }
   ! grep -q "damage check FAILED" "$log.damage" \
     || { grep "damage check FAILED" "$log.damage"; die "$(basename "$app"): the redrawn tiles differ from a full redraw"; }
   local checks
@@ -284,8 +284,8 @@ expect_ahead_of_time() {
 expect_ahead_of_time_with() {
   local root="$1" app="$2" name="$3" log
   log="$work/$(echo "$3" | tr -c 'A-Za-z0-9.\n' '_')-aot.err"
-  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_ART_OPTS="-verbose:oat" \
-    AOM_QUIT_AFTER_MS=100 "$root/bin/aom-art" "$app" > /dev/null 2> "$log" \
+  DENIZEN_APPS_DIR="$apps_dir" DENIZEN_TEST_PASTEBOARD=1 DENIZEN_TEST_NO_OPEN_URL=1 DENIZEN_ART_OPTS="-verbose:oat" \
+    DENIZEN_QUIT_AFTER_MS=100 "$root/bin/denizen-art" "$app" > /dev/null 2> "$log" \
     || { cat "$log"; die "$name failed with -verbose:oat"; }
   ! grep -q "Could not create image space\|Failed to match oat boot class path" "$log" \
     || { grep "image space\|boot class path" "$log"; die "$name did not boot from the boot image"; }
@@ -301,8 +301,8 @@ idle_check() {
   local app="$1" name="$2" pid t0 t1 children used attempt
   for attempt in 1 2; do
     # The binary itself in the background (not run_app, whose subshell would be $!).
-    AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_QUIT_AFTER_MS=6000 \
-      "$OUT_DIR/bin/aom-art" "$app" > /dev/null 2>&1 &
+    DENIZEN_APPS_DIR="$apps_dir" DENIZEN_TEST_PASTEBOARD=1 DENIZEN_TEST_NO_OPEN_URL=1 DENIZEN_QUIT_AFTER_MS=6000 \
+      "$OUT_DIR/bin/denizen-art" "$app" > /dev/null 2>&1 &
     pid=$!
     sleep 2
     t0=$(cpu_seconds "$pid")
@@ -341,10 +341,10 @@ down:310,232;wait:80;wsnap:$proof/hello-2-pressed.png;up:310,232;wait:400;\
 wsnap:$proof/hello-3-second.png;key:back;wait:300;wsnap:$proof/hello-4-after.png;\
 click:310,232;wait:300;click:240,449;wait:300;quit"
   expect_log "$work/hello-run.err" \
-    "resumed work.aom.hello.MainActivity" "J4 selftest: 64 checks passed" "J4 background selftest: 24 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
-    "next clicked" "resumed work.aom.hello.SecondActivity" "destroyed work.aom.hello.SecondActivity" \
-    "back button clicked" "destroyed work.aom.hello.MainActivity"
-  [[ "$(grep -c 'resumed work.aom.hello.SecondActivity' "$work/hello-run.err")" == 2 ]] \
+    "resumed work.denizen.hello.MainActivity" "J4 selftest: 64 checks passed" "J4 background selftest: 24 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
+    "next clicked" "resumed work.denizen.hello.SecondActivity" "destroyed work.denizen.hello.SecondActivity" \
+    "back button clicked" "destroyed work.denizen.hello.MainActivity"
+  [[ "$(grep -c 'resumed work.denizen.hello.SecondActivity' "$work/hello-run.err")" == 2 ]] \
     || die "SecondActivity should have been started twice"
   for s in 1-before 2-pressed 3-second 4-after; do
     [[ -s "$proof/hello-$s.png" ]] || die "no snapshot $proof/hello-$s.png"
@@ -355,18 +355,18 @@ click:310,232;wait:300;click:240,449;wait:300;quit"
 
   step "test: hello.apk throws (on the main thread, then on a background thread): the user is told why"
   # hello.apk starts through a disabled activity-alias (every launcher disabled: the first one),
-  # as DuckDuckGo does. -Daom.test.crash makes its MainActivity throw. A launch from Finder would
+  # as DuckDuckGo does. -Ddenizen.test.crash makes its MainActivity throw. A launch from Finder would
   # show an alert; automated runs print its text. Either way the trace goes to the log file.
   for where in main thread; do
     logs="$work/crash-logs-$where"
     rm -rf "$logs"
-    if AOM_LOG_DIR="$logs" AOM_ART_OPTS="-Daom.test.crash=$where" AOM_QUIT_AFTER_MS=1500 run_app "$apk" \
+    if DENIZEN_LOG_DIR="$logs" DENIZEN_ART_OPTS="-Ddenizen.test.crash=$where" DENIZEN_QUIT_AFTER_MS=1500 run_app "$apk" \
         > /dev/null 2>&1; then
       die "hello.apk exited 0 after throwing on the $where thread"
     fi
-    grep -q "aom-art: alert: Hello ART stopped: java.lang.IllegalStateException: test crash on" "$logs/hello.log" \
+    grep -q "denizen-art: alert: Hello ART stopped: java.lang.IllegalStateException: test crash on" "$logs/hello.log" \
       || { cat "$logs/hello.log"; die "no alert for an exception on the $where thread"; }
-    grep -q "at work.aom.hello.MainActivity" "$logs/hello.log" \
+    grep -q "at work.denizen.hello.MainActivity" "$logs/hello.log" \
       || { cat "$logs/hello.log"; die "the log has no trace for an exception on the $where thread"; }
     echo "    $where thread: $(grep -o 'Hello ART stopped: .*' "$logs/hello.log"); trace in the log"
   done
@@ -374,16 +374,16 @@ click:310,232;wait:300;click:240,449;wait:300;quit"
   step "test: webtest.apk: WebView on WKWebView (bridge, console, evaluate, override, cookies, a drawn button over the page)"
   "$here/testapp/build-apk.sh" "$work/testapp" "$here/webtest" webtest > /dev/null
   webtest="$work/testapp/webtest.apk"
-  "$OUT_DIR/bin/aom-compile" "$webtest"
+  "$OUT_DIR/bin/denizen-compile" "$webtest"
   # Points in the window (the action bar takes 0-56): the page's top bar (page y 94), the drawn
-  # Native button lying over that bar, and the page's aom:// link, which the app overrides.
+  # Native button lying over that bar, and the page's denizen:// link, which the app overrides.
   run_scripted "$webtest" "$work/webtest-run.err" \
     "wait:4000;wsnap:$proof/webtest-1-page.png;click:100,150;wait:500;click:390,96;wait:500;\
 click:60,373;wait:800;wsnap:$proof/webtest-2-after.png;quit"
   expect_log "$work/webtest-run.err" \
     "cookie: flavor=mint" "console: page ready, bridge says hello web, cookie flavor=mint" \
-    "page finished: https://aom.test/" 'evaluate: "Web Test Page"' "console: mousedown at 100,94" \
-    "web clicked: top" "native button clicked" "override: aom://next"
+    "page finished: https://denizen.test/" 'evaluate: "Web Test Page"' "console: mousedown at 100,94" \
+    "web clicked: top" "native button clicked" "override: denizen://next"
   # The Native button covers the page's top bar: its click must reach the button only.
   [[ "$(grep -c 'web clicked: top' "$work/webtest-run.err")" == 1 ]] \
     || die "the click on the drawn button also reached the page under it"
@@ -391,15 +391,15 @@ click:60,373;wait:800;wsnap:$proof/webtest-2-after.png;quit"
   idle_check "$webtest" "webtest.apk"
   # WebKit's own processes (WebContent, Networking, GPU) are launchd's XPC services, not children.
   echo "    webtest.apk: WebKit's helper processes are outside the 1-process budget (WKWebView runs pages out of process)"
-  # android.webkit loads WebKit on first use: an app without a WebView never opens libaom-webkit.
-  DYLD_PRINT_LIBRARIES=1 AOM_QUIT_AFTER_MS=1500 run_app "$apk" > /dev/null 2> "$work/hello-dyld.err" || true
-  ! grep -q libaom-webkit "$work/hello-dyld.err" || die "hello.apk (no WebView) opened libaom-webkit.dylib"
-  DYLD_PRINT_LIBRARIES=1 AOM_QUIT_AFTER_MS=1500 run_app "$webtest" > /dev/null 2> "$work/webtest-dyld.err" || true
-  grep -q libaom-webkit "$work/webtest-dyld.err" || die "webtest.apk ran without libaom-webkit.dylib"
-  echo "    libaom-webkit.dylib: opened by webtest.apk, not by hello.apk"
+  # android.webkit loads WebKit on first use: an app without a WebView never opens libdenizen-webkit.
+  DYLD_PRINT_LIBRARIES=1 DENIZEN_QUIT_AFTER_MS=1500 run_app "$apk" > /dev/null 2> "$work/hello-dyld.err" || true
+  ! grep -q libdenizen-webkit "$work/hello-dyld.err" || die "hello.apk (no WebView) opened libdenizen-webkit.dylib"
+  DYLD_PRINT_LIBRARIES=1 DENIZEN_QUIT_AFTER_MS=1500 run_app "$webtest" > /dev/null 2> "$work/webtest-dyld.err" || true
+  grep -q libdenizen-webkit "$work/webtest-dyld.err" || die "webtest.apk ran without libdenizen-webkit.dylib"
+  echo "    libdenizen-webkit.dylib: opened by webtest.apk, not by hello.apk"
 
   step "test: DadosD (unmodified F-Droid APK): onClick, Toast, Intent, Back"
-  dadosd="${AOM_DADOSD_APK:-$lane_root/fdroid/apks/com.tmendes.dadosd_4.apk}"
+  dadosd="${DENIZEN_DADOSD_APK:-$lane_root/fdroid/apks/com.tmendes.dadosd_4.apk}"
   if [[ ! -f "$dadosd" ]]; then
     mkdir -p "$(dirname "$dadosd")"
     curl -fsSL -o "$dadosd.part" "$DADOSD_URL" || die "could not fetch $DADOSD_URL"
@@ -407,7 +407,7 @@ click:60,373;wait:800;wsnap:$proof/webtest-2-after.png;quit"
   fi
   [[ "$(shasum -a 256 "$dadosd" | cut -d' ' -f1)" == "$DADOSD_SHA256" ]] \
     || die "$dadosd does not match F-Droid's published SHA-256"
-  "$OUT_DIR/bin/aom-compile" "$dadosd"
+  "$OUT_DIR/bin/denizen-compile" "$dadosd"
   run_scripted "$dadosd" "$work/dadosd-run.err" "wsnap:$proof/dadosd-1-before.png;\
 click:240,232;wait:200;wsnap:$proof/dadosd-2-generated.png;click:240,90;wait:200;\
 click:240,290;wait:400;wsnap:$proof/dadosd-3-about.png;key:back;wait:400;\
@@ -425,7 +425,7 @@ wsnap:$proof/dadosd-4-back.png;quit"
   idle_check "$dadosd" "DadosD"
 
   step "test: Mindful Attention Awareness Scale (unmodified F-Droid AppCompat APK): Toolbar, radio buttons, dialogs, Back"
-  mindful="${AOM_MINDFUL_APK:-$lane_root/fdroid/apks/biz.binarysolutions.mindfulscale_9.apk}"
+  mindful="${DENIZEN_MINDFUL_APK:-$lane_root/fdroid/apks/biz.binarysolutions.mindfulscale_9.apk}"
   if [[ ! -f "$mindful" ]]; then
     mkdir -p "$(dirname "$mindful")"
     curl -fsSL -o "$mindful.part" "$MINDFUL_URL" || die "could not fetch $MINDFUL_URL"
@@ -433,7 +433,7 @@ wsnap:$proof/dadosd-4-back.png;quit"
   fi
   [[ "$(shasum -a 256 "$mindful" | cut -d' ' -f1)" == "$MINDFUL_SHA256" ]] \
     || die "$mindful does not match F-Droid's published SHA-256"
-  "$OUT_DIR/bin/aom-compile" "$mindful"
+  "$OUT_DIR/bin/denizen-compile" "$mindful"
   mindful_data="$apps_dir/biz.binarysolutions.mindfulscale"
   # A fresh install opens on the intro; a finished test reopens on the score.
   rm -rf "$mindful_data"
@@ -469,7 +469,7 @@ key:back;wait:300;wsnap:$proof/mindful-6-back.png;key:back;wait:400;quit"
   idle_check "$mindful" "Mindful scale"
 
   step "test: BmiCalc (unmodified F-Droid AppCompat APK): Fragments, ConstraintLayout, CalendarView, Spinner, menu, Up"
-  bmicalc="${AOM_BMICALC_APK:-$lane_root/fdroid/apks/com.ei.bmicalc_1.apk}"
+  bmicalc="${DENIZEN_BMICALC_APK:-$lane_root/fdroid/apks/com.ei.bmicalc_1.apk}"
   if [[ ! -f "$bmicalc" ]]; then
     mkdir -p "$(dirname "$bmicalc")"
     curl -fsSL -o "$bmicalc.part" "$BMICALC_URL" || die "could not fetch $BMICALC_URL"
@@ -477,7 +477,7 @@ key:back;wait:300;wsnap:$proof/mindful-6-back.png;key:back;wait:400;quit"
   fi
   [[ "$(shasum -a 256 "$bmicalc" | cut -d' ' -f1)" == "$BMICALC_SHA256" ]] \
     || die "$bmicalc does not match F-Droid's published SHA-256"
-  "$OUT_DIR/bin/aom-compile" "$bmicalc"
+  "$OUT_DIR/bin/denizen-compile" "$bmicalc"
   rm -rf "$apps_dir/com.ei.bmicalc"
   ff_bmicalc=$(first_frame_median "$bmicalc")
   rm -rf "$apps_dir/com.ei.bmicalc"
@@ -508,7 +508,7 @@ key:back;wait:400;quit"
   expect_ahead_of_time "$bmicalc" "BmiCalc"
 
   step "test: Clean Timer (unmodified F-Droid AppCompat APK): RecyclerView, GestureDetector, swipe to remove, theme restart"
-  cleantimer="${AOM_CLEANTIMER_APK:-$lane_root/fdroid/apks/com.mzhang.cleantimer_2.apk}"
+  cleantimer="${DENIZEN_CLEANTIMER_APK:-$lane_root/fdroid/apks/com.mzhang.cleantimer_2.apk}"
   if [[ ! -f "$cleantimer" ]]; then
     mkdir -p "$(dirname "$cleantimer")"
     curl -fsSL -o "$cleantimer.part" "$CLEANTIMER_URL" || die "could not fetch $CLEANTIMER_URL"
@@ -516,7 +516,7 @@ key:back;wait:400;quit"
   fi
   [[ "$(shasum -a 256 "$cleantimer" | cut -d' ' -f1)" == "$CLEANTIMER_SHA256" ]] \
     || die "$cleantimer does not match F-Droid's published SHA-256"
-  "$OUT_DIR/bin/aom-compile" "$cleantimer"
+  "$OUT_DIR/bin/denizen-compile" "$cleantimer"
   rm -rf "$apps_dir/com.mzhang.cleantimer"
   ff_cleantimer=$(first_frame_median "$cleantimer")
   rm -rf "$apps_dir/com.mzhang.cleantimer"
@@ -573,28 +573,28 @@ fi
 
 if [[ "$RUN_TEST" == 1 ]]; then
   # The installed-app path, against a runtime copied elsewhere the way --install copies it
-  # (everything under the build dir: no ~/Applications, no ~/Library). `aom install` makes a
-  # .app whose executable execs aom-art on the APK, and compiles the APK with that copy.
-  step "test: aom install hello.apk with a relocated runtime -> .app, launched through its executable"
+  # (everything under the build dir: no ~/Applications, no ~/Library). `denizen install` makes a
+  # .app whose executable execs denizen-art on the APK, and compiles the APK with that copy.
+  step "test: denizen install hello.apk with a relocated runtime -> .app, launched through its executable"
   (cd "$here/.." && swift build -c release > "$work/swift-build.log" 2>&1) \
     || { cat "$work/swift-build.log"; die "swift build failed"; }
-  aom="$here/../.build/release/aom"
+  denizen="$here/../.build/release/denizen"
   installed="$work/installed runtime/art"  # a space, as in "Application Support"
   rm -rf "$work/installed runtime" "$work/Applications" "$work/apps"
   mkdir -p "$installed"
   rsync -a --delete "$OUT_DIR/bin" "$OUT_DIR/lib" "$installed/"
-  AOM_ART_ROOT="$installed" AOM_APPS_DIR="$work/apps" AOM_APPLICATIONS_DIR="$work/Applications" \
-    "$aom" install "$apk" > "$work/install.out" 2>&1 || { cat "$work/install.out"; die "aom install failed"; }
+  DENIZEN_ART_ROOT="$installed" DENIZEN_APPS_DIR="$work/apps" DENIZEN_APPLICATIONS_DIR="$work/Applications" \
+    "$denizen" install "$apk" > "$work/install.out" 2>&1 || { cat "$work/install.out"; die "denizen install failed"; }
   app_exe=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$work/Applications/Hello ART.app/Contents/Info.plist")
-  AOM_ART_OPTS="-verbose:oat" AOM_QUIT_AFTER_MS=500 "$work/Applications/Hello ART.app/Contents/MacOS/$app_exe" \
+  DENIZEN_ART_OPTS="-verbose:oat" DENIZEN_QUIT_AFTER_MS=500 "$work/Applications/Hello ART.app/Contents/MacOS/$app_exe" \
     > "$work/app-run.out" 2> "$work/app-run.err" || { cat "$work/app-run.err"; die "installed app failed"; }
-  grep -q "destroyed work.aom.hello.MainActivity" "$work/app-run.err" \
+  grep -q "destroyed work.denizen.hello.MainActivity" "$work/app-run.err" \
     || { cat "$work/app-run.err"; die "installed app did not run its lifecycle"; }
   echo "    $(cat "$work/install.out")"
-  [[ -s "$work/apps/work.aom.hello/oat/arm64/app.odex" ]] \
-    || die "aom install did not compile the app ahead of time"
+  [[ -s "$work/apps/work.denizen.hello/oat/arm64/app.odex" ]] \
+    || die "denizen install did not compile the app ahead of time"
   # The boot image records the boot jars under fixed names, so the copy must boot from it, and
-  # the app run from the odex aom install wrote, not fall back to interpreting the raw dex.
+  # the app run from the odex denizen install wrote, not fall back to interpreting the raw dex.
   ! grep -q "Could not create image space\|Failed to match oat boot class path" "$work/app-run.err" \
     || { grep "image space\|boot class path" "$work/app-run.err"; die "the relocated runtime did not boot from its boot image"; }
   grep -q "app.odex is kOatUpToDate with filter quicken" "$work/app-run.err" \
@@ -605,7 +605,7 @@ if [[ "$RUN_TEST" == 1 ]]; then
 fi
 
 if [[ "$INSTALL" == 1 ]]; then
-  dest="$HOME/Library/Application Support/apk-on-mac/art"
+  dest="$HOME/Library/Application Support/Denizen/art"
   step "install runtime -> $dest"
   mkdir -p "$dest"
   rsync -a --delete "$OUT_DIR/bin" "$OUT_DIR/lib" "$dest/"

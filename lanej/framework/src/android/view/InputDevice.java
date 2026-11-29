@@ -78,7 +78,7 @@ public final class InputDevice {
 
     public int getId() { return mId; }
     public String getName() { return mName; }
-    public String getDescriptor() { return "aom-" + mId; }
+    public String getDescriptor() { return "denizen-" + mId; }
     public int getSources() { return mSources; }
     public boolean supportsSource(int source) { return (mSources & source) == source; }
     public int getKeyboardType() { return mKeyboardType; }

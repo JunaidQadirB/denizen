@@ -1,0 +1,13 @@
+aom-art: main 21 ms after process start
+aom-art: appkit 116 ms after process start
+I/aom-art: setting boot class path to ~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/core-oj-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/core-libart-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/bouncycastle-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/okhttp-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/aom-framework.jar
+W/aom-art: DexFile /aom/art/core-oj-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/core-libart-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/bouncycastle-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/okhttp-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/aom-framework.jar is in boot class path but is not in a known location
+aom-art: runtime ready 244 ms after process start
+D/ViewUtils: Could not find method computeFitSystemWindows. Oh well.
+D/ViewUtils: Could not find method makeOptionalFitsSystemWindows. Oh well...
+I/ActivityThread: resumed com.mzhang.cleantimer.MainActivity
+aom-art: first frame 341 ms after process start (window 94162)

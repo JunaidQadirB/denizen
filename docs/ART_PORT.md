@@ -178,7 +178,7 @@ aliases, `sendfile` emulation, xattr/`mincore` signatures, `posix_fallocate`,
 `gettid`, and stand-in netlink/packet/capability/ucred types whose calls fail
 with `EAFNOSUPPORT`/`ENOSYS`); Linux-only `OsConstants` left at their
 placeholders; `SIGIO` for blocked-IO wakeups (Darwin has no real-time
-signals); `shims/include/aom_darwin_linux_compat.h` force-included into the
+signals); `shims/include/denizen_darwin_linux_compat.h` force-included into the
 OpenJDK natives.
 
 **Shims** (`art/shims/`): `liblog.c` (stderr logger), `dl_bio.c`
@@ -190,7 +190,7 @@ libart; the seam for a future ELF loader), `backtrace_stub.cc`,
 
 - **JIT**: not built. dex2oat and libart-compiler are built since J4 but compile no machine code (`quicken`: verified, quickened dex). Execution is the C++ switch interpreter.
 - **mterp** (the arm64 assembly interpreter): not ported; `mterp_stub_darwin.S` traps if reached.
-- **Boot image**: since J4, built by `lanej/build-j2.sh` for core-oj, core-libart and aom-framework (no compiled code). `dalvikvm64` from `art/build-macos.sh` alone still runs imageless.
+- **Boot image**: since J4, built by `lanej/build-j2.sh` for core-oj, core-libart and denizen-framework (no compiled code). `dalvikvm64` from `art/build-macos.sh` alone still runs imageless.
 - **Jars**: only core-oj and core-libart. No Conscrypt/wolfSSL (TLS), Bouncy Castle, OkHttp, Apache HTTP/XML, JUnit.
 - **libbacktrace/libunwind, libcutils, adbd**: not built. libandroidfw (with the libutils pieces it needs) is built since J2; patch 0003 adds two calls to its C API, `ResXMLParser_getText` and `AssetManager_openNonAssetCookie` (J3: open a file in the APK a resource value came from).
 
@@ -255,7 +255,7 @@ copyright headers and add it to a NOTICE.
 
 Done in J2 and J3; see [LANE_J.md](LANE_J.md). The plan as written before J2:
 
-1. **Embed ART in the aom host.** Call `JNI_CreateJavaVM` from the host process instead of `dalvikvm64`, with the APK's `classes*.dex` on the class path (ART reads dex from the APK zip directly).
+1. **Embed ART in the Denizen host.** Call `JNI_CreateJavaVM` from the host process instead of `dalvikvm64`, with the APK's `classes*.dex` on the class path (ART reads dex from the APK zip directly).
 2. **Build libandroidfw** (also in art_standalone) for macOS, to read `resources.arsc`, binary XML layouts and the manifest.
 3. **A minimal framework jar**: `Context`, `Activity`, `View`/`ViewGroup`, `TextView`, `Canvas`, `Paint`, compiled against core-oj/core-libart, with natives that draw through Core Graphics/Core Text first and the lane F Metal layer later.
 4. **A launcher**: parse the manifest, construct `Application` and the main `Activity`, run `onCreate` → `setContentView` → measure/layout/draw on a looper thread.

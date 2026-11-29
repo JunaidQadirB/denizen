@@ -1,0 +1,104 @@
+{
+  "rival": "macapk",
+  "app": "mindful",
+  "run": "warmup",
+  "user_idle_wait": {
+    "hid_idle_s": 85.76840325,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 76.87,
+    "waited_s": 2.4,
+    "load1": 4.59,
+    "load5": 4.29
+  },
+  "command": [
+    "/Applications/Mindful-Attention-Awareness-Scale.app/Contents/MacOS/Mindful-Attention-Awareness-Scale"
+  ],
+  "watch": {
+    "captures": 84,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 216,
+    "final_window": {
+      "h": 1129,
+      "owner": "Mindful Attention Awareness Sca",
+      "pid": 73091,
+      "w": 1800,
+      "wid": 91882
+    },
+    "first_content_ms": 249.4659423828125,
+    "first_window": {
+      "h": 1129,
+      "owner": "Mindful Attention Awareness Sca",
+      "pid": 73091,
+      "w": 1800,
+      "wid": 91882
+    },
+    "first_window_ms": 247.01595306396484,
+    "png_ok": true,
+    "visually_complete_ms": 1743.0229187011719
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 11,
+      "footprint": 2474416,
+      "resident": 10452992,
+      "nproc": 1
+    },
+    {
+      "t_ms": 527,
+      "footprint": 239551832,
+      "resident": 311312384,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1043,
+      "footprint": 264619736,
+      "resident": 377389056,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1557,
+      "footprint": 303073104,
+      "resident": 433864704,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2075,
+      "footprint": 403998616,
+      "resident": 534872064,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2590,
+      "footprint": 404244376,
+      "resident": 535461888,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3105,
+      "footprint": 404965272,
+      "resident": 536182784,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3619,
+      "footprint": 405243800,
+      "resident": 536461312,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4133,
+      "footprint": 405555096,
+      "resident": 536772608,
+      "nproc": 1
+    }
+  ],
+  "hid_idle_s_at_end": 4.947094,
+  "user_input_during_run": true,
+  "peak_footprint_sampled": 405555096,
+  "peak_resident_sampled": 536772608,
+  "max_nproc": 1
+}

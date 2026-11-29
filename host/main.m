@@ -1,18 +1,18 @@
-// aom-host: runs a Flutter APK's Dart AOT snapshot (libapp.so) on macOS
+// denizen-host: runs a Flutter APK's Dart AOT snapshot (libapp.so) on macOS
 // through the bare Flutter embedder API. No Java, no Android framework.
 //
-//   aom-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat>
+//   denizen-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat>
 //            --data <app data dir> [--title <name>] [--quit-after-first-frame]
 #import <AppKit/AppKit.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/QuartzCore.h>
 #import <stdatomic.h>
 
-#import "AOMCamera.h"
-#import "AOMVideo.h"
-#import "AOMChannels.h"
-#import "AOMCodec.h"
-#import "AOMKeys.h"
+#import "DZCamera.h"
+#import "DZVideo.h"
+#import "DZChannels.h"
+#import "DZCodec.h"
+#import "DZKeys.h"
 #import <FlutterEmbedder/FlutterEmbedder.h>
 
 static CFTimeInterval gStart;
@@ -20,15 +20,15 @@ static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000
 
 #pragma mark - view
 
-@interface AOMHostView : NSView <NSTextInputClient>
+@interface DZHostView : NSView <NSTextInputClient>
 @property(nonatomic) FLUTTER_API_SYMBOL(FlutterEngine) engine;
-@property(nonatomic, weak) AOMChannels* channels;
+@property(nonatomic, weak) DZChannels* channels;
 @property(nonatomic, readonly) CAMetalLayer* metalLayer;
 - (void)sendMetrics;
 - (void)keyNotHandled:(NSEvent*)event;
 @end
 
-@implementation AOMHostView {
+@implementation DZHostView {
   BOOL _touchDown;
   BOOL _panning;
   double _panX, _panY, _zoom;
@@ -227,7 +227,7 @@ static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000
 // Mouse back button (button 3) = Android Back.
 - (void)otherMouseDown:(NSEvent*)event {
   if (event.buttonNumber == 3) {
-    [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+    [_channels send:@"flutter/navigation" data:[DZMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
   }
 }
 
@@ -237,13 +237,13 @@ static double sinceStartMs(void) { return (CACurrentMediaTime() - gStart) * 1000
 // Keys it doesn't handle go to the macOS input system, which drives the
 // focused text field through NSTextInputClient (IMEs, accents, emoji).
 typedef struct {
-  __unsafe_unretained AOMHostView* view;
+  __unsafe_unretained DZHostView* view;
   NSEvent* __unsafe_unretained event;
 } PendingKey;
 
 static void onKeyHandled(bool handled, void* user_data) {
   NSArray* pair = CFBridgingRelease(user_data);
-  AOMHostView* view = pair[0];
+  DZHostView* view = pair[0];
   NSEvent* event = pair[1];
   if (!handled) dispatch_async(dispatch_get_main_queue(), ^{ [view keyNotHandled:event]; });
 }
@@ -252,7 +252,7 @@ static void onKeyHandled(bool handled, void* user_data) {
   if (!_engine) return;
   FlutterKeyEvent k;
   char character[8];
-  if (!AOMKeyEventFromNSEvent(event, &k, character)) return;
+  if (!DZKeyEventFromNSEvent(event, &k, character)) return;
   void* ud = (void*)CFBridgingRetain(@[ self, event ]);
   if (FlutterEngineSendKeyEvent(_engine, &k, onKeyHandled, ud) != kSuccess) {
     CFBridgingRelease(ud);
@@ -262,14 +262,14 @@ static void onKeyHandled(bool handled, void* user_data) {
 
 - (void)keyNotHandled:(NSEvent*)event {
   if (event.type != NSEventTypeKeyDown) return;
-  AOMTextInput* ti = _channels.textInput;
+  DZTextInput* ti = _channels.textInput;
   if ([ti handleKeyDown:event]) return;
   if (ti.active) {
     [self interpretKeyEvents:@[ event ]];
     return;
   }
   if (event.keyCode == 53) {  // Escape = Android Back
-    [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+    [_channels send:@"flutter/navigation" data:[DZMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
   }
 }
 
@@ -284,7 +284,7 @@ static void onKeyHandled(bool handled, void* user_data) {
 - (void)paste:(id)sender { [_channels.textInput performEditAction:@"paste"]; }
 - (void)selectAll:(id)sender { [_channels.textInput performEditAction:@"selectAll"]; }
 - (void)goBack:(id)sender {
-  [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+  [_channels send:@"flutter/navigation" data:[DZMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
 }
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
   SEL a = item.action;
@@ -328,7 +328,7 @@ static void onKeyHandled(bool handled, void* user_data) {
 
 - (void)doCommandBySelector:(SEL)selector {
   if (![_channels.textInput doCommand:selector] && selector == @selector(cancelOperation:)) {
-    [_channels send:@"flutter/navigation" data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+    [_channels send:@"flutter/navigation" data:[DZMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
   }
 }
 @end
@@ -336,8 +336,8 @@ static void onKeyHandled(bool handled, void* user_data) {
 #pragma mark - engine glue (C callbacks)
 
 typedef struct {
-  __unsafe_unretained AOMHostView* view;
-  __unsafe_unretained AOMChannels* channels;
+  __unsafe_unretained DZHostView* view;
+  __unsafe_unretained DZChannels* channels;
   id<MTLCommandQueue> __unsafe_unretained queue;
   BOOL quitAfterFirstFrame;
   BOOL firstFramePresented;
@@ -353,7 +353,7 @@ static _Atomic intptr_t gPendingBaton;
 static _Atomic bool gLinkTicking;  // until the link runs, answer vsync at once
 static void onVsync(void* user_data, intptr_t baton) {
   static int n;
-  if (++n == 1) fprintf(stderr, "[aom] vsync: first request at %.0f ms\n", sinceStartMs());
+  if (++n == 1) fprintf(stderr, "[denizen] vsync: first request at %.0f ms\n", sinceStartMs());
   atomic_store(&gPendingBaton, baton);
   // Covered or hidden windows get no display-link ticks; answer by timer
   // after 20 ms so the app keeps drawing (like Android in the background).
@@ -397,7 +397,7 @@ static void runTestInput(void) {
   for (NSString* raw in steps) {
     NSString* step = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-      fprintf(stderr, "[aom] test input: %s\n", step.UTF8String);
+      fprintf(stderr, "[denizen] test input: %s\n", step.UTF8String);
       if ([step hasPrefix:@"keys:"] || [step isEqualToString:@"backspace"]) {
         // Real NSEvents through the full keyboard path.
         NSString* text = [step isEqualToString:@"backspace"] ? @"\x7f" : [step substringFromIndex:5];
@@ -465,7 +465,7 @@ static void runTestInput(void) {
       }
       if ([step isEqualToString:@"esc"]) {
         [gHost.channels send:@"flutter/navigation"
-                        data:[AOMMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
+                        data:[DZMethodCodec encodeJSONCallMethod:@"popRoute" arguments:nil]];
         return;
       }
       NSArray* ends = [step componentsSeparatedByString:@">"];
@@ -516,7 +516,7 @@ static bool presentDrawable(void* user_data, const FlutterMetalTexture* texture)
   if (!gHost.firstFramePresented) {
     gHost.firstFramePresented = YES;
     double ms = sinceStartMs();
-    fprintf(stderr, "[aom] first frame presented at %.0f ms\n", ms);
+    fprintf(stderr, "[denizen] first frame presented at %.0f ms\n", ms);
     if (gTestScript.length) dispatch_async(dispatch_get_main_queue(), ^{ runTestInput(); });
     if (gHost.quitAfterFirstFrame) {
       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -529,7 +529,7 @@ static bool presentDrawable(void* user_data, const FlutterMetalTexture* texture)
 
 static bool externalTextureFrame(void* user_data, int64_t texture_id, size_t width, size_t height,
                                  FlutterMetalExternalTexture* out) {
-  return [AOMTextures copyFrameForTexture:texture_id width:width height:height to:out];
+  return [DZTextures copyFrameForTexture:texture_id width:width height:height to:out];
 }
 
 static bool runsOnMain(void* user_data) { return NSThread.isMainThread; }
@@ -552,17 +552,17 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 
 #pragma mark - app
 
-@interface AOMAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
+@interface DZAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property(nonatomic, strong) NSDictionary<NSString*, NSString*>* options;
 @property(nonatomic, strong) NSWindow* window;
-@property(nonatomic, strong) AOMHostView* view;
-@property(nonatomic, strong) AOMChannels* channels;
+@property(nonatomic, strong) DZHostView* view;
+@property(nonatomic, strong) DZChannels* channels;
 @property(nonatomic, strong) id<MTLDevice> device;
 @property(nonatomic, strong) id<MTLCommandQueue> queue;
 @property(nonatomic, copy) NSString* lifecycle;
 @end
 
-@implementation AOMAppDelegate
+@implementation DZAppDelegate
 
 - (void)applicationDidFinishLaunching:(NSNotification*)note {
   NSDictionary* o = self.options;
@@ -575,15 +575,15 @@ static void onLog(const char* tag, const char* message, void* user_data) {
                                                   NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                           backing:NSBackingStoreBuffered
                                             defer:NO];
-  _window.title = o[@"title"] ?: @"aom";
+  _window.title = o[@"title"] ?: @"Denizen";
   _window.delegate = self;
   _window.minSize = NSMakeSize(320, 480);
   [_window center];
   [self buildMenu];
-  _view = [[AOMHostView alloc] initWithFrame:frame device:_device];
+  _view = [[DZHostView alloc] initWithFrame:frame device:_device];
   _window.contentView = _view;
 
-  _channels = [[AOMChannels alloc] initWithDataDir:o[@"data"]];
+  _channels = [[DZChannels alloc] initWithDataDir:o[@"data"]];
   _channels.window = _window;
   _channels.appInfo = o;
   _channels.assetsDir = o[@"assets"];
@@ -612,10 +612,10 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   FlutterEngineAOTData aot = NULL;
   FlutterEngineResult r = FlutterEngineCreateAOTData(&source, &aot);
   if (r != kSuccess) {
-    fprintf(stderr, "[aom] could not load the Dart snapshot %s (error %d)\n", source.elf_path, r);
+    fprintf(stderr, "[denizen] could not load the Dart snapshot %s (error %d)\n", source.elf_path, r);
     return NO;
   }
-  fprintf(stderr, "[aom] snapshot loaded at %.0f ms\n", sinceStartMs());
+  fprintf(stderr, "[denizen] snapshot loaded at %.0f ms\n", sinceStartMs());
 
   FlutterRendererConfig renderer = {.type = kMetal};
   renderer.metal.struct_size = sizeof(FlutterMetalRendererConfig);
@@ -640,7 +640,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 
   // --impeller opts into Impeller (Metal). Off by default: Android builds
   // ship shaders without Metal variants, which Skia doesn't need.
-  static const char* argv[] = {"aom-host", "--enable-impeller"};
+  static const char* argv[] = {"denizen-host", "--enable-impeller"};
   int argc = o[@"impeller"] ? 2 : 1;
   FlutterProjectArgs args = {
       .struct_size = sizeof(FlutterProjectArgs),
@@ -658,12 +658,12 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 
   r = FlutterEngineRun(FLUTTER_ENGINE_VERSION, &renderer, &args, NULL, &gEngine);
   if (r != kSuccess) {
-    fprintf(stderr, "[aom] FlutterEngineRun failed (error %d)\n", r);
+    fprintf(stderr, "[denizen] FlutterEngineRun failed (error %d)\n", r);
     return NO;
   }
-  fprintf(stderr, "[aom] engine running at %.0f ms\n", sinceStartMs());
+  fprintf(stderr, "[denizen] engine running at %.0f ms\n", sinceStartMs());
   _view.engine = gEngine;
-  [[AOMCamera shared] attachEngine:gEngine device:_device];
+  [[DZCamera shared] attachEngine:gEngine device:_device];
   [self startVsync];
   _channels.engine = gEngine;
   [self sendLocale];
@@ -686,13 +686,13 @@ static void onLog(const char* tag, const char* message, void* user_data) {
       .refresh_rate = (double)(screen.maximumFramesPerSecond ?: 60),
   };
   FlutterEngineNotifyDisplayUpdate(gEngine, kFlutterEngineDisplaysUpdateTypeStartup, &display, 1);
-  fprintf(stderr, "[aom] vsync: display link, %ld Hz screen\n", (long)screen.maximumFramesPerSecond);
+  fprintf(stderr, "[denizen] vsync: display link, %ld Hz screen\n", (long)screen.maximumFramesPerSecond);
 }
 
 - (void)tick:(CADisplayLink*)link {
   atomic_store(&gLinkTicking, true);
   static int ticks;
-  if (++ticks == 1) fprintf(stderr, "[aom] vsync: first tick at %.0f ms (pending=%d)\n", sinceStartMs(), atomic_load(&gPendingBaton) != 0);
+  if (++ticks == 1) fprintf(stderr, "[denizen] vsync: first tick at %.0f ms (pending=%d)\n", sinceStartMs(), atomic_load(&gPendingBaton) != 0);
   intptr_t baton = atomic_exchange(&gPendingBaton, 0);
   if (!baton) return;
   // CADisplayLink times are on CACurrentMediaTime's clock (mach, excludes
@@ -751,7 +751,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 - (void)sendLifecycle:(NSString*)state {
   if (!gEngine || [state isEqualToString:_lifecycle]) return;
   _lifecycle = state;
-  fprintf(stderr, "[aom] lifecycle: %s\n", state.UTF8String);
+  fprintf(stderr, "[denizen] lifecycle: %s\n", state.UTF8String);
   [_channels send:@"flutter/lifecycle" data:[state dataUsingEncoding:NSUTF8StringEncoding]];
 }
 
@@ -779,7 +779,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 // Each app remembers its window size and position (in its data folder).
 - (NSString*)frameFile {
   NSString* data = self.options[@"data"];
-  return data ? [data stringByAppendingPathComponent:@".aom-window"] : nil;
+  return data ? [data stringByAppendingPathComponent:@".denizen-window"] : nil;
 }
 
 - (void)saveWindowFrame {
@@ -866,10 +866,10 @@ static NSDictionary* parseOptions(int argc, const char* argv[]) {
   return o;
 }
 
-// Inside an installed .app, options come from Contents/Resources/aom.json
+// Inside an installed .app, options come from Contents/Resources/denizen.json
 // (keys as on the command line, without the dashes).
 static NSDictionary* bundleOptions(void) {
-  NSString* path = [NSBundle.mainBundle pathForResource:@"aom" ofType:@"json"];
+  NSString* path = [NSBundle.mainBundle pathForResource:@"denizen" ofType:@"json"];
   if (!path) return nil;
   NSData* data = [NSData dataWithContentsOfFile:path];
   id obj = data ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
@@ -884,9 +884,9 @@ int main(int argc, const char* argv[]) {
     if (fromBundle) [o addEntriesFromDictionary:bundleOptions() ?: @{}];
 
     // Installed .app launched from Finder/Dock: log to
-    // ~/Library/Logs/apk-on-mac/<package>.log, keeping the previous run.
-    if (fromBundle && !isatty(STDERR_FILENO) && !getenv("AOM_REEXEC")) {
-      NSString* dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/apk-on-mac"];
+    // ~/Library/Logs/Denizen/<package>.log, keeping the previous run.
+    if (fromBundle && !isatty(STDERR_FILENO) && !getenv("DENIZEN_REEXEC")) {
+      NSString* dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Logs/Denizen"];
       [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
       NSString* log = [dir stringByAppendingPathComponent:[NSString stringWithFormat:@"%@.log", o[@"package"] ?: @"app"]];
       NSString* old = [log stringByAppendingString:@".1"];
@@ -897,19 +897,19 @@ int main(int argc, const char* argv[]) {
       setvbuf(stderr, NULL, _IOLBF, 0);
     }
 
-    // aomjni (fake JVM for jnigen plugins) reads these.
-    if (o[@"data"]) setenv("AOM_DATA_DIR", [o[@"data"] fileSystemRepresentation], 1);
-    if (o[@"package"]) setenv("AOM_PACKAGE", [o[@"package"] UTF8String], 1);
+    // denizenjni (fake JVM for jnigen plugins) reads these.
+    if (o[@"data"]) setenv("DENIZEN_DATA_DIR", [o[@"data"] fileSystemRepresentation], 1);
+    if (o[@"package"]) setenv("DENIZEN_PACKAGE", [o[@"package"] UTF8String], 1);
 
     // Native-library substitutes are found by dyld through
     // DYLD_LIBRARY_PATH, which only takes effect at process start: set it
     // and re-exec ourselves once.
     NSString* native = o[@"native"];
-    if (native.length && !getenv("AOM_REEXEC")) {
+    if (native.length && !getenv("DENIZEN_REEXEC")) {
       setenv("DYLD_LIBRARY_PATH", native.UTF8String, 1);
-      setenv("AOM_REEXEC", "1", 1);
+      setenv("DENIZEN_REEXEC", "1", 1);
       execv(NSProcessInfo.processInfo.arguments.firstObject.fileSystemRepresentation ?: argv[0], (char* const*)argv);
-      perror("[aom] re-exec failed; continuing without substitutes");
+      perror("[denizen] re-exec failed; continuing without substitutes");
     }
     if (o[@"icon"]) {
       NSImage* icon = [[NSImage alloc] initWithContentsOfFile:o[@"icon"]];
@@ -918,7 +918,7 @@ int main(int argc, const char* argv[]) {
 
     for (NSString* k in @[ @"aot", @"assets", @"icu", @"data" ]) {
       if (!o[k]) {
-        fprintf(stderr, "usage: aom-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat> --data <dir> [--title <name>]\n");
+        fprintf(stderr, "usage: denizen-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat> --data <dir> [--title <name>]\n");
         return 2;
       }
     }
@@ -934,7 +934,7 @@ int main(int argc, const char* argv[]) {
       dispatch_resume(sigSources[i]);
     }
     app.activationPolicy = NSApplicationActivationPolicyRegular;
-    AOMAppDelegate* delegate = [AOMAppDelegate new];
+    DZAppDelegate* delegate = [DZAppDelegate new];
     delegate.options = o;
     app.delegate = delegate;
     [app run];

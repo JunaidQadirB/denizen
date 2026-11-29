@@ -1,10 +1,16 @@
-# apk-on-mac
+# Denizen
 
-Run Android Flutter apps (APKs) as native macOS apps on Apple Silicon. No
-emulator, no VM, no Java.
+*Android apps, living on your Mac as locals.*
+
+Denizen runs Android apps (APKs) as real native macOS apps on Apple
+Silicon. No emulator, no VM, no Android underneath. Like Wine, it answers
+what an app expects from its home platform with the Mac's own frameworks,
+so each app gets its own icon, Dock entry, menu bar and Spotlight entry.
+
+## How it works
 
 A Flutter APK's real program is the compiled Dart code in
-`lib/arm64-v8a/libapp.so`. `aom` loads that code into a Flutter engine
+`lib/arm64-v8a/libapp.so`. Denizen loads that code into a Flutter engine
 built for macOS. A small native host answers what the app expects from
 Android: plugins, permissions, camera, files, keyboard, lifecycle. To you
 it's a normal Mac app with its own icon, Dock entry, menu bar and Spotlight
@@ -12,21 +18,22 @@ entry.
 
 **Status:** Flutter apps (lane F) work, including your own Note A Spend
 release APK and real open-source apps (see [docs/COMPAT.md](docs/COMPAT.md)).
-Java/Kotlin apps (lane J) are planned in [docs/LANE_J.md](docs/LANE_J.md).
+Java/Kotlin apps (lane J) are in progress, running Android's own runtime
+(ART) natively on macOS; see [docs/LANE_J.md](docs/LANE_J.md).
 
 ## Use
 
 ```sh
-aom setup             # once: APK Installer.app, then double-click any .apk
-aom install app.apk   # or from the terminal: ~/Applications/<Name>.app
-aom run app.apk       # run without installing
-aom list              # installed apps
-aom upgrade           # refresh installed apps after updating aom
-aom probe app.apk     # what's inside: lane, Flutter version, native libs, plugins
+denizen setup             # once: APK Installer.app, then double-click any .apk
+denizen install app.apk   # or from the terminal: ~/Applications/<Name>.app
+denizen run app.apk       # run without installing
+denizen list              # installed apps
+denizen upgrade           # refresh installed apps after updating denizen
+denizen probe app.apk     # what's inside: lane, Flutter version, native libs, plugins
 ```
 
-Logs from installed apps go to `~/Library/Logs/apk-on-mac/<package>.log`.
-App data lives in `~/Library/Application Support/apk-on-mac/apps/<package>/data`.
+Logs from installed apps go to `~/Library/Logs/Denizen/<package>.log`.
+App data lives in `~/Library/Application Support/Denizen/apps/<package>/data`.
 
 ## What works
 
@@ -38,7 +45,7 @@ App data lives in `~/Library/Application Support/apk-on-mac/apps/<package>/data`
 | Keyboard | Hardware keys to Flutter first, then the macOS input system: IMEs, accents, emoji picker, Cmd-C/V/X/A |
 | Mac app | Menu bar (Quit, Hide, Edit, Go Back, Window), Dock icon from the APK, remembered window frame, light/dark mode, Android lifecycle events, clean quit |
 | Plugins | shared_preferences, path_provider, sqflite, flutter_secure_storage, package_info, device_info, connectivity, url_launcher, share, file_picker, image_picker, camera (preview + photo), video_player, geolocator, local notifications, permission_handler |
-| Modern plugins | jnigen / pigeon "native interop" plugins that call Android Java over JNI run on **aomjni**, a fake JVM with the Java and Android classes they use |
+| Modern plugins | jnigen / pigeon "native interop" plugins that call Android Java over JNI run on **denizenjni**, a fake JVM with the Java and Android classes they use |
 | Native libraries | Substituted with macOS builds by name (TFLite, llama.cpp); Dart native assets are remapped to macOS |
 | Permissions | Real macOS prompts for camera, mic, location, contacts, photos, calendar, notifications |
 
@@ -47,7 +54,7 @@ App data lives in `~/Library/Application Support/apk-on-mac/apps/<package>/data`
 - **Java/Kotlin apps.** Lane J runs a simple Activity (layouts, TextView, LinearLayout) on ART in a Mac window ([docs/LANE_J.md](docs/LANE_J.md)); no input, themes or most of `android.*` yet.
 - **Platform views:** WebView, Google Maps and other embedded native views.
 - **Google Play Services:** Firebase Auth/Messaging, Play Billing, Maps SDK.
-- **Other Flutter versions** need their own engine build (`engine/build-for.sh <rev>`, about an hour each). `aom probe` shows the revision an APK needs. Built so far: Flutter 3.50 (`371f772`).
+- **Other Flutter versions** need their own engine build (`engine/build-for.sh <rev>`, about an hour each). `denizen probe` shows the revision an APK needs. Built so far: Flutter 3.50 (`371f772`).
 - Plugins with no stand-in fail the way a missing plugin does. Most apps cope; some, like Wonderous before its display-mode plugin was added, don't.
 
 ## Build from source
@@ -59,17 +66,17 @@ volume with ~20 GB for the engine checkout.
 ```sh
 engine/build.sh /Volumes/aom/flutter                                 # patched FlutterEmbedder.framework (once per Flutter version)
 host/build.sh /Volumes/aom/flutter/engine/src/out/mac_release_arm64_aom  # host + runtime staging
-jni/build.sh                                                         # libdartjni on aomjni (fake JVM)
-swift build -c release                                               # the aom CLI
+jni/build.sh                                                         # libdartjni on denizenjni (fake JVM)
+swift build -c release                                               # the denizen CLI
 ```
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `Sources/` | `aom` CLI (Swift): probe, run, install, upgrade, setup; shader proving; library substitution |
-| `host/` | `aom-host` (Obj-C): window, Metal, vsync, input, keyboard/IME, lifecycle, menu, and the plugin stand-ins |
-| `jni/` | aomjni: a JavaVM/JNIEnv with no Java behind it, plus Android-ABI vararg shims |
+| `Sources/` | `denizen` CLI (Swift): probe, run, install, upgrade, setup; shader proving; library substitution |
+| `host/` | `denizen-host` (Obj-C): window, Metal, vsync, input, keyboard/IME, lifecycle, menu, and the plugin stand-ins |
+| `jni/` | denizenjni: a JavaVM/JNIEnv with no Java behind it, plus Android-ABI vararg shims |
 | `engine/` | Engine build scripts and the two Dart VM patches |
 | `tests/e2e.sh` | Launch an APK, play scripted input, screenshot (isolated test data) |
 | `docs/` | Architecture, compatibility log, benchmarks, CameraX wire spec, lane J plan, overnight log |
@@ -78,7 +85,7 @@ swift build -c release                                               # the aom C
 
 ```sh
 swift test
-clang -fobjc-arc -Ihost host/AOMCodec.m host/tests/codec_test.m -framework Foundation -o /tmp/codec_test && /tmp/codec_test
+clang -fobjc-arc -Ihost host/DZCodec.m host/tests/codec_test.m -framework Foundation -o /tmp/codec_test && /tmp/codec_test
 tests/e2e.sh app.apk "wait;28,28;keys:Milk 220;enter" out.png   # taps, drags, keys, IME, trackpad pan
 ```
 

@@ -1,7 +1,7 @@
 package android.webkit;
 
 /**
- * @hide Opens the native side of android.webkit (libaom-webkit.dylib, which links WebKit) the
+ * @hide Opens the native side of android.webkit (libdenizen-webkit.dylib, which links WebKit) the
  * first time an app uses WebView or CookieManager, so apps without a WebView never load WebKit.
  */
 final class WebKitLoader {

@@ -39,7 +39,7 @@ narrower (below). Our strongest pitch is measured footprint and speed; see
 
 ## Strongest defensible claim
 
-> As far as we can find, apk-on-mac is the first to run an unmodified
+> As far as we can find, Denizen is the first to run an unmodified
 > Android-built Flutter release snapshot (`libapp.so`) on a macOS-built
 > Flutter engine through the embedder API, instead of running Android's own
 > `libflutter.so` under a Bionic shim as Mac.apk does, and the first to

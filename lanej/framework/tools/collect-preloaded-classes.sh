@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Regenerate lanej/framework/preloaded-classes: run the four test apps' scripted
 # flows with -verbose:class and keep the core-library classes they load
-# (aom-framework classes are always added by the build, so they are left out).
+# (denizen-framework classes are always added by the build, so they are left out).
 #
 #   lanej/framework/tools/collect-preloaded-classes.sh <out-macos> <hello.apk> <dadosd.apk> <mindful.apk> <bmicalc.apk>
 set -euo pipefail
@@ -11,8 +11,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 data="$(mktemp -d)"
 trap 'rm -rf "$data"' EXIT
 run() {
-  AOM_ART_OPTS="-verbose:class" AOM_APPS_DIR="$data" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 \
-    AOM_SCRIPT="$2" "$out/bin/aom-art" "$1" 2>&1 | grep "Loaded class" || true
+  DENIZEN_ART_OPTS="-verbose:class" DENIZEN_APPS_DIR="$data" DENIZEN_TEST_PASTEBOARD=1 DENIZEN_TEST_NO_OPEN_URL=1 \
+    DENIZEN_SCRIPT="$2" "$out/bin/denizen-art" "$1" 2>&1 | grep "Loaded class" || true
 }
 answers=""
 for q in $(seq 1 15); do

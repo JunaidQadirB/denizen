@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""aom side of the benchmark.
+"""denizen side of the benchmark.
 
 For every APK, N times each:
-  cold  fresh app folder (AOM_APPS_DIR/<pkg> wiped): unpack + launch, until "first frame presented"
+  cold  fresh app folder (DENIZEN_APPS_DIR/<pkg> wiped): unpack + launch, until "first frame presented"
   warm  app folder already unpacked: launch, first frame, 10 s idle, then memory and 5 s CPU, then SIGTERM
 Output: <out>/aom/<label>/{cold,warm}-<n>.{json,log}
 """
@@ -23,10 +23,10 @@ FIRST_FRAME = "first frame presented at"
 
 
 def safe_apps_dir() -> Path:
-    d = Path(C.AOM_APPS_DIR).resolve()
-    real = (C.AOM_SUPPORT / "apps").resolve()
+    d = Path(C.DENIZEN_APPS_DIR).resolve()
+    real = (C.DENIZEN_SUPPORT / "apps").resolve()
     if d == real or real in d.parents or d == Path.home():
-        raise SystemExit(f"refusing to use {d} as AOM_APPS_DIR: that is where real installed apps keep data")
+        raise SystemExit(f"refusing to use {d} as DENIZEN_APPS_DIR: that is where real installed apps keep data")
     return d
 
 
@@ -37,13 +37,13 @@ def run_once(label, apk, pkg, kind, idx, out_dir, apps_dir, idle_s=10, cpu_windo
         if target.exists():
             shutil.rmtree(target)
 
-    env = dict(os.environ, AOM_APPS_DIR=str(apps_dir))
+    env = dict(os.environ, DENIZEN_APPS_DIR=str(apps_dir))
     log_path = out_dir / f"{kind}-{idx}.log"
     lines, marks = [], {}
     lock = threading.Lock()
 
     t0 = time.perf_counter()
-    p = subprocess.Popen([C.AOM_BIN, "run", apk], env=env, stdout=subprocess.DEVNULL,
+    p = subprocess.Popen([C.DENIZEN_BIN, "run", apk], env=env, stdout=subprocess.DEVNULL,
                          stderr=subprocess.PIPE, text=True, bufsize=1)
 
     def reader():
@@ -125,13 +125,13 @@ def main():
 
     apps_dir = safe_apps_dir()
     apps_dir.mkdir(parents=True, exist_ok=True)
-    out = Path(a.out) / "aom"
-    if not os.path.exists(C.AOM_BIN):
-        raise SystemExit(f"aom binary not found: {C.AOM_BIN} (swift build -c release)")
+    out = Path(a.out) / "denizen"
+    if not os.path.exists(C.DENIZEN_BIN):
+        raise SystemExit(f"denizen binary not found: {C.DENIZEN_BIN} (swift build -c release)")
 
-    already = C.sh(["pgrep", "-f", "aom-host --aot"])[1].split()
+    already = C.sh(["pgrep", "-f", "denizen-host --aot"])[1].split()
     if already:
-        print(f"[aom] note: {len(already)} other aom-host process(es) already running; they are left alone: {already}")
+        print(f"[denizen] note: {len(already)} other denizen-host process(es) already running; they are left alone: {already}")
 
     apks = C.available_apks()
     for label, apk in apks.items():
@@ -140,7 +140,7 @@ def main():
         pkg, _ = C.apk_identity(apk)
         d = out / label
         d.mkdir(parents=True, exist_ok=True)
-        print(f"[aom] {label} ({pkg})")
+        print(f"[denizen] {label} ({pkg})")
         C.write_json(d / "meta.json", {"label": label, "apk": apk, "package": pkg, "apk_bytes": os.path.getsize(apk)})
         for i in range(1, a.runs + 1):
             r = run_once(label, apk, pkg, "cold", i, d, apps_dir, measure=False)

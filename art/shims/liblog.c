@@ -7,7 +7,7 @@
 // modules in this build call, with the same signatures as the headers in
 // system/core/include.
 //
-// Lines below ANDROID_LOG_INFO are dropped unless AOM_LOG_VERBOSE=1.
+// Lines below ANDROID_LOG_INFO are dropped unless DENIZEN_LOG_VERBOSE=1.
 #include <android/log.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -20,7 +20,7 @@ static const char kPriorityChar[] = {'?', '?', 'V', 'D', 'I', 'W', 'E', 'F', 'S'
 static int min_priority(void) {
   static int cached = -1;
   if (cached < 0) {
-    const char *v = getenv("AOM_LOG_VERBOSE");
+    const char *v = getenv("DENIZEN_LOG_VERBOSE");
     cached = (v != NULL && v[0] == '1') ? ANDROID_LOG_VERBOSE : ANDROID_LOG_INFO;
   }
   return cached;

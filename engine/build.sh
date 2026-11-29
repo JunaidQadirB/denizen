@@ -1,12 +1,12 @@
 #!/bin/bash
-# Build the apk-on-mac Flutter engine: FlutterEmbedder.framework for
+# Build the Denizen Flutter engine: FlutterEmbedder.framework for
 # macOS arm64, release mode, compressed pointers, accepting Android AOT
 # snapshots.
 #
 #   engine/build.sh [engine-root]      default /Volumes/aom/flutter
 #
 # The engine tree must already be synced (gclient sync) at the revision
-# the target APK was built with; `aom probe` prints it.
+# the target APK was built with; `denizen probe` prints it.
 set -euo pipefail
 
 ROOT=${1:-/Volumes/aom/flutter}
@@ -39,5 +39,5 @@ python3 flutter/tools/gn \
 OUTDIR=$SRC/out/$OUT
 grep -q 'dart_use_compressed_pointers = true' "$OUTDIR/args.gn" || { echo "compressed pointers not set in $OUTDIR/args.gn" >&2; exit 1; }
 ninja -C "$OUTDIR" flutter/shell/platform/embedder:flutter_engine
-git -C "$ROOT" rev-parse HEAD > "$OUTDIR/aom-engine-revision"
+git -C "$ROOT" rev-parse HEAD > "$OUTDIR/denizen-engine-revision"
 echo "built: $OUTDIR/FlutterEmbedder.framework"

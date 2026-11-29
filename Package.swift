@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "apk-on-mac",
+    name: "denizen",
     platforms: [.macOS(.v15)],
-    products: [.executable(name: "aom", targets: ["aom"])],
+    products: [.executable(name: "denizen", targets: ["denizen"])],
     targets: [
-        .target(name: "AOMCore"),
-        .executableTarget(name: "aom", dependencies: ["AOMCore"]),
-        .testTarget(name: "AOMCoreTests", dependencies: ["AOMCore"]),
+        .target(name: "DenizenCore"),
+        .executableTarget(name: "denizen", dependencies: ["DenizenCore"]),
+        .testTarget(name: "DenizenCoreTests", dependencies: ["DenizenCore"]),
     ]
 )

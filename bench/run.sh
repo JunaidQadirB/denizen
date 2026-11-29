@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Reproduce the aom vs Android Emulator benchmark end to end.
+# Reproduce the denizen vs Android Emulator benchmark end to end.
 #
 #   APK_NOTESPEND=/path/to/base.apk bench/run.sh
 #
 # Prerequisites
 #   - Apple Silicon Mac, AC power, nothing heavy running (the harness waits for a quiet CPU and records load).
-#   - aom built:            swift build -c release          (AOM_BIN, default .build/release/aom) + staged runtime
+#   - denizen built:            swift build -c release          (DENIZEN_BIN, default .build/release/denizen) + staged runtime
 #   - Android SDK:          emulator, platform-tools (adb), build-tools (aapt2) under ~/Library/Android/sdk
 #   - An arm64 AVD:         default Pixel_9_Test (AVD_NAME). It is started read-only, so the AVD on disk is not modified.
 #   - python3 (stdlib only), footprint, ps, top (all ship with macOS / Xcode tools)
@@ -16,16 +16,16 @@
 # Environment knobs
 #   RUNS=3              runs per APK and metric
 #   BENCH_DATE=...      results folder name under bench/results (default: today)
-#   AOM_APPS_DIR=...    where aom keeps unpacked apps and data (default /tmp/aom-bench-apps; never your real apps dir)
+#   DENIZEN_APPS_DIR=...    where denizen keeps unpacked apps and data (default /tmp/denizen-bench-apps; never your real apps dir)
 #   SKIP_AOM=1 / SKIP_EMU=1   run only one side
 #   EMU_SETTLE=60       seconds to wait after sys.boot_completed before measuring
 #
 # The emulator opens a window on purpose (GPU acceleration is on). Leave the Mac alone while it runs, about
-# 25 minutes in total. Processes started here are stopped at the end; any other aom-host you have running is left alone.
+# 25 minutes in total. Processes started here are stopped at the end; any other denizen-host you have running is left alone.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
-export AOM_APPS_DIR="${AOM_APPS_DIR:-/tmp/aom-bench-apps}"
+export DENIZEN_APPS_DIR="${DENIZEN_APPS_DIR:-/tmp/denizen-bench-apps}"
 RUNS="${RUNS:-3}"
 OUT="$HERE/results/${BENCH_DATE:-$(date +%F)}"
 mkdir -p "$OUT"

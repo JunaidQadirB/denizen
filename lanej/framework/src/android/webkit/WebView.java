@@ -36,7 +36,7 @@ import java.util.Map;
  */
 public class WebView extends AbsoluteLayout {
     private static final String TAG = "WebView";
-    private static final String BRIDGE_PREFIX = "aom-bridge:";
+    private static final String BRIDGE_PREFIX = "denizen-bridge:";
     private static final long CREATE_FALLBACK_MS = 250;  // a WebView attached but not drawn
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static boolean sDebuggingEnabled;

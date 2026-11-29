@@ -5,7 +5,7 @@
 // custom linker on Linux. On macOS the libraries ART loads are Mach-O builds,
 // so these calls map onto the system dyld. One addition: a bare library name
 // ("libjavacore.so") is resolved against the directory that holds libart and
-// then each entry of AOM_ART_LIBRARY_PATH, because macOS dlopen() does not
+// then each entry of DENIZEN_ART_LIBRARY_PATH, because macOS dlopen() does not
 // search the loader's rpath for leaf names.
 #include <dlfcn.h>
 #include <limits.h>
@@ -36,7 +36,7 @@ static void *open_leaf(const char *leaf, int flag) {
       if (h != NULL) return h;
     }
   }
-  const char *search = getenv("AOM_ART_LIBRARY_PATH");
+  const char *search = getenv("DENIZEN_ART_LIBRARY_PATH");
   while (search != NULL && *search != '\0') {
     const char *colon = strchr(search, ':');
     size_t len = colon != NULL ? (size_t)(colon - search) : strlen(search);
@@ -50,7 +50,7 @@ static void *open_leaf(const char *leaf, int flag) {
 }
 
 // bionic_translation's linker keeps its own search path; nothing in this
-// build calls it, and dyld paths come from AOM_ART_LIBRARY_PATH instead.
+// build calls it, and dyld paths come from DENIZEN_ART_LIBRARY_PATH instead.
 void dl_parse_library_path(const char *path, char *delim) {
   (void)path;
   (void)delim;

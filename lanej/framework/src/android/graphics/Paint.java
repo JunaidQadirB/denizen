@@ -2,7 +2,7 @@ package android.graphics;
 
 /**
  * Drawing state. Text metrics come from Core Text (the macOS backend in the
- * aom-art launcher), in the same units as the canvas (1 px = 1 point).
+ * denizen-art launcher), in the same units as the canvas (1 px = 1 point).
  */
 public class Paint {
     public static final int ANTI_ALIAS_FLAG = 1;

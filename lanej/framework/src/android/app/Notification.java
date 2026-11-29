@@ -35,7 +35,7 @@ public class Notification {
 
     public Notification() {}
 
-    public String getChannelId() { return extras.getString("aom.channel"); }
+    public String getChannelId() { return extras.getString("denizen.channel"); }
 
     /** Builds a Notification. */
     /** An expanded notification layout (big text, inbox, messaging). */
@@ -58,7 +58,7 @@ public class Notification {
         public Builder(Context context) {}
 
         public Builder(Context context, String channelId) {
-            mN.extras.putString("aom.channel", channelId);
+            mN.extras.putString("denizen.channel", channelId);
         }
 
         public Builder setContentTitle(CharSequence title) { mN.extras.putCharSequence(EXTRA_TITLE, title); return this; }
@@ -82,7 +82,7 @@ public class Notification {
         public Builder setDefaults(int defaults) { return this; }
         public Builder setStyle(Style style) { return this; }
         public Builder setProgress(int max, int progress, boolean indeterminate) { return this; }
-        public Builder setChannelId(String channelId) { mN.extras.putString("aom.channel", channelId); return this; }
+        public Builder setChannelId(String channelId) { mN.extras.putString("denizen.channel", channelId); return this; }
         public Builder addAction(int icon, CharSequence title, PendingIntent intent) { return this; }
         public Builder setExtras(Bundle extras) { if (extras != null) mN.extras.putAll(extras); return this; }
         public Bundle getExtras() { return mN.extras; }

@@ -1,0 +1,104 @@
+{
+  "rival": "macapk",
+  "app": "dadosd",
+  "run": "warmup",
+  "user_idle_wait": {
+    "hid_idle_s": 144.991351833,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 90.87,
+    "waited_s": 2.4,
+    "load1": 3.06,
+    "load5": 3.28
+  },
+  "command": [
+    "/Applications/DadosD.app/Contents/MacOS/DadosD"
+  ],
+  "watch": {
+    "captures": 83,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 189,
+    "final_window": {
+      "h": 1129,
+      "owner": "DadosD",
+      "pid": 67570,
+      "w": 1800,
+      "wid": 91694
+    },
+    "first_content_ms": 228.7299633026123,
+    "first_window": {
+      "h": 1129,
+      "owner": "DadosD",
+      "pid": 67570,
+      "w": 1800,
+      "wid": 91694
+    },
+    "first_window_ms": 227.23388671875,
+    "png_ok": true,
+    "visually_complete_ms": 1450.5479335784912
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 11,
+      "footprint": 2867656,
+      "resident": 11173888,
+      "nproc": 1
+    },
+    {
+      "t_ms": 527,
+      "footprint": 234292544,
+      "resident": 306708480,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1038,
+      "footprint": 269223712,
+      "resident": 389545984,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1554,
+      "footprint": 399853464,
+      "resident": 530628608,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2070,
+      "footprint": 403359640,
+      "resident": 534134784,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2586,
+      "footprint": 406620056,
+      "resident": 537477120,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3100,
+      "footprint": 410175384,
+      "resident": 541032448,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3616,
+      "footprint": 410306456,
+      "resident": 541163520,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4127,
+      "footprint": 412862360,
+      "resident": 543719424,
+      "nproc": 1
+    }
+  ],
+  "hid_idle_s_at_end": 161.943819166,
+  "user_input_during_run": false,
+  "peak_footprint_sampled": 412862360,
+  "peak_resident_sampled": 543719424,
+  "max_nproc": 1
+}

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Verify and quicken an APK's dex once, ahead of time, so launches skip it.
+#
+#   denizen-compile <app.apk>
+#
+# Writes <apk dir>/oat/arm64/<apk name>.odex and .vdex, where ART's
+# OatFileAssistant looks first. The odex is tied to this runtime's boot image;
+# if either changes, ART ignores the stale odex and runs from the APK as before.
+# Compiled code is off for now (quicken: verified, quickened dex, no machine
+# code), because generated code does not yet know the heap's reference window.
+set -euo pipefail
+
+die() { echo "denizen-compile: $*" >&2; exit 1; }
+[[ $# -eq 1 ]] || die "usage: denizen-compile <app.apk>"
+apk="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+[[ -f "$apk" ]] || die "no such file: $1"
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+jars="$root/lib/java/dex/art"
+bcp="$jars/core-oj-hostdex.jar:$jars/core-libart-hostdex.jar:$jars/bouncycastle-hostdex.jar:$jars/okhttp-hostdex.jar:$jars/denizen-framework.jar"
+# The names the boot image records for the boot jars (see lanej/build-j2.sh), wherever they are.
+bcp_locations=/denizen/art/core-oj-hostdex.jar:/denizen/art/core-libart-hostdex.jar:/denizen/art/bouncycastle-hostdex.jar:/denizen/art/okhttp-hostdex.jar:/denizen/art/denizen-framework.jar
+[[ -f "$jars/oat/arm64/boot.art" ]] || die "no boot image under $jars/oat (build it with lanej/build-j2.sh)"
+
+out="$(dirname "$apk")/oat/arm64"
+mkdir -p "$out"
+name="$(basename "$apk" .apk)"
+log="$out/$name.dex2oat.log"
+"$root/bin/dex2oat" --runtime-arg -Xms64m --runtime-arg -Xmx512m \
+  --runtime-arg "-Xbootclasspath:$bcp" --runtime-arg "-Xbootclasspath-locations:$bcp_locations" \
+  --boot-image="$jars/oat/boot.art" \
+  --dex-file="$apk" --dex-location="$apk" --oat-file="$out/$name.odex" \
+  --instruction-set=arm64 --compiler-filter=quicken --class-loader-context='PCL[]' \
+  > "$log" 2>&1 || { cat "$log" >&2; die "dex2oat failed for $apk"; }
+rm -f "$log"

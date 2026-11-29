@@ -1,0 +1,104 @@
+{
+  "rival": "macapk-phone",
+  "app": "dadosd",
+  "run": "warmup",
+  "user_idle_wait": {
+    "hid_idle_s": 260.840399333,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 87.73,
+    "waited_s": 2.4,
+    "load1": 4.05,
+    "load5": 3.46
+  },
+  "command": [
+    "/Applications/DadosD.app/Contents/MacOS/DadosD"
+  ],
+  "watch": {
+    "captures": 94,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 192,
+    "final_window": {
+      "h": 1129,
+      "owner": "DadosD",
+      "pid": 68310,
+      "w": 536,
+      "wid": 91737
+    },
+    "first_content_ms": 200.75392723083496,
+    "first_window": {
+      "h": 1129,
+      "owner": "DadosD",
+      "pid": 68310,
+      "w": 536,
+      "wid": 91737
+    },
+    "first_window_ms": 198.17495346069336,
+    "png_ok": true,
+    "visually_complete_ms": 1297.501802444458
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 9,
+      "footprint": 2589128,
+      "resident": 10698752,
+      "nproc": 1
+    },
+    {
+      "t_ms": 525,
+      "footprint": 267388248,
+      "resident": 345358336,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1040,
+      "footprint": 320112440,
+      "resident": 443187200,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1556,
+      "footprint": 366987112,
+      "resident": 497745920,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2072,
+      "footprint": 370247528,
+      "resident": 501006336,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2588,
+      "footprint": 370460520,
+      "resident": 501301248,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3105,
+      "footprint": 370476904,
+      "resident": 501317632,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3618,
+      "footprint": 370657128,
+      "resident": 501497856,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4134,
+      "footprint": 371099496,
+      "resident": 501940224,
+      "nproc": 1
+    }
+  ],
+  "hid_idle_s_at_end": 0.026857916,
+  "user_input_during_run": true,
+  "peak_footprint_sampled": 371099496,
+  "peak_resident_sampled": 501940224,
+  "max_nproc": 1
+}

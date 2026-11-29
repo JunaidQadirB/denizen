@@ -1,5 +1,5 @@
 # Core library classes (core-oj, core-libart) that the lane J test apps load, one per line.
-# lanej/build-j2.sh puts these and every aom-framework class in the boot image, pre-verified
+# lanej/build-j2.sh puts these and every denizen-framework class in the boot image, pre-verified
 # and, where it is safe, pre-initialised. Regenerate with lanej/framework/tools/collect-preloaded-classes.sh.
 android.icu.impl.BMPSet
 android.icu.impl.CacheBase

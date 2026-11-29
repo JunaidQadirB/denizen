@@ -1,0 +1,25 @@
+aom-art: main 9 ms after process start
+aom-art: appkit 79 ms after process start
+I/aom-art: setting boot class path to ~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/core-oj-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/core-libart-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/aom-framework.jar
+W/aom-art: DexFile /aom/art/core-oj-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/core-libart-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/aom-framework.jar is in boot class path but is not in a known location
+aom-art: runtime ready 87 ms after process start
+D/AppCompatDelegate: Checking for metadata for AppLocalesMetadataHolderService : Service not found
+I/ResourcesCompat: Failed to retrieve rebase() method
+java.lang.NoSuchMethodException: rebase []
+	at java.lang.Class.getMethod(Class.java:2068)
+	at java.lang.Class.getDeclaredMethod(Class.java:2047)
+	at i0.a.Y(SourceFile:30)
+	at d.n.attachBaseContext(SourceFile:22)
+	at android.app.Activity.attach(Activity.java:65)
+	at android.app.ActivityThread.launch(ActivityThread.java:290)
+	at android.app.ActivityThread.run(ActivityThread.java:247)
+	at android.app.ActivityThread.main(ActivityThread.java:186)
+
+D/ViewUtils: Could not find method computeFitSystemWindows. Oh well.
+D/ViewUtils: Could not find method makeOptionalFitsSystemWindows. Oh well...
+aom-art: first frame 154 ms after process start (window 91821)
+D/ViewUtils: Could not find method makeOptionalFitsSystemWindows. Oh well...
+I/ActivityThread: resumed biz.binarysolutions.mindfulscale.IntroActivity
+I/ActivityThread: destroyed biz.binarysolutions.mindfulscale.LaunchActivity

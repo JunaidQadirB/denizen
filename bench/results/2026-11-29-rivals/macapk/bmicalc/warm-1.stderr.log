@@ -1,0 +1,1329 @@
+[MacApkAppStub] starting com.ei.bmicalc (BmiCalc 1.0) from /Applications/BmiCalc.app
+[MacApkAppStub] runtime identity: CONVERTER_ID=59c50d681d7186e4 FRAMEWORK_ID=5191f4fe9a77cb2d JAVA_ID=a8aebdb7864bbf92 JARS_ID=de947c9944aac499 NATIVE_ID=8f55fb6aaf5aca9e
+[MacApkAppStub] resolved runtime: ~/Library/Application Support/Mac.apk/runtime/Resources/macapk-runtime
+[MacApkAppStub] exec /Applications/BmiCalc.app/Contents/MacOS/.BmiCalc --apk /Applications/BmiCalc.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/com.ei.bmicalc-Qm4c4pk0Zx9AbC1dEfGh8Q==/base.apk --android-root /Applications/BmiCalc.app/Contents/android
+[macapk] run lock fd 3 (~/Library/Application Support/Mac.apk/run/com.ei.bmicalc_1_0.pid) is now close-on-exec
+[boot-clock] +46 ms main() entered (stub pre-exec + dyld before this) (native)
+[macapk] build identity: java=a8aebdb7864bbf92 native=8f55fb6aaf5aca9e (build-id.txt)
+[macapk] runtime v1.0.2404 -- binary /Applications/BmiCalc.app/Contents/MacOS/.BmiCalc mtime 2026-11-26 05:07:01 java-id a8aebdb7864bbf92 native-id 8f55fb6aaf5aca9e
+[macapk] pairip refs dir: ~/Library/Application Support/Mac.apk/runtime/Resources/../lib/pairip-refs (top-level)
+[macapk] pairip refs: pref=~/Library/Application Support/Mac.apk/runtime/Resources/../lib/pairip-refs exists=1 | IMPORT_TABLE=set INJECT_STRINGS=set CODE_PATCH_DIR=set
+[macapk] cache dir = /Applications/BmiCalc.app/Contents/android/.macapk/code (from env)
+[macapk] display density: 320 dpi (density 2) from screen (screen backing scale 2)
+[macapk] window-policy (early): class=C1-free box=1800x1097pt (3600x2194px) universal=0 sizecompat=0 resizeable=1 app-sees=land 1800x1097dp sw1097 xlarge maxAspect=0 minAspect=0 why=launcher=com.ei.bmicalc.MainActivity targetSdk=28 orientation=unspecified resizeMode=1 category=-1 | budget 1800x1097pt @2x, letterbox=1.333 unresizable=splitscreen universal=sdk36 ignoreOrientationRequest=auto position=0.5,0 sizeCompatUpscale=bywindowingmode relaunch=0, pref=default (file)
+[drawable] nextDrawable swizzle installed (bounded=0 timeout=33ms trace=0)
+2026-11-29 18:15:02.707 .BmiCalc[91291:21493769] ApplePersistenceIgnoreState: Existing state will not be touched. New state will be written to /var/folders/28/6_py4qpx3s75kfx99vdbqw5c0000gn/T/org.macapk.app.com.ei.bmicalc-1-0.savedState
+[macapk] window: placeholder shown
+[boot-clock] +180 ms placeholder window shown (T0) (native)
+[macapk] unpack worker: entered (pid 91291)
+[macapk] ApkNeedsGles31: cache hit (GLES 2.0/3.0) -- skipping scan
+[macapk] ApkNeedsGles1: cache hit (ES2) -- skipping scan
+[macapk] cache hit (split layout) for com.ei.bmicalc -> /Applications/BmiCalc.app/Contents/android/.macapk/code/com.ei.bmicalc_1_0
+[focus] NSWindowDidBecomeKeyNotification: active=1 keyWindow=none front=BmiCalc (pid 91291, self 91291)
+[focus] NSApplicationDidBecomeActiveNotification: active=1 keyWindow=yes front=BmiCalc (pid 91291, self 91291)
+[macapk] launcher icon is an anydpi XML (adaptive/vector), which Android prefers over every density raster; icon.png is left to the framework rasterizer (the raster is kept as a fallback)
+[cache-gc] dry-run: bundle com.ei.bmicalc: 0 stale code dir(s) (0 superseded, 0 foreign), 0.0 MB reclaimable (MACAPK_CACHE_GC=1 reclaims)
+[cache-compress] mode=jar: 1 file(s) already compressed (2.9 MB on disk for 5.5 MB), 0 to queue (0.0 MB)
+[cache-maint] 0.18 ms on the launch path
+[macapk] unpack worker: returned (pid 91291)
+[boot-clock] +216 ms unpack worker joined (native)
+[macapk] ANGLE backend auto-detect: app does NOT use GLES 3.1 APIs -> Metal
+[macapk] GLES1 auto-detect: app does NOT use ES1 fixed-function APIs -> requesting an ES2 context
+[macapk] app=com.ei.bmicalc jar=/Applications/BmiCalc.app/Contents/android/.macapk/code/com.ei.bmicalc_1_0/classes.jar
+[macapk] install dir: lib/- already holds this APK's native libraries -- skipping unzip (MACAPK_FORCE_REEXTRACT=1 to force)
+[macapk] stage assets-extracted
+[macapk] android root = /Applications/BmiCalc.app/Contents/android (data/data/com.ei.bmicalc_1_0 populated)
+[boot-clock] +230 ms android root ready (assets, native exec reconcile, DEX settled) (native)
+[macapk] window-policy (authoritative): class=C1-free box=1800x1097pt (3600x2194px) universal=0 sizecompat=0 resizeable=1 app-sees=land 1800x1097dp sw1097 xlarge maxAspect=0 minAspect=0 why=launcher=com.ei.bmicalc.MainActivity targetSdk=28 orientation=unspecified resizeMode=1 category=-1 | budget 1800x1097pt @2x, letterbox=1.333 unresizable=splitscreen universal=sdk36 ignoreOrientationRequest=auto position=0.5,0 sizeCompatUpscale=bywindowingmode relaunch=0, pref=default (file)
+[boot-clock] +230 ms JVM create begins (native)
+[macapk] reserved guest arena band [0x300000000,0x400000000) 4.00 GiB pre-JVM so the Java heap cannot overlap the libunity arena
+[jitwx] guard installed on ~/Library/Application Support/Mac.apk/runtime/Resources/jre/lib/server/libjvm.dylib
+[jitwx] stats: dyld calls=96 wx switches=76028 write re-asserts=86
+[jvm] 21.0.11 (spec 21) home=~/Library/Application Support/Mac.apk/runtime/Resources/jre gc=Serial jni-critical-release=COLLECT-AT-RELEASE (GCLocker, JDK<=24): guest stores after ReleasePrimitiveArrayCritical can be lost
+[boot-clock] +308 ms JVM created (native)
+[I] NativeSqlite: registered 26 methods, libsqlite3 3.51.0
+[I] NativeAudio: registered 43 methods
+[I] AudioInputBridge: registered 10 methods
+[I] NativeMedia: registered 17 methods
+[I] NativeMedia: registered 11 video methods (VideoToolbox)
+[I] NativeMedia: registered 5 VP8 methods (libvpx)
+[I] NativeMedia: registered 5 VP9 methods (libvpx)
+[I] CameraBridge: registered 30 methods
+[I] webview: WKWebView bridge registered
+[boot-clock] +326 ms JNI natives registered (native)
+[svc-brk] SIGTRAP emulator installed (tag=0x4d41 insn=0xd429a820)
+[macapk-shim] AssetManager bridge initialized
+[nativeactivity] natives registered (NativeActivity=1 InputQueue=1)
+[nmb] NativeMethodBind ABI re-marshal installed (name-based guest natives now covered)
+[macapk-shim] apkt dir set to '/Applications/BmiCalc.app/Contents/android/.macapk/code/com.ei.bmicalc_1_0/_apkt'
+[macapk-shim] runtime APK path set to '/Applications/BmiCalc.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/com.ei.bmicalc-Qm4c4pk0Zx9AbC1dEfGh8Q==/base.apk'
+[macapk-shim] android root set to '/Applications/BmiCalc.app/Contents/android'
+[macapk-shim] package set to 'com.ei.bmicalc'
+[macapk-shim] data subdir set to 'com.ei.bmicalc_1_0'
+[boot-clock] +336 ms bionic shim loaded and configured (native)
+[I] Mac.apk.BootClock: [boot-clock] +339 ms Boot.run entered (main)
+[I] Looper: MAIN.thread pinned to "main" (id=18)
+[I] Mac.apk.Boot: boot: apk=/Applications/BmiCalc.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/com.ei.bmicalc-Qm4c4pk0Zx9AbC1dEfGh8Q==/base.apk
+[I] Mac.apk.Boot: boot: set=base.apk (no splits)
+[I] Mac.apk.Boot: boot: jar=/Applications/BmiCalc.app/Contents/android/.macapk/code/com.ei.bmicalc_1_0/classes.jar
+[I] Mac.apk.Boot: boot: dir=/Applications/BmiCalc.app/Contents/android/.macapk/code/com.ei.bmicalc_1_0
+[I] Mac.apk.Boot: boot: manifest=/Applications/BmiCalc.app/Contents/android/.macapk/code/com.ei.bmicalc_1_0/AndroidManifest.xml
+[I] Monet: Material You seed #4894C9 from /System/Library/CoreServices/DefaultDesktop.heic (3600x2338px, scaling -1) (cached)
+[I] Mac.apk.PresentedSdk: per-app presentation: targetSdk=28 -> presenting 29 (clamp [29,36])
+[I] Mac.apk.PresentedSdk: presenting API 29 (Android 10), explicit=true, source=MACAPK_SDK_FROM_TARGET(targetSdk=28) [default=29 clamp=29..36]
+[I] Mac.apk.Manifest: parsed BINARY AndroidManifest.xml from apk (2668 bytes)
+[I] Mac.apk.Manifest: package=com.ei.bmicalc version=1.0 application= appComponentFactory=androidx.core.app.CoreComponentFactory launchable=com.ei.bmicalc.MainActivity minSdk=15 targetSdk=28 versionCode=1 meta-data entries=0 providers=0 services=0 uses-permission=2 permission=0 permission-group=0 uses-feature=0 activities=2 receivers=0 queries-package=0
+[I] Mac.apk.Manifest:   application theme: @0x7f0f0005
+[I] Mac.apk.BootClock: [boot-clock] +490 ms manifest parsed (main)
+[I] Mac.apk.Boot: extracted 0 META-INF/services file(s) from 0 entries across 1 apk(s) -> /Applications/BmiCalc.app/Contents/android/.macapk/code/com.ei.bmicalc_1_0/services_root/META-INF/services
+[jni-order] JNI libraries searched in ART path-sorted order per class loader (MACAPK_JNI_ART_LIB_ORDER=0 restores HotSpot hash order)
+[I] Mac.apk.AppCl: loadClass(java.lang.Object, resolve=false)
+[I] Mac.apk.BootClock: [boot-clock] +501 ms class loader built (main)
+[I] Mac.apk.Boot: window policy: max aspect 0 applied natively to every box (application-level reading: 0.0); in-app cap off
+[I] Mac.apk.Resources: framework resource table indexed: 14777 ids from ~/Library/Application Support/Mac.apk/runtime/Resources/tools/framework-res.apk
+[I] Mac.apk.Boot: display 3600x2194 px -> metrics 3600x2194, 1800x1097dp sw1097
+[I] Mac.apk.Boot: window policy C1-free: Android 1800x1097 sw1097, promised 1800x1097 sw1097, configuration 1800x1097 sw1097 (MATCH)
+[I] Mac.apk.Boot: screenLayout derived: 1800x1097dp -> long=NO size=4
+[I] Boot: macOS appearance -> DARK (UI_MODE_NIGHT_YES)
+[I] Mac.apk.Boot: BouncyCastle provider constructed in 183ms on background thread macapk-bc-provider-init
+[I] Mac.apk.BootClock: [boot-clock] +538 ms configuration + Resources built (main)
+[I] Mac.apk.Resources: resources.arsc ingest (the installed apk set, in place): 1 table(s), 1658 ids, 4579 rows, 25/120 configs selected: -ur -fa -en-rCA -en-rIN -en-rAU -en-rXC -en-rGB (default) -v16 -v17 -v18 -v21 +13 more; size/aspect configs selected (2): -large -xlarge
+[I] Mac.apk.Resources: loaded 293 string values (arsc)
+[I] Mac.apk.Resources: loaded 0 plural resources (arsc)
+[I] Mac.apk.Resources: loaded 5 integer values (arsc)
+[I] Mac.apk.Resources: loaded 2 string-array(s) + 0 integer-array(s) (arsc)
+[I] Mac.apk.Resources: loaded 51 color values + 19 color refs (arsc)
+[I] Mac.apk.Resources: loaded 517 style definitions (arsc)
+[I] Mac.apk.Resources: loaded 0 file-alias entries (arsc)
+[I] Mac.apk.Resources: loaded 230 file rows across 1 member(s) (arsc; served in place)
+[I] Mac.apk.Resources: loaded 149 dimen + fraction values (arsc)
+[I] Mac.apk.Resources: loaded 3 bool values (arsc)
+[I] Mac.apk.Resources: loaded 281 enum/flag constants (from the app's attr bags, arsc)
+[I] Mac.apk.Resources: framework resolution view: replayed 1343 styles, 10883 values from disk cache in 13ms (cfg 320|true|2|1280x720|900|en-US,fa-PK,ur-PK|29|sl4)
+[I] Mac.apk.Boot: AWT initialised on the AppKit main thread (main) in 379 ms
+[I] Mac.apk.BootClock: [boot-clock] +918 ms AWT initialised (overlapped with the resource index) (main)
+[I] Mac.apk.BootClock: [boot-clock] +918 ms resource index joined (main)
+[I] Mac.apk.Resources: application theme id ref @0x7f0f0005 -> style "AppTheme"
+[I] Mac.apk.Resources: application theme set to AppTheme
+[I] Mac.apk.Boot: window: starting-window background #FAFAFA (AOSP windowBackground, from the manifest theme before the app's code runs)
+[I] Mac.apk.BootClock: [boot-clock] +955 ms starting window painted (T1 marker) (main)
+[I] Mac.apk.Boot: launcher icon current (stamp .macapk-icon-stamp matches the apk set, jars and configuration) -- render skipped
+[I] Mac.apk.BootClock: [boot-clock] +961 ms launcher icon done (main)
+[I] Mac.apk.Boot: java-side /proc mirror: /Applications/BmiCalc.app/Contents/android/proc/meminfo (MemTotal=25165824kB MemFree=101232kB), alias=/tmp/mcmeminf
+[I] Mac.apk.Boot: data dir: /Applications/BmiCalc.app/Contents/android/data/data/com.ei.bmicalc_1_0
+[macapk-shim] data subdir set to 'com.ei.bmicalc_1_0'
+[arm64-native] guest libraries will be reported in /proc/self/maps under /Applications/BmiCalc.app/Contents/android/data/app/~~m4c4pk0Zx9AbC1dEfGhIjw==/com.ei.bmicalc-Qm4c4pk0Zx9AbC1dEfGh8Q==/lib/arm64/ (pushed by the Java side, so maps and ApplicationInfo.nativeLibraryDir agree)
+[I] Mac.apk.Boot: system fonts: ~/Library/Caches/MacApk/android-system-fonts/1049aab44e95869d (8.8 ms)
+[I] Mac.apk.SystemProperties: pushed 36 properties to the native store (ro.build.version.sdk=29)
+[I] SharedStorage: left alone: /Applications/BmiCalc.app/Contents/android/sdcard/Pictures -> ../../sdcard/Pictures (not ours to change)
+[I] SharedStorage: left alone: /Applications/BmiCalc.app/Contents/android/sdcard/Movies -> ../../sdcard/Movies (not ours to change)
+[I] SharedStorage: left alone: /Applications/BmiCalc.app/Contents/android/sdcard/Music -> ../../sdcard/Music (not ours to change)
+[I] SharedStorage: left alone: /Applications/BmiCalc.app/Contents/android/sdcard/Download -> ../../sdcard/Download (not ours to change)
+[I] SharedStorage: left alone: /Applications/BmiCalc.app/Contents/android/sdcard/Documents -> ../../sdcard/Documents (not ours to change)
+[I] SharedStorage: shared volume ~/Library/Application Support/MacApk/sdcard: 0 link(s) made in ~/Library/Application Support/MacApk/com.ei.bmicalc/sdcard
+[I] SharedStorage: one volume path: ~/Library/Caches/MacApk/storage/emulated/0 -> ~/Library/Application Support/MacApk/sdcard (Android/*/com.ei.bmicalc -> own)
+[I] Mac.apk.Boot: AndroidKeyStore provider installed
+[I] Mac.apk.Boot: Conscrypt provider alias installed
+[I] Mac.apk.Boot: default HostnameVerifier installed (OkHostnameVerifier)
+[I] Mac.apk.Boot: BouncyCastle provider latch: awaited at t+682ms, returned at t+682ms (blocked 0ms)
+[I] Mac.apk.Boot: BouncyCastle provider installed (BC)
+[I] Mac.apk.BootClock: [boot-clock] +1033 ms providers installed; Application init handed to the main thread (main)
+[I] Mac.apk.Boot: setupGraphicsSupport: java.io.tmpdir and TMPDIR = /Applications/BmiCalc.app/Contents/android/data/data/com.ei.bmicalc_1_0/cache
+[I] Mac.apk.Boot: launch: ActivityThread pipeline OFF
+[I] Mac.apk.AppCl: loadClass(com.pairip.VMRunner, resolve=false)
+[W] Mac.apk.AppCl: findClass(com.pairip.VMRunner) -> ClassNotFound
+[I] Mac.apk.Boot: pairip gate-emu: com.pairip.VMRunner not present (java.lang.ClassNotFoundException: com.pairip.VMRunner)
+[I] Mac.apk.Boot: Application.attachBaseContext dispatched to android.app.Application
+[I] Mac.apk.Boot: no auto-init providers declared
+[I] Mac.apk.Boot: system provider media onCreate returned true
+[I] Mac.apk.AppCl: loadClass(com.sun.org.apache.xerces.internal.jaxp.DocumentBuilderFactoryImpl, resolve=false)
+[I] Mac.apk.Manifest: parsed BINARY AndroidManifest.xml from apk (2668 bytes)
+[I] Mac.apk.Manifest: package=com.ei.bmicalc version=1.0 application= appComponentFactory=androidx.core.app.CoreComponentFactory launchable=com.ei.bmicalc.MainActivity minSdk=15 targetSdk=28 versionCode=1 meta-data entries=0 providers=0 services=0 uses-permission=2 permission=0 permission-group=0 uses-feature=0 activities=2 receivers=0 queries-package=0
+[I] Mac.apk.Manifest:   application theme: @0x7f0f0005
+[I] Mac.apk.Boot: Firebase: FirebaseApp class=class com.google.firebase.FirebaseApp loader=jdk.internal.loader.ClassLoaders$AppClassLoader@758d6e04 appLoader=jdk.internal.loader.ClassLoaders$AppClassLoader@758d6e04
+[I] Mac.apk.Boot: Firebase: initializeApp(Context) -> OK
+[I] Mac.apk.Boot: Firebase: getInstance() post-init -> OK (1192652799)
+[I] Mac.apk.Boot: FCM: dispatcher armed; MCS channel deferred (com.ei.bmicalc declares no push receiver)
+[I] Mac.apk.BootClock: [boot-clock] +1047 ms Application init returned (providers + Application.onCreate) (main)
+[touch] CocoaRegisterTouchDispatcher: vm=0x107443630 dispatcher=0xb8302484a
+[I] gamepad: watching GameController.framework (0 connected)
+[I] Mac.apk.XAPP: doorbell listening at ~/Library/Application Support/Mac.apk/run/door-1c666475d51afab7.sock
+[I] Mac.apk.BootClock: [boot-clock] +1076 ms entering the Cocoa runloop (AppKit pumps from here) (main)
+[I] Mac.apk.Boot: entering Cocoa runloop
+[I] Mac.apk.ActivityHost: M3: posted LAUNCH_ACTIVITY; entering main loop on macapk-activity
+[I] Looper: MACAPK_REAL_LOOPER: real main loop START on thread=main
+[I] Looper: MACAPK_REAL_LOOPER: main loop blocks in the native poll (MACAPK_MAIN_NATIVE_POLL) nativeLooper=0xb7e09d6c0
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.MainActivity, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.MainActivity)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatActivity, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatActivity)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatCallback)
+[I] Mac.apk.AppCl: loadClass(androidx.core.app.TaskStackBuilder$SupportParentable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.app.TaskStackBuilder$SupportParentable)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.ActionBarDrawerToggle$DelegateProvider, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.ActionBarDrawerToggle$DelegateProvider)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentActivity, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentActivity)
+[I] Mac.apk.AppCl: loadClass(androidx.core.app.ActivityCompat$OnRequestPermissionsResultCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.app.ActivityCompat$OnRequestPermissionsResultCallback)
+[I] Mac.apk.AppCl: loadClass(androidx.core.app.ActivityCompat$RequestPermissionsRequestCodeValidator, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.app.ActivityCompat$RequestPermissionsRequestCodeValidator)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ComponentActivity, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.ComponentActivity)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.LifecycleOwner, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.LifecycleOwner)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewModelStoreOwner, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewModelStoreOwner)
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.SavedStateRegistryOwner, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.savedstate.SavedStateRegistryOwner)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.OnBackPressedDispatcherOwner, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.OnBackPressedDispatcherOwner)
+[I] Mac.apk.AppCl: loadClass(androidx.core.app.ComponentActivity, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.app.ComponentActivity)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.KeyEventDispatcher$Component, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.KeyEventDispatcher$Component)
+[I] Mac.apk.AppCl: loadClass(android.app.Activity, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.collection.SimpleArrayMap, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.collection.SimpleArrayMap)
+[I] Mac.apk.AppCl: loadClass(androidx.collection.ContainerHelpers, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.collection.ContainerHelpers)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.LifecycleRegistry, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.LifecycleRegistry)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycle, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycle)
+[I] Mac.apk.AppCl: loadClass(java.util.concurrent.atomic.AtomicReference, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.internal.FastSafeIterableMap, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.internal.FastSafeIterableMap)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.internal.SafeIterableMap, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.internal.SafeIterableMap)
+[I] Mac.apk.AppCl: loadClass(java.lang.Iterable, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.WeakHashMap, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.HashMap, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.ArrayList, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.ref.WeakReference, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycle$State, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycle$State)
+[I] Mac.apk.AppCl: loadClass(java.lang.Enum, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.SavedStateRegistryController, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.savedstate.SavedStateRegistryController)
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.SavedStateRegistry, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.savedstate.SavedStateRegistry)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.OnBackPressedDispatcher, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.OnBackPressedDispatcher)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ComponentActivity$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.ComponentActivity$1)
+[I] Mac.apk.AppCl: loadClass(java.lang.Runnable, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.ArrayDeque, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.os.Build$VERSION, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ComponentActivity$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.ComponentActivity$2)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.LifecycleEventObserver, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.LifecycleEventObserver)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.LifecycleObserver, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.LifecycleObserver)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.LifecycleRegistry$ObserverWithState, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.LifecycleRegistry$ObserverWithState)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycling, resolve=false)
+[I] Mac.apk.URL: [URL] schemes [] -> BmiCalc.app: UNCHANGED
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycling)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.FullLifecycleObserver, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.FullLifecycleObserver)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.internal.SafeIterableMap$Entry, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.internal.SafeIterableMap$Entry)
+[I] Mac.apk.AppCl: loadClass(java.util.Map$Entry, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ComponentActivity$3, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.ComponentActivity$3)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentActivity$HostCallbacks, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentActivity$HostCallbacks)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentHostCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentHostCallback)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentContainer, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentContainer)
+[I] Mac.apk.AppCl: loadClass(android.os.Handler, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManagerImpl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManagerImpl)
+[I] Mac.apk.AppCl: loadClass(android.view.LayoutInflater$Factory2, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManager, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManager)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentFactory, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentFactory)
+[I] Mac.apk.AppCl: loadClass(android.view.animation.DecelerateInterpolator, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManagerImpl$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManagerImpl$1)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.OnBackPressedCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.OnBackPressedCallback)
+[I] Mac.apk.AppCl: loadClass(java.util.concurrent.CopyOnWriteArrayList, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManagerImpl$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManagerImpl$2)
+[I] Mac.apk.AppCl: loadClass(androidx.core.util.Preconditions, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.util.Preconditions)
+[I] Mac.apk.AppCl: loadClass(android.content.Context, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentController, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentController)
+[I] Mac.apk.AppCl: loadClass(java.util.Calendar, resolve=false)
+[I] cocoa: activity start (a new task) -> none: app 1800x1097 in a 1800x1097 window (com.ei.bmicalc.MainActivity start (a new task): C1-free box 1800x1097, a new task: the window takes it)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatDelegate, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatDelegate)
+[I] Mac.apk.AppCl: loadClass(androidx.collection.ArraySet, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.collection.ArraySet)
+[I] Mac.apk.AppCl: loadClass(java.util.Collection, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.Set, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatDelegateImpl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatDelegateImpl)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.menu.MenuBuilder$Callback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.menu.MenuBuilder$Callback)
+[I] Mac.apk.AppCl: loadClass(android.os.Build, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.String, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatDelegateImpl$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatDelegateImpl$2)
+[I] Mac.apk.AppCl: loadClass(android.app.Dialog, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.Class, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatDrawableManager, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatDrawableManager)
+[I] Mac.apk.AppCl: loadClass(android.graphics.PorterDuff$Mode, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ResourceManagerInternal, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ResourceManagerInternal)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ResourceManagerInternal$ColorFilterLruCache, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ResourceManagerInternal$ColorFilterLruCache)
+[I] Mac.apk.AppCl: loadClass(androidx.collection.LruCache, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.collection.LruCache)
+[I] Mac.apk.AppCl: loadClass(java.util.LinkedHashMap, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatDrawableManager$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatDrawableManager$1)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ResourceManagerInternal$ResourceManagerHooks, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ResourceManagerInternal$ResourceManagerHooks)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.R$drawable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.R$drawable)
+[I] Mac.apk.AppCl: loadClass(android.view.ContextThemeWrapper, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.ContextThemeWrapper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.ContextThemeWrapper)
+[I] Mac.apk.AppCl: loadClass(android.content.ContextWrapper, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.content.pm.PackageManager, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.content.res.Resources, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.content.res.Configuration, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.R$style, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.R$style)
+[I] Mac.apk.AppCl: loadClass(android.content.res.Resources$Theme, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.content.res.ResourcesCompat$ThemeCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.content.res.ResourcesCompat$ThemeCompat)
+[I] Mac.apk.AppCl: loadClass(androidx.core.content.res.ResourcesCompat$ThemeCompat$ImplApi29, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.content.res.ResourcesCompat$ThemeCompat$ImplApi29)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.VectorEnabledTintResources, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.VectorEnabledTintResources)
+[I] Mac.apk.Resources: application theme set to AppTheme
+[I] Mac.apk.Activity: setTheme(0x7f0f0005) re-anchored the theme fallback to AppTheme
+[I] Mac.apk.ActivityHost: window: starting-window background #FAFAFA (AOSP windowBackground)
+[I] Mac.apk.ActivityHost: starting activity com.ei.bmicalc.MainActivity
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeLifecycleOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeLifecycleOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeViewModelStoreOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeViewModelStoreOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeFullyDrawnReporterOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeFullyDrawnReporterOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.ActivityHost: registerViewTreeOwnerKeys: registered 0/6 owner tag ids (pkg=com.ei.bmicalc)
+[I] Mac.apk.AppCl: loadClass(android.widget.Spinner, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.os.Bundle, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.Menu, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.MenuItem, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.content.Intent, resolve=false)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.ImperialHeightFragment, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.ImperialHeightFragment)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.Fragment, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.Fragment)
+[I] Mac.apk.AppCl: loadClass(android.content.ComponentCallbacks, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.View$OnCreateContextMenuListener, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.EditText, resolve=false)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.BmiDataSet, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.BmiDataSet)
+[I] Mac.apk.AppCl: loadClass(android.view.LayoutInflater, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.LayoutInflaterCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.LayoutInflaterCompat)
+[I] Mac.apk.AppCl: loadClass(android.content.ComponentName, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.content.pm.ActivityInfo, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.Window, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatDelegateImpl$AppCompatWindowCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatDelegateImpl$AppCompatWindowCallback)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.WindowCallbackWrapper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.WindowCallbackWrapper)
+[I] Mac.apk.AppCl: loadClass(android.view.Window$Callback, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.TintTypedArray, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.TintTypedArray)
+[I] Mac.apk.AppCl: loadClass(android.content.res.TypedArray, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.app.NavUtils, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.app.NavUtils)
+[I] Mac.apk.AppCl: loadClass(androidx.collection.ArraySet$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.collection.ArraySet$1)
+[I] Mac.apk.AppCl: loadClass(androidx.collection.MapCollections, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.collection.MapCollections)
+[I] Mac.apk.AppCl: loadClass(androidx.collection.MapCollections$KeySet, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.collection.MapCollections$KeySet)
+[I] Mac.apk.AppCl: loadClass(androidx.collection.MapCollections$ArrayIterator, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.collection.MapCollections$ArrayIterator)
+[I] Mac.apk.AppCl: loadClass(java.util.Iterator, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.System, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.OnBackPressedDispatcher$LifecycleOnBackPressedCancellable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.OnBackPressedDispatcher$LifecycleOnBackPressedCancellable)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.Cancellable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.Cancellable)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewModelStore, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewModelStore)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManagerViewModel, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManagerViewModel)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewModel, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewModel) -> defineClass [rewritten: repaired 1 broken-<clinit> pattern(s)]
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManagerViewModel$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManagerViewModel$1)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewModelProvider$Factory, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewModelProvider$Factory)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewModelProvider, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewModelProvider)
+[I] Mac.apk.AppCl: loadClass(java.lang.StringBuilder, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewModelProvider$KeyedFactory, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewModelProvider$KeyedFactory)
+[I] Mac.apk.AppCl: loadClass(java.util.HashSet, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.collection.SparseArrayCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.collection.SparseArrayCompat)
+[I] Mac.apk.AppCl: loadClass(java.lang.Cloneable, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ReportFragment, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.ReportFragment)
+[I] Mac.apk.AppCl: loadClass(android.app.Fragment, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.app.FragmentManager, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.app.FragmentTransaction, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.Recreator, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.savedstate.Recreator)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.GenericLifecycleObserver, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.GenericLifecycleObserver)
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.SavedStateRegistry$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.savedstate.SavedStateRegistry$1)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.Lifecycle$Event, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.Lifecycle$Event)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.LifecycleRegistry$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.LifecycleRegistry$1)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.internal.SafeIterableMap$IteratorWithAdditions, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.internal.SafeIterableMap$IteratorWithAdditions)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.internal.SafeIterableMap$SupportRemove, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.internal.SafeIterableMap$SupportRemove)
+[I] Mac.apk.AppCl: loadClass(java.lang.Boolean, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.os.Looper, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.Collections, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.R$styleable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.R$styleable)
+[I] Mac.apk.AppCl: loadClass(android.util.TypedValue, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.R$attr, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.R$attr)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.R$layout, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.R$layout)
+[D] Mac.apk.Resources: openRawResource(0x7f0b0017) -> res/layout-v26/abc_screen_toolbar.xml (in place)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionBarOverlayLayout, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionBarOverlayLayout)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.DecorContentParent, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.DecorContentParent)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.NestedScrollingParent, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.NestedScrollingParent)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.NestedScrollingParent2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.NestedScrollingParent2)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.NestedScrollingParent3, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.NestedScrollingParent3)
+[I] Mac.apk.AppCl: loadClass(android.view.ViewGroup, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.util.AttributeSet, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.graphics.Rect, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.WindowInsetsCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.WindowInsetsCompat)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.WindowInsetsCompat$Builder, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.WindowInsetsCompat$Builder)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.WindowInsetsCompat$BuilderImpl29, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.WindowInsetsCompat$BuilderImpl29)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.WindowInsetsCompat$BuilderImpl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.WindowInsetsCompat$BuilderImpl)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.WindowInsetsCompat$Impl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.WindowInsetsCompat$Impl)
+[I] Mac.apk.AppCl: loadClass(android.view.WindowInsets$Builder, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.WindowInsets, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.WindowInsetsCompat$Impl29, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.WindowInsetsCompat$Impl29)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.WindowInsetsCompat$Impl28, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.WindowInsetsCompat$Impl28)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.WindowInsetsCompat$Impl21, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.WindowInsetsCompat$Impl21)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.WindowInsetsCompat$Impl20, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.WindowInsetsCompat$Impl20)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionBarOverlayLayout$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionBarOverlayLayout$1)
+[I] Mac.apk.AppCl: loadClass(android.animation.AnimatorListenerAdapter, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionBarOverlayLayout$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionBarOverlayLayout$2)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionBarOverlayLayout$3, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionBarOverlayLayout$3)
+[I] Mac.apk.AppCl: loadClass(android.content.pm.ApplicationInfo, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.OverScroller, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.NestedScrollingParentHelper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.NestedScrollingParentHelper)
+[I] Mac.apk.LayoutInflater: include: layoutRef='@layout/abc_screen_content_include' parent=ActionBarOverlayLayout
+[D] Mac.apk.Resources: openRawResource(0x7f0b0014) -> res/layout/abc_screen_content_include.xml (in place)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ContentFrameLayout, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ContentFrameLayout)
+[I] Mac.apk.AppCl: loadClass(android.widget.FrameLayout, resolve=false)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ActionBarOverlayLayout child=<androidx.appcompat.widget.ContentFrameLayout>
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionBarOverlayLayout$LayoutParams, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionBarOverlayLayout$LayoutParams)
+[I] Mac.apk.AppCl: loadClass(android.view.ViewGroup$MarginLayoutParams, resolve=false)
+[I] Mac.apk.LayoutInflater: merge: addView ContentFrameLayout id=0x7f080032 to ActionBarOverlayLayout(now 1 children)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionBarContainer, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionBarContainer)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionBarBackgroundDrawable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionBarBackgroundDrawable)
+[I] Mac.apk.AppCl: loadClass(android.graphics.drawable.Drawable, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ViewCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ViewCompat)
+[I] Mac.apk.AppCl: loadClass(java.util.concurrent.atomic.AtomicInteger, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.R$id, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.R$id)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ViewCompat$AccessibilityPaneVisibilityManager, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ViewCompat$AccessibilityPaneVisibilityManager)
+[I] Mac.apk.AppCl: loadClass(android.view.ViewTreeObserver$OnGlobalLayoutListener, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.View$OnAttachStateChangeListener, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.View, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.R$id, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.R$id)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ActionBarOverlayLayout child=<androidx.appcompat.widget.ActionBarContainer>
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.Toolbar, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.Toolbar)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.Toolbar$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.Toolbar$1)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionMenuView$OnMenuItemClickListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionMenuView$OnMenuItemClickListener)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.Toolbar$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.Toolbar$2)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ViewCompat$Api29Impl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ViewCompat$Api29Impl)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.RtlSpacingHelper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.RtlSpacingHelper)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.content.res.AppCompatResources, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.content.res.AppCompatResources)
+[I] Mac.apk.AppCl: loadClass(java.lang.ThreadLocal, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.resources.R$drawable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.resources.R$drawable)
+[I] Mac.apk.AppCl: loadClass(androidx.core.content.ContextCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.content.ContextCompat)
+[D] Mac.apk.Resources: openRawResource(0x7f070056) -> res/drawable/abc_vector_test.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070056) -> res/drawable/abc_vector_test.xml (in place)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.DrawableUtils, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.DrawableUtils)
+[I] Mac.apk.AppCl: loadClass(android.graphics.Insets, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.vectordrawable.graphics.drawable.VectorDrawableCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.vectordrawable.graphics.drawable.VectorDrawableCompat)
+[I] Mac.apk.AppCl: loadClass(androidx.vectordrawable.graphics.drawable.VectorDrawableCommon, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.vectordrawable.graphics.drawable.VectorDrawableCommon) -> defineClass [rewritten: repaired 1 broken-<clinit> pattern(s)]
+[I] Mac.apk.AppCl: loadClass(androidx.core.graphics.drawable.TintAwareDrawable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.graphics.drawable.TintAwareDrawable)
+[I] Mac.apk.AppCl: loadClass(android.text.TextUtils, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatImageButton, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatImageButton)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.TintableBackgroundView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.TintableBackgroundView)
+[I] Mac.apk.AppCl: loadClass(androidx.core.widget.TintableImageSourceView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.widget.TintableImageSourceView)
+[I] Mac.apk.AppCl: loadClass(android.widget.ImageButton, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.TintContextWrapper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.TintContextWrapper)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.TintResources, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.TintResources)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ResourcesWrapper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ResourcesWrapper)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ThemeUtils, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ThemeUtils)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatBackgroundHelper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatBackgroundHelper)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatImageHelper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatImageHelper)
+[I] Mac.apk.AppCl: loadClass(android.widget.ImageView, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.Toolbar$LayoutParams, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.Toolbar$LayoutParams)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.ActionBar$LayoutParams, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.ActionBar$LayoutParams)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ActionBarContainer child=<androidx.appcompat.widget.Toolbar>
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionBarContextView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionBarContextView)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AbsActionBarView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AbsActionBarView) -> defineClass [rewritten: repaired 1 broken-<clinit> pattern(s)]
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AbsActionBarView$VisibilityAnimListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AbsActionBarView$VisibilityAnimListener)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ViewPropertyAnimatorListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ViewPropertyAnimatorListener)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ActionBarContainer child=<androidx.appcompat.widget.ActionBarContextView>
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.DecorToolbar, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.DecorToolbar)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ToolbarWidgetWrapper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ToolbarWidgetWrapper)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.R$string, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.R$string)
+[I] Mac.apk.AppCl: loadClass(android.view.ViewGroup$LayoutParams, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.Math, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ToolbarWidgetWrapper$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ToolbarWidgetWrapper$1)
+[I] Mac.apk.AppCl: loadClass(android.view.View$OnClickListener, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.menu.ActionMenuItem, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.menu.ActionMenuItem)
+[I] Mac.apk.AppCl: loadClass(androidx.core.internal.view.SupportMenuItem, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.internal.view.SupportMenuItem)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatDelegateImpl$3, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatDelegateImpl$3)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.OnApplyWindowInsetsListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.OnApplyWindowInsetsListener)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ViewCompat$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ViewCompat$1)
+[I] Mac.apk.AppCl: loadClass(android.view.View$OnApplyWindowInsetsListener, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ViewUtils, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ViewUtils)
+[I] Mac.apk.AppCl: loadClass(java.lang.NoSuchMethodException, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.util.Log, resolve=false)
+[D] ViewUtils: Could not find method computeFitSystemWindows. Oh well.
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionBarOverlayLayout$ActionBarVisibilityCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionBarOverlayLayout$ActionBarVisibilityCallback)
+[I] Mac.apk.AppCl: loadClass(android.util.SparseArray, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.graphics.Canvas, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.CharSequence, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.menu.MenuPresenter$Callback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.menu.MenuPresenter$Callback)
+[D] ViewUtils: Could not find method makeOptionalFitsSystemWindows. Oh well...
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeLifecycleOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeLifecycleOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeViewModelStoreOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeViewModelStoreOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeFullyDrawnReporterOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeFullyDrawnReporterOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner) -> ClassNotFound
+[vsync] display rate 120 Hz (cap 120, MACAPK_MAX_FPS) -- paces present + guest drive + Display.getRefreshRate()
+[I] cocoa_v2: setRenderer view=0xb80e60f00 target=com.macapk.loader.ViewCanvasDriver
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatDelegateImpl$5, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatDelegateImpl$5)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ContentFrameLayout$OnAttachListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ContentFrameLayout$OnAttachListener)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatTextView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatTextView)
+[I] Mac.apk.AppCl: loadClass(androidx.core.widget.TintableCompoundDrawablesView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.widget.TintableCompoundDrawablesView)
+[I] Mac.apk.AppCl: loadClass(androidx.core.widget.AutoSizeableTextView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.widget.AutoSizeableTextView)
+[I] Mac.apk.AppCl: loadClass(android.widget.TextView, resolve=false)
+[D] Mac.apk.Resources: openRawResource(0x7f050011) -> res/color/abc_secondary_text_material_dark.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f050007) -> res/color/abc_hint_foreground_material_dark.xml (in place)
+[W] Mac.apk.Resources: openRawResource(0x7f050029) missed: type=color name=colorAccent
+[D] Mac.apk.Resources: openRawResource(0x7f050007) -> res/color/abc_hint_foreground_material_dark.xml (in place)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatTextHelper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatTextHelper)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatTextViewAutoSizeHelper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatTextViewAutoSizeHelper)
+[I] Mac.apk.AppCl: loadClass(android.graphics.RectF, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.concurrent.ConcurrentHashMap, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatTextViewAutoSizeHelper$Impl29, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatTextViewAutoSizeHelper$Impl29)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatTextViewAutoSizeHelper$Impl23, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatTextViewAutoSizeHelper$Impl23)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatTextViewAutoSizeHelper$Impl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatTextViewAutoSizeHelper$Impl)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatTextHelper$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatTextHelper$1)
+[I] Mac.apk.AppCl: loadClass(androidx.core.content.res.ResourcesCompat$FontCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.content.res.ResourcesCompat$FontCallback)
+[I] Mac.apk.AppCl: loadClass(androidx.core.content.res.ResourcesCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.content.res.ResourcesCompat)
+[I] Mac.apk.AppCl: loadClass(androidx.core.content.res.ResourcesCompat$FontCallback$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.content.res.ResourcesCompat$FontCallback$2)
+[I] Mac.apk.AppCl: loadClass(android.graphics.Typeface, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatEditText, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatEditText)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatTextClassifierHelper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatTextClassifierHelper)
+[I] Mac.apk.AppCl: loadClass(android.text.TextUtils$TruncateAt, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatDelegateImpl$PanelFeatureState, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatDelegateImpl$PanelFeatureState)
+[D] Mac.apk.Resources: openRawResource(0x7f0b001d) -> res/layout-v22/activity_main.xml (in place)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatViewInflater, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatViewInflater)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ContentFrameLayout child=<ScrollView>
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.ConstraintLayout, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.ConstraintLayout)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.ConstraintWidgetContainer, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.ConstraintWidgetContainer)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.WidgetContainer, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.WidgetContainer)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.ConstraintWidget, resolve=false)
+[I] cocoa_v2: drawInMTKView first fired (javaVm=0x107443630 ref=0xb83024882 paused=0 bounds=1800x1097 drawable=3600x2194)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.ConstraintWidget)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.analyzer.WidgetRun, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.analyzer.WidgetRun)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.analyzer.Dependency, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.analyzer.Dependency)
+[vsync] display vsync now ticks on its own thread (MACAPK_VSYNC_THREAD; =0 ticks on the AppKit main thread)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.ConstraintAnchor, resolve=false)
+[choreo] fire #0 moved=0 loopers=1
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.ConstraintAnchor)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.ConstraintAnchor$Type, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.ConstraintAnchor$Type)
+[I] cocoa_v2: app-window box display=3600x2194 -> window=3600x2194 px (insets top=0 bottom=0 left=0 right=0)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.ConstraintWidget$DimensionBehaviour, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.ConstraintWidget$DimensionBehaviour)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.analyzer.BasicMeasure, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.analyzer.BasicMeasure)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.analyzer.BasicMeasure$Measure, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.analyzer.BasicMeasure$Measure)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.analyzer.DependencyGraph, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.analyzer.DependencyGraph)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.LinearSystem, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.LinearSystem)
+[I] cocoa_v2: ANGLE sublayer added bounds=1800x1097 drawable=3600x2194 scale=2.0 window-insets top=0 bottom=0 frame=(0,0 1800x1097)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.SolverVariable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.SolverVariable)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.ArrayRow, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.ArrayRow)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.LinearSystem$Row, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.LinearSystem$Row)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.Cache, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.Cache)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.Pools$SimplePool, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.Pools$SimplePool)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.Pools$Pool, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.Pools$Pool)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.PriorityGoalRow, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.PriorityGoalRow)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.ArrayLinkedVariables, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.ArrayLinkedVariables)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.ArrayRow$ArrayRowVariables, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.ArrayRow$ArrayRowVariables)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.PriorityGoalRow$GoalVariableAccessor, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.PriorityGoalRow$GoalVariableAccessor)
+[I] Mac.apk.AppCl: loadClass(java.lang.Comparable, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.ChainHead, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.ChainHead)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.ConstraintLayout$Measurer, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.ConstraintLayout$Measurer)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.analyzer.BasicMeasure$Measurer, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.analyzer.BasicMeasure$Measurer)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.R$styleable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.R$styleable)
+[I] angle: EGL initialized: 1.5
+[I] angle: blob cache: enabled at /Applications/BmiCalc.app/Contents/android/.macapk/code/.angle_blob/fd0e3eb6b9a2ff92 (0 entries, 0 KB warm, budget 256 MB)
+[I] angle: EGL context client version: 2
+[I] angle: initial context state: GLES spec defaults (MACAPK_GL_DEFAULTS)
+[I] angle: ANGLE active: GL_RENDERER=ANGLE (Apple, ANGLE Metal Renderer: Apple M4 Pro, Version 26.7.3 (Build 25G342))
+[I] angle: AngleBeginFrame call #1 tid=21493769 makeCurrent=1 ctx=0x1
+[I] cocoa_v2: native-EGL window layer created at surface creation 3600x2194 (hidden, published by ANativeWindow_fromSurface; MACAPK_SV_LAYER_AT_CREATE)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ScrollView child=<androidx.constraintlayout.widget.ConstraintLayout>
+[I] angle: AngleEndFrame call #1 (g_init=1, surface=0x1)
+[I] angle: first frame presented 2 ms after EGL init
+[I] angle: blob cache (first-frame): 0 lookups -> 0 hit / 0 miss (0% hit), 0 stored (0 KB), 0 KB served, 0 skipped, dir=0 KB
+[I] angle: DUMPFRAME env=<unset>
+[I] angle: AngleBeginFrame call #2 tid=21493769 makeCurrent=1 ctx=0x1
+[I] angle: AngleEndFrame call #2 (g_init=1, surface=0x1)
+[I] Mac.apk.AppCl: loadClass(androidx.core.graphics.TypefaceCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.graphics.TypefaceCompat)
+[I] Mac.apk.AppCl: loadClass(androidx.core.graphics.TypefaceCompatApi29Impl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.graphics.TypefaceCompatApi29Impl)
+[I] Mac.apk.AppCl: loadClass(androidx.core.graphics.TypefaceCompatBaseImpl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.graphics.TypefaceCompatBaseImpl)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<TextView>
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.ConstraintLayout$LayoutParams, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.ConstraintLayout$LayoutParams)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.ConstraintLayout$LayoutParams$Table, resolve=false)
+[I] angle: AngleBeginFrame call #3 tid=21493769 makeCurrent=1 ctx=0x1
+[I] angle: AngleEndFrame call #3 (g_init=1, surface=0x1)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.ConstraintLayout$LayoutParams$Table)
+[I] Mac.apk.AppCl: loadClass(android.util.SparseIntArray, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.Guideline, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.Guideline)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.ConstraintHelper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.ConstraintHelper) -> defineClass [rewritten: repaired 1 broken-<clinit> pattern(s)]
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.TableFragment, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.TableFragment)
+[I] Mac.apk.AppCl: loadClass(androidx.core.app.TaskStackBuilder, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.app.TaskStackBuilder)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.ActionMode$Callback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.ActionMode$Callback)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.ActionMode, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.ActionMode)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.ActionBarDrawerToggle$Delegate, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.ActionBarDrawerToggle$Delegate)
+[I] Mac.apk.AppCl: loadClass(android.view.KeyEvent, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.MenuInflater, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.ActionBar, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.ActionBar)
+[I] Mac.apk.AppCl: loadClass(androidx.loader.app.LoaderManager, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.loader.app.LoaderManager)
+[I] Mac.apk.AppCl: loadClass(android.content.IntentSender, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.content.IntentSender$SendIntentException, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.app.SharedElementCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.app.SharedElementCallback) -> defineClass [rewritten: repaired 1 broken-<clinit> pattern(s)]
+[I] Mac.apk.AppCl: loadClass(java.io.FileDescriptor, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.io.PrintWriter, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManager$OnBackStackChangedListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManager$OnBackStackChangedListener)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.Fragment$SavedState, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.Fragment$SavedState)
+[I] Mac.apk.AppCl: loadClass(android.os.Parcelable, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManager$FragmentLifecycleCallbacks, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManager$FragmentLifecycleCallbacks) -> defineClass [rewritten: repaired 1 broken-<clinit> pattern(s)]
+[I] Mac.apk.AppCl: loadClass(java.lang.RuntimeException, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentTransaction, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentTransaction)
+[I] Mac.apk.AppCl: loadClass(java.util.List, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManagerImpl$AnimationOrAnimator, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManagerImpl$AnimationOrAnimator)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.BackStackRecord, resolve=false)
+[choreo] fire #1 moved=0 loopers=1
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.BackStackRecord)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManager$BackStackEntry, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManager$BackStackEntry)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManagerImpl$OpGenerator, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManagerImpl$OpGenerator)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManagerNonConfig, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManagerNonConfig)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentManagerImpl$6, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentManagerImpl$6)
+[I] Mac.apk.AppCl: loadClass(java.lang.ClassLoader, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.reflect.Constructor, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.UUID, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.Fragment$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.Fragment$1)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.MutableLiveData, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.MutableLiveData)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.LiveData, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.LiveData) -> defineClass [rewritten: repaired 1 broken-<clinit> pattern(s)]
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.LiveData$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.LiveData$1)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.Fragment$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.Fragment$2)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.Fragment$AnimationInfo, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.Fragment$AnimationInfo)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentViewLifecycleOwner, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentViewLifecycleOwner)
+[I] Mac.apk.AppCl: loadClass(java.util.concurrent.TimeUnit, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.ContextMenu, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.ContextMenu$ContextMenuInfo, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.animation.Animation, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.animation.Animator, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.Fragment$OnStartEnterTransitionListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.Fragment$OnStartEnterTransitionListener)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentTransaction$Op, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentTransaction$Op)
+[I] Mac.apk.AppCl: loadClass(java.lang.reflect.Modifier, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.Fragment$4, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.Fragment$4)
+[D] Mac.apk.Resources: openRawResource(0x7f0b0021) -> res/layout/fragment_table.xml (in place)
+[I] Mac.apk.LayoutInflater: buildLP: parent=FrameLayout child=<TableLayout>
+[I] Mac.apk.LayoutInflater: buildLP: parent=TableLayout child=<TableRow>
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[choreo] fire #2 moved=0 loopers=1
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[I] Mac.apk.LayoutInflater: buildLP: parent=TableRow child=<TextView>
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[I] Mac.apk.LayoutInflater: buildLP: parent=TableRow child=<TextView>
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[choreo] fire #3 moved=0 loopers=1
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[I] Mac.apk.LayoutInflater: buildLP: parent=TableRow child=<TextView>
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f070068) -> res/drawable/cell_shape.xml (in place)
+[I] Mac.apk.LayoutInflater: buildLP: parent=TableRow child=<TextView>
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.executor.ArchTaskExecutor, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.executor.ArchTaskExecutor)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.executor.TaskExecutor, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.executor.TaskExecutor)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.executor.ArchTaskExecutor$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.executor.ArchTaskExecutor$1)
+[I] Mac.apk.AppCl: loadClass(java.util.concurrent.Executor, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.executor.ArchTaskExecutor$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.executor.ArchTaskExecutor$2)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.executor.DefaultTaskExecutor, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.executor.DefaultTaskExecutor)
+[I] Mac.apk.AppCl: loadClass(androidx.arch.core.executor.DefaultTaskExecutor$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.arch.core.executor.DefaultTaskExecutor$1)
+[I] Mac.apk.AppCl: loadClass(java.util.concurrent.ThreadFactory, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.concurrent.Executors, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.Thread, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentTransition, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentTransition)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentTransitionCompat21, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentTransitionCompat21)
+[I] Mac.apk.AppCl: loadClass(androidx.fragment.app.FragmentTransitionImpl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.fragment.app.FragmentTransitionImpl)
+[I] Mac.apk.AppCl: loadClass(androidx.transition.FragmentTransitionSupport, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.transition.FragmentTransitionSupport) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(java.lang.Exception, resolve=false)
+[I] Mac.apk.FragmentInflaterFactory: M0: <fragment com.ei.bmicalc.TableFragment> view attached during onCreate (from-layout floor at VIEW_CREATED)
+[I] Mac.apk.FragmentInflaterFactory: M0: <fragment com.ei.bmicalc.TableFragment> inflates to its own view android.widget.FrameLayout id=0x7f080102 (androidx FragmentLayoutInflaterFactory returns fragment.mView)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<fragment>
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<TextView>
+[choreo] fire #4 moved=0 loopers=1
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<CalendarView>
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<TextView>
+[I] Mac.apk.AppCl: loadClass(java.text.DecimalFormat, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.text.NumberFormat, resolve=false)
+[D] Mac.apk.Resources: openRawResource(0x7f0b0020) -> res/layout-v22/fragment_height.xml (in place)
+[choreo] fire #5 moved=0 loopers=1
+[I] Mac.apk.LayoutInflater: buildLP: parent=LinearLayout child=<EditText>
+[I] Mac.apk.LayoutInflater: buildLP: parent=LinearLayout child=<TextView>
+[choreo] fire #6 moved=0 loopers=1
+[I] Mac.apk.LayoutInflater: buildLP: parent=LinearLayout child=<EditText>
+[I] Mac.apk.LayoutInflater: buildLP: parent=LinearLayout child=<TextView>
+[choreo] fire #7 moved=0 loopers=1
+[I] Mac.apk.LayoutInflater: buildLP: parent=LinearLayout child=<EditText>
+[I] Mac.apk.LayoutInflater: buildLP: parent=LinearLayout child=<TextView>
+[I] Mac.apk.FragmentInflaterFactory: M0: <fragment com.ei.bmicalc.ImperialHeightFragment> view attached during onCreate (from-layout floor at VIEW_CREATED)
+[I] Mac.apk.FragmentInflaterFactory: M0: <fragment com.ei.bmicalc.ImperialHeightFragment> inflates to its own view android.widget.LinearLayout id=0x7f080092 (androidx FragmentLayoutInflaterFactory returns fragment.mView)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<fragment>
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatSpinner, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatSpinner)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatSpinner$DialogPopup, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatSpinner$DialogPopup)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatSpinner$SpinnerPopup, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatSpinner$SpinnerPopup)
+[I] Mac.apk.AppCl: loadClass(android.content.DialogInterface$OnClickListener, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.ArrayAdapter, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatSpinner$DropDownAdapter, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatSpinner$DropDownAdapter)
+[I] Mac.apk.AppCl: loadClass(android.widget.ListAdapter, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.SpinnerAdapter, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.ThemedSpinnerAdapter, resolve=false)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<Spinner>
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<TextView>
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<EditText>
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<Spinner>
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatButton, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatButton)
+[I] Mac.apk.AppCl: loadClass(android.widget.Button, resolve=false)
+[W] Mac.apk.Resources: openRawResource(0x7f050028) missed: type=color name=button_material_light
+[I] Mac.apk.AppCl: loadClass(android.text.method.PasswordTransformationMethod, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.accessibility.AccessibilityEvent, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.lang.IllegalArgumentException, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.content.res.ColorStateList, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.accessibility.AccessibilityNodeInfo, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.ActionMode$Callback, resolve=false)
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<Button>
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<Button>
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<Button>
+[I] Mac.apk.LayoutInflater: buildLP: parent=ConstraintLayout child=<Button>
+[I] Mac.apk.AppCl: loadClass(java.io.File, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.CalendarView, resolve=false)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.MainActivity$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.MainActivity$1)
+[I] Mac.apk.AppCl: loadClass(android.widget.CalendarView$OnDateChangeListener, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.TableLayout, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.text.SimpleDateFormat, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.Locale, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.text.DateFormat, resolve=false)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.WeightCategories, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.WeightCategories)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.WeightCategories$WeightCategory, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.WeightCategories$WeightCategory)
+[I] Mac.apk.AppCl: loadClass(java.lang.Integer, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.util.Map, resolve=false)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.MainActivity$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.MainActivity$2)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.MainActivity$3, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.MainActivity$3)
+[I] Mac.apk.AppCl: loadClass(android.widget.AdapterView$OnItemSelectedListener, resolve=false)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.MainActivity$4, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.MainActivity$4)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.MainActivity$5, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.MainActivity$5)
+[I] Mac.apk.AppCl: loadClass(android.os.Environment, resolve=false)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.MainActivity$6, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.MainActivity$6)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.MainActivity$7, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.MainActivity$7)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.BmiDataContract, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.BmiDataContract)
+[I] Mac.apk.AppCl: loadClass(android.content.SharedPreferences, resolve=false)
+[I] Mac.apk.AppCl: loadClass(com.ei.bmicalc.BmiUtils, resolve=false)
+[I] Mac.apk.AppCl: findClass(com.ei.bmicalc.BmiUtils)
+[I] Mac.apk.AppCl: loadClass(java.util.Date, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeLifecycleOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeLifecycleOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ViewTreeViewModelStoreOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.lifecycle.ViewTreeViewModelStoreOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.savedstate.ViewTreeSavedStateRegistryOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeOnBackPressedDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.activity.ViewTreeFullyDrawnReporterOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.activity.ViewTreeFullyDrawnReporterOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner, resolve=false)
+[W] Mac.apk.AppCl: findClass(androidx.navigationevent.ViewTreeNavigationEventDispatcherOwner) -> ClassNotFound
+[I] Mac.apk.AppCl: loadClass(java.io.FileOutputStream, resolve=false)
+[I] Mac.apk.AppCl: loadClass(java.io.InputStream, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.MotionEvent, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.widget.Adapter, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.inputmethod.EditorInfo, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.inputmethod.InputConnection, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.text.Editable, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.textclassifier.TextClassifier, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.menu.MenuBuilder, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.menu.MenuBuilder)
+[I] Mac.apk.AppCl: loadClass(androidx.core.internal.view.SupportMenu, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.internal.view.SupportMenu)
+[I] Mac.apk.AppCl: loadClass(java.lang.CloneNotSupportedException, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.content.res.AssetManager, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.LifecycleRegistryOwner, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.LifecycleRegistryOwner)
+[I] Mac.apk.AppCl: loadClass(androidx.activity.OnBackPressedDispatcher$OnBackPressedCancellable, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.activity.OnBackPressedDispatcher$OnBackPressedCancellable)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.WindowDecorActionBar, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.WindowDecorActionBar)
+[I] Mac.apk.AppCl: loadClass(android.view.animation.AccelerateInterpolator, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.WindowDecorActionBar$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.WindowDecorActionBar$1)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ViewPropertyAnimatorListenerAdapter, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ViewPropertyAnimatorListenerAdapter)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.WindowDecorActionBar$2, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.WindowDecorActionBar$2)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.WindowDecorActionBar$3, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.WindowDecorActionBar$3)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ViewPropertyAnimatorUpdateListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ViewPropertyAnimatorUpdateListener)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.ActionBarPolicy, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.ActionBarPolicy)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.R$bool, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.R$bool)
+[I] Mac.apk.ActivityHost: lifecycle: drove 3 registry(ies):
+    - androidx.lifecycle.LifecycleRegistry  state=RESUMED
+    - androidx.lifecycle.LifecycleRegistry  state=RESUMED
+    - androidx.lifecycle.LifecycleRegistry  state=RESUMED
+[I] Mac.apk.AppCl: loadClass(androidx.core.app.ComponentActivity$ExtraData, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.app.ComponentActivity$ExtraData)
+[I] Mac.apk.FragmentLifecycle: M4: fragment com.ei.bmicalc.TableFragment view=true resumed=true
+[I] Mac.apk.FragmentLifecycle: M4: fragment com.ei.bmicalc.ImperialHeightFragment view=true resumed=true
+[I] Mac.apk.AppCl: loadClass(androidx.lifecycle.ReportFragment$ActivityInitializationListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.lifecycle.ReportFragment$ActivityInitializationListener)
+[I] Mac.apk.FragmentLifecycle: M4: fragment androidx.lifecycle.ReportFragment view=false resumed=true
+[I] Mac.apk.FragmentLifecycle: M4: drove 4 FragmentManager(s), 3 fragment(s) to the host state
+[I] Looper: MACAPK_REAL_LOOPER: main loop dispatched #1 on thread=main
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.ToolbarActionBar, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.ToolbarActionBar)
+[I] Mac.apk.AppCl: loadClass(android.view.ViewConfiguration, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ViewConfigurationCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ViewConfigurationCompat)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.app.AppCompatDelegateImpl$ActionMenuPresenterCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.app.AppCompatDelegateImpl$ActionMenuPresenterCallback)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionMenuPresenter, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionMenuPresenter)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ActionProvider$SubUiVisibilityListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ActionProvider$SubUiVisibilityListener)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.menu.BaseMenuPresenter, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.menu.BaseMenuPresenter)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.menu.MenuPresenter, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.menu.MenuPresenter)
+[I] Mac.apk.AppCl: loadClass(android.util.SparseBooleanArray, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionMenuPresenter$PopupPresenterCallback, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionMenuPresenter$PopupPresenterCallback)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionMenuView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionMenuView)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.menu.MenuBuilder$ItemInvoker, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.menu.MenuBuilder$ItemInvoker)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.menu.MenuView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.menu.MenuView)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.LinearLayoutCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.LinearLayoutCompat)
+[I] Mac.apk.AppCl: loadClass(android.util.DisplayMetrics, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.Toolbar$ExpandedActionViewMenuPresenter, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.Toolbar$ExpandedActionViewMenuPresenter)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionMenuPresenter$OverflowMenuButton, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionMenuPresenter$OverflowMenuButton)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionMenuView$ActionMenuChildView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionMenuView$ActionMenuChildView)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.AppCompatImageView, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.AppCompatImageView)
+[D] Mac.apk.Resources: openRawResource(0x7f07001d) -> res/drawable/abc_ic_menu_overflow_material.xml (in place)
+[D] Mac.apk.Resources: openRawResource(0x7f07001d) -> res/drawable/abc_ic_menu_overflow_material.xml (in place)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.TooltipCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.TooltipCompat)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionMenuPresenter$OverflowMenuButton$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionMenuPresenter$OverflowMenuButton$1)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ForwardingListener, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ForwardingListener)
+[I] Mac.apk.AppCl: loadClass(android.view.View$OnTouchListener, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.View$MeasureSpec, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.SupportMenuInflater, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.SupportMenuInflater)
+[D] Mac.apk.Resources: openRawResource(0x7f0c0000) -> res/menu/main_menu.xml (in place)
+[I] Mac.apk.AppCl: loadClass(android.util.Xml, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.SupportMenuInflater$MenuState, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.SupportMenuInflater$MenuState)
+[I] Mac.apk.AppCl: loadClass(org.xmlpull.v1.XmlPullParser, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.view.menu.MenuItemImpl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.view.menu.MenuItemImpl)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.MenuItemCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.MenuItemCompat)
+[I] Mac.apk.AppCl: loadClass(android.content.res.XmlResourceParser, resolve=false)
+[I] Mac.apk.AppCl: loadClass(android.view.KeyCharacterMap, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.ActionMenuView$LayoutParams, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.ActionMenuView$LayoutParams)
+[I] Mac.apk.AppCl: loadClass(androidx.appcompat.widget.LinearLayoutCompat$LayoutParams, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.appcompat.widget.LinearLayoutCompat$LayoutParams)
+[I] Mac.apk.ViewCanvasDriver: surfaceChanged 3600x2194 [owner=true tid=18]
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.MarginLayoutParamsCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.MarginLayoutParamsCompat)
+[I] Mac.apk.AppCl: loadClass(androidx.core.util.ObjectsCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.util.ObjectsCompat)
+[I] Mac.apk.AppCl: loadClass(java.util.Objects, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.Placeholder, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.Placeholder)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.ConstraintWidget$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.ConstraintWidget$1)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.Optimizer, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.Optimizer)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.Guideline, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.Guideline)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.Barrier, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.Barrier)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.HelperWidget, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.HelperWidget)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.Helper, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.Helper)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.VirtualLayout, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.VirtualLayout)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.ConstraintLayout$1, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.ConstraintLayout$1)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.widget.VirtualLayout, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.widget.VirtualLayout) -> defineClass [rewritten: repaired 1 broken-<clinit> pattern(s)]
+[I] Mac.apk.LayoutInflater: inflate(0x1090008): platform layout via Resources.getLayout (AxmlParser)
+[I] Mac.apk.LayoutInflater: buildLP: parent=AppCompatSpinner child=<TextView>
+[I] Mac.apk.LayoutInflater: buildLP: parent=AppCompatSpinner child=<TextView>
+[I] Mac.apk.LayoutInflater: buildLP: parent=AppCompatSpinner child=<TextView>
+[I] Mac.apk.LayoutInflater: buildLP: parent=AppCompatSpinner child=<TextView>
+[I] Mac.apk.LayoutInflater: buildLP: parent=AppCompatSpinner child=<TextView>
+[I] Mac.apk.LayoutInflater: buildLP: parent=AppCompatSpinner child=<TextView>
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.analyzer.Direct, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.analyzer.Direct)
+[I] Mac.apk.AppCl: loadClass(java.util.Arrays, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.SolverVariable$Type, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.SolverVariable$Type)
+[I] Mac.apk.AppCl: loadClass(androidx.constraintlayout.solver.widgets.Chain, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.constraintlayout.solver.widgets.Chain)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.GravityCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.GravityCompat)
+[I] Mac.apk.AppCl: loadClass(android.view.Gravity, resolve=false)
+[I] Mac.apk.AppCl: loadClass(androidx.core.graphics.drawable.DrawableCompat, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.graphics.drawable.DrawableCompat)
+[I] Mac.apk.ViewCanvasDriver: snapshot-pump: not resolvable here -- EXPECTED and HARMLESS, the app's own Recomposer/GlobalSnapshotManager does this itself (changelog 2026-06-21 'THE PUMP IS REFUTED'); not a missing API: java.lang.ClassNotFoundException: androidx.compose.runtime.snapshots.Snapshot
+[I] Mac.apk.SurfaceView: video sink state -> NONE
+[I] Mac.apk.ViewCanvasDriver: MRV-first-entry root=FrameLayout
+[I] Mac.apk.AppCl: loadClass(androidx.core.graphics.Insets, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.graphics.Insets)
+[I] Mac.apk.AppCl: loadClass(androidx.core.view.ViewCompat$Api21Impl, resolve=false)
+[I] Mac.apk.AppCl: findClass(androidx.core.view.ViewCompat$Api21Impl)
+[I] Mac.apk.ViewCanvasDriver: inset-dispatch attempted=1 delivered=1 OK
+[I] Mac.apk.GlideRescue: scan#1: 1 ImageViews, 0 with non-empty keyedTags
+[I] Mac.apk.ViewCanvasDriver: FrameLayout@3120ac43 [0,0-3600,2194] vis=0 meas=3600x2194
+[I] Mac.apk.ViewCanvasDriver:   ActionBarOverlayLayout@7e593158 [0,0-3600,2194] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x2194 id=0x7f080075
+[I] Mac.apk.ViewCanvasDriver:     ContentFrameLayout@7995bfdf [0,128-3600,2194] vis=0 lp=-1x-1 margins=0,128,0,0 lpcls=LayoutParams meas=3600x2066 id=0x1020002
+[I] Mac.apk.ViewCanvasDriver:       ScrollView@33dac27a [0,0-3600,2066] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x2066 id=0x7f0800b6
+[I] Mac.apk.ViewCanvasDriver:         ConstraintLayout@2007ac9d [0,0-3600,504] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x504
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@4a2e9d19 [0,0-3600,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x38 id=0x7f080103 text='BMI Values' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           FrameLayout@317fc76a [0,38-3600,76] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x38 id=0x7f080102
+[I] Mac.apk.ViewCanvasDriver:             TableLayout@54531a2d [0,0-3600,38] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x38 ori=1 id=0x7f080101
+[I] Mac.apk.ViewCanvasDriver:               TableRow@49ad277e [0,0-3600,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x38 ori=0 id=0x7f080099
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@7755bd07 [0,0-856,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=856x38 id=0x7f080072 text='Date' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@38de6010 [856,0-1744,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=888x38 id=0x7f080124 text='Weight' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@74108754 [1744,0-2595,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=851x38 id=0x7f080055 text='BMI' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@54a6d87f [2595,0-3600,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=1005x38 id=0x7f080061 text='Weight category' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@ec1fa69 [16,76-3600,114] vis=0 lp=-1x-2 margins=16,0,0,16 lpcls=LayoutParams meas=3584x38 id=0x7f0800ab text='Please enter the date measurements were taken.' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           CalendarView@4554c541 [16,130-3584,130] vis=0 lp=0x-2 margins=16,16,16,0 lpcls=LayoutParams meas=3568x0 id=0x7f08005f
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@6d47b337 [16,183-116,221] vis=0 lp=100x-2 margins=16,0,0,16 lpcls=LayoutParams meas=100x38 id=0x7f0800ad text='Height:' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           LinearLayout@5202a293 [132,146-3421,237] vis=0 lp=0x-2 margins=16,16,16,0 lpcls=LayoutParams meas=3289x91 ori=0 id=0x7f080092
+[I] Mac.apk.ViewCanvasDriver:             AppCompatEditText@3d8c5e6b [0,0-0,0] vis=8 lp=-1x-2 pad=8,20,8,22 lpcls=LayoutParams meas=0x0 id=0x7f08011a clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@67c663dc [0,0-0,0] vis=8 lp=-2x-2 lpcls=LayoutParams meas=0x0 id=0x7f0800aa text='cm' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:             AppCompatEditText@548d4aa3 [0,0-812,91] vis=0 lp=0x-2 pad=8,20,8,22 lpcls=LayoutParams meas=812x91 id=0x7f08011b clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@135c6c9b [812,29-831,67] vis=0 lp=-2x-2 lpcls=LayoutParams meas=19x38 id=0x7f0800ac text='ft' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:             AppCompatEditText@4c7c079d [831,0-3267,91] vis=0 lp=0x-2 pad=8,20,8,22 lpcls=LayoutParams meas=2436x91 id=0x7f08011c clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@1870454d [3267,29-3289,67] vis=0 lp=-2x-2 lpcls=LayoutParams meas=22x38 id=0x7f0800ae text='in' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatSpinner@6a10a78a [3437,173-3584,221] vis=0 lp=-2x-2 margins=0,0,16,16 lpcls=LayoutParams meas=147x48 id=0x7f0800ee clk=true oc=false bg=LayerDrawable[ColorDrawable@0x0,VectorDrawable@0x0]
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@cbe1bb8 [0,2-147,45] vis=0 lp=-1x-2 pad=16,0,16,0 lpcls=LayoutParams meas=147x43 id=0x1020014 text='imperial' tc=0xde000000 ts=32.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@639e35d3 [16,290-116,328] vis=0 lp=100x-2 margins=16,0,0,16 lpcls=LayoutParams meas=100x38 id=0x7f0800af text='Weight:' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatEditText@6133424f [132,253-3421,344] vis=0 lp=0x-2 pad=8,20,8,22 margins=16,16,16,0 lpcls=LayoutParams meas=3289x91 id=0x7f08011d clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatSpinner@313d8b55 [3437,280-3533,328] vis=0 lp=-2x-2 margins=16,0,0,16 lpcls=LayoutParams meas=96x48 id=0x7f0800ef clk=true oc=false bg=LayerDrawable[ColorDrawable@0x0,VectorDrawable@0x0]
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@132ec0e3 [0,2-66,45] vis=0 lp=-1x-2 pad=16,0,16,0 lpcls=LayoutParams meas=66x43 id=0x1020014 text='kg' tc=0xde000000 ts=32.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@3631e6a7 [0,408-176,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f080058 clk=true oc=true text='Calculate' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@58cf6663 [176,408-352,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f08005b clk=true oc=true text='Load…' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@25a85790 [352,408-528,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f08005c clk=true oc=true text='Save…' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@4ac13c54 [3424,408-3600,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f080059 clk=true oc=true text='Clear' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:     ActionBarContainer@589bea16 [0,0-3600,128] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x128 id=0x7f080033 bg=ColorDrawable
+[I] Mac.apk.ViewCanvasDriver:       Toolbar@6f80fd75 [0,0-3600,128] vis=0 lp=-1x128 pad=16,0,16,0 lpcls=LayoutParams meas=3600x128 id=0x7f080031
+[I] Mac.apk.ViewCanvasDriver:         AppCompatTextView@23767349 [48,37-197,91] vis=0 lp=-2x-2 lpcls=LayoutParams meas=149x54 text='BmiCalc' tc=0xffffffff ts=40.0
+[I] Mac.apk.ViewCanvasDriver:         ActionMenuView@654e0156 [3504,0-3584,128] vis=0 lp=-2x-2 lpcls=LayoutParams meas=80x128
+[I] Mac.apk.ViewCanvasDriver:           OverflowMenuButton@3380be59 [0,16-80,112] vis=0 lp=-2x-2 pad=12,0,20,0 lpcls=LayoutParams meas=80x96 clk=true oc=false drawable=VectorDrawable(48x48) bg=ColorDrawable
+[I] Mac.apk.ViewCanvasDriver:       ActionBarContextView@6513488c [0,0-0,0] vis=8 lp=-1x-2 lpcls=LayoutParams meas=0x0 id=0x7f080039 bg=LayerDrawable[GradientDrawable@0x0,NinePatchDrawable@0x0]
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #1 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=675497
+[present-iosurface] colour tag device -> kCGColorSpaceSRGB
+[I] cocoa_v2: canvas overlay (re)attached to MTKView=0xb80e60f00 host=path-a zPos=1.0 bounds=1800x1097
+[I] Mac.apk.ActivityHost: delivering window focus to com.ei.bmicalc.MainActivity (surface ready)
+[frame-score] src=canvas verdict=TINTED distinct=2211 modal=#fafafa modal_share=91.4% coverage=8.5% edges=0.76% cells=6/16 top_row=4 size=3600x2194
+[I] frame heartbeat #0 frame=60
+[focus] placeholder shown +1.5s: active=1 keyWindow=yes front=BmiCalc (pid 91291, self 91291)
+[I] Looper: MACAPK_REAL_LOOPER: main loop dispatched #60 on thread=main
+[I] Mac.apk.GlideRescue: scan#60: 1 ImageViews, 0 with non-empty keyedTags
+[I] Mac.apk.ViewCanvasDriver: FrameLayout@3120ac43 [0,0-3600,2194] vis=0 meas=3600x2194
+[I] Mac.apk.ViewCanvasDriver:   ActionBarOverlayLayout@7e593158 [0,0-3600,2194] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x2194 id=0x7f080075
+[I] Mac.apk.ViewCanvasDriver:     ContentFrameLayout@7995bfdf [0,128-3600,2194] vis=0 lp=-1x-1 margins=0,128,0,0 lpcls=LayoutParams meas=3600x2066 id=0x1020002
+[I] Mac.apk.ViewCanvasDriver:       ScrollView@33dac27a [0,0-3600,2066] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x2066 id=0x7f0800b6
+[I] Mac.apk.ViewCanvasDriver:         ConstraintLayout@2007ac9d [0,0-3600,504] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x504
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@4a2e9d19 [0,0-3600,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x38 id=0x7f080103 text='BMI Values' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           FrameLayout@317fc76a [0,38-3600,76] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x38 id=0x7f080102
+[I] Mac.apk.ViewCanvasDriver:             TableLayout@54531a2d [0,0-3600,38] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x38 ori=1 id=0x7f080101
+[I] Mac.apk.ViewCanvasDriver:               TableRow@49ad277e [0,0-3600,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x38 ori=0 id=0x7f080099
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@7755bd07 [0,0-856,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=856x38 id=0x7f080072 text='Date' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@38de6010 [856,0-1744,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=888x38 id=0x7f080124 text='Weight' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@74108754 [1744,0-2595,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=851x38 id=0x7f080055 text='BMI' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@54a6d87f [2595,0-3600,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=1005x38 id=0x7f080061 text='Weight category' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@ec1fa69 [16,76-3600,114] vis=0 lp=-1x-2 margins=16,0,0,16 lpcls=LayoutParams meas=3584x38 id=0x7f0800ab text='Please enter the date measurements were taken.' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           CalendarView@4554c541 [16,130-3584,130] vis=0 lp=0x-2 margins=16,16,16,0 lpcls=LayoutParams meas=3568x0 id=0x7f08005f
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@6d47b337 [16,183-116,221] vis=0 lp=100x-2 margins=16,0,0,16 lpcls=LayoutParams meas=100x38 id=0x7f0800ad text='Height:' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           LinearLayout@5202a293 [132,146-3421,237] vis=0 lp=0x-2 margins=16,16,16,0 lpcls=LayoutParams meas=3289x91 ori=0 id=0x7f080092
+[I] Mac.apk.ViewCanvasDriver:             AppCompatEditText@3d8c5e6b [0,0-0,0] vis=8 lp=-1x-2 pad=8,20,8,22 lpcls=LayoutParams meas=0x0 id=0x7f08011a clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@67c663dc [0,0-0,0] vis=8 lp=-2x-2 lpcls=LayoutParams meas=0x0 id=0x7f0800aa text='cm' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:             AppCompatEditText@548d4aa3 [0,0-812,91] vis=0 lp=0x-2 pad=8,20,8,22 lpcls=LayoutParams meas=812x91 id=0x7f08011b clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@135c6c9b [812,29-831,67] vis=0 lp=-2x-2 lpcls=LayoutParams meas=19x38 id=0x7f0800ac text='ft' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:             AppCompatEditText@4c7c079d [831,0-3267,91] vis=0 lp=0x-2 pad=8,20,8,22 lpcls=LayoutParams meas=2436x91 id=0x7f08011c clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@1870454d [3267,29-3289,67] vis=0 lp=-2x-2 lpcls=LayoutParams meas=22x38 id=0x7f0800ae text='in' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatSpinner@6a10a78a [3437,173-3584,221] vis=0 lp=-2x-2 margins=0,0,16,16 lpcls=LayoutParams meas=147x48 id=0x7f0800ee clk=true oc=false bg=LayerDrawable[ColorDrawable@96x48,VectorDrawable@48x48]
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@cbe1bb8 [0,2-147,45] vis=0 lp=-1x-2 pad=16,0,16,0 lpcls=LayoutParams meas=147x43 id=0x1020014 text='imperial' tc=0xde000000 ts=32.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@639e35d3 [16,290-116,328] vis=0 lp=100x-2 margins=16,0,0,16 lpcls=LayoutParams meas=100x38 id=0x7f0800af text='Weight:' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatEditText@6133424f [132,253-3421,344] vis=0 lp=0x-2 pad=8,20,8,22 margins=16,16,16,0 lpcls=LayoutParams meas=3289x91 id=0x7f08011d clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatSpinner@313d8b55 [3437,280-3533,328] vis=0 lp=-2x-2 margins=16,0,0,16 lpcls=LayoutParams meas=96x48 id=0x7f0800ef clk=true oc=false bg=LayerDrawable[ColorDrawable@96x48,VectorDrawable@48x48]
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@132ec0e3 [0,2-66,45] vis=0 lp=-1x-2 pad=16,0,16,0 lpcls=LayoutParams meas=66x43 id=0x1020014 text='kg' tc=0xde000000 ts=32.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@3631e6a7 [0,408-176,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f080058 clk=true oc=true text='Calculate' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@58cf6663 [176,408-352,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f08005b clk=true oc=true text='Load…' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@25a85790 [352,408-528,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f08005c clk=true oc=true text='Save…' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@4ac13c54 [3424,408-3600,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f080059 clk=true oc=true text='Clear' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:     ActionBarContainer@589bea16 [0,0-3600,128] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x128 id=0x7f080033 bg=ColorDrawable
+[I] Mac.apk.ViewCanvasDriver:       Toolbar@6f80fd75 [0,0-3600,128] vis=0 lp=-1x128 pad=16,0,16,0 lpcls=LayoutParams meas=3600x128 id=0x7f080031
+[I] Mac.apk.ViewCanvasDriver:         AppCompatTextView@23767349 [48,37-197,91] vis=0 lp=-2x-2 lpcls=LayoutParams meas=149x54 text='BmiCalc' tc=0xffffffff ts=40.0
+[I] Mac.apk.ViewCanvasDriver:         ActionMenuView@654e0156 [3504,0-3584,128] vis=0 lp=-2x-2 lpcls=LayoutParams meas=80x128
+[I] Mac.apk.ViewCanvasDriver:           OverflowMenuButton@3380be59 [0,16-80,112] vis=0 lp=-2x-2 pad=12,0,20,0 lpcls=LayoutParams meas=80x96 clk=true oc=false drawable=VectorDrawable(48x48) bg=ColorDrawable
+[I] Mac.apk.ViewCanvasDriver:       ActionBarContextView@6513488c [0,0-0,0] vis=8 lp=-1x-2 lpcls=LayoutParams meas=0x0 id=0x7f080039 bg=LayerDrawable[GradientDrawable@0x0,NinePatchDrawable@0x0]
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #60 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=675497
+[I] frame heartbeat #1 frame=120
+[I] frame heartbeat #2 frame=180
+[focus] window shown +1.5s: active=1 keyWindow=yes front=BmiCalc (pid 91291, self 91291)
+[I] frame heartbeat #3 frame=240
+[I] frame heartbeat #4 frame=300
+[I] Mac.apk.ViewCanvasDriver: M6: skipped 203/300 traversals (idle), 0/300 draw-only (scroll/anim, no relayout) partial=0 [S1 absent]
+[I] Mac.apk.ViewCanvasDriver: FrameLayout@3120ac43 [0,0-3600,2194] vis=0 meas=3600x2194
+[I] Mac.apk.ViewCanvasDriver:   ActionBarOverlayLayout@7e593158 [0,0-3600,2194] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x2194 id=0x7f080075
+[I] Mac.apk.ViewCanvasDriver:     ContentFrameLayout@7995bfdf [0,128-3600,2194] vis=0 lp=-1x-1 margins=0,128,0,0 lpcls=LayoutParams meas=3600x2066 id=0x1020002
+[I] Mac.apk.ViewCanvasDriver:       ScrollView@33dac27a [0,0-3600,2066] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x2066 id=0x7f0800b6
+[I] Mac.apk.ViewCanvasDriver:         ConstraintLayout@2007ac9d [0,0-3600,504] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x504
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@4a2e9d19 [0,0-3600,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x38 id=0x7f080103 text='BMI Values' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           FrameLayout@317fc76a [0,38-3600,76] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x38 id=0x7f080102
+[I] Mac.apk.ViewCanvasDriver:             TableLayout@54531a2d [0,0-3600,38] vis=0 lp=-1x-1 lpcls=LayoutParams meas=3600x38 ori=1 id=0x7f080101
+[I] Mac.apk.ViewCanvasDriver:               TableRow@49ad277e [0,0-3600,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x38 ori=0 id=0x7f080099
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@7755bd07 [0,0-856,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=856x38 id=0x7f080072 text='Date' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@38de6010 [856,0-1744,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=888x38 id=0x7f080124 text='Weight' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@74108754 [1744,0-2595,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=851x38 id=0x7f080055 text='BMI' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:                 AppCompatTextView@54a6d87f [2595,0-3600,38] vis=0 lp=-1x-2 lpcls=LayoutParams meas=1005x38 id=0x7f080061 text='Weight category' tc=0x8a000000 ts=28.0 bg=GradientDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@ec1fa69 [16,76-3600,114] vis=0 lp=-1x-2 margins=16,0,0,16 lpcls=LayoutParams meas=3584x38 id=0x7f0800ab text='Please enter the date measurements were taken.' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           CalendarView@4554c541 [16,130-3584,130] vis=0 lp=0x-2 margins=16,16,16,0 lpcls=LayoutParams meas=3568x0 id=0x7f08005f
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@6d47b337 [16,183-116,221] vis=0 lp=100x-2 margins=16,0,0,16 lpcls=LayoutParams meas=100x38 id=0x7f0800ad text='Height:' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           LinearLayout@5202a293 [132,146-3421,237] vis=0 lp=0x-2 margins=16,16,16,0 lpcls=LayoutParams meas=3289x91 ori=0 id=0x7f080092
+[I] Mac.apk.ViewCanvasDriver:             AppCompatEditText@3d8c5e6b [0,0-0,0] vis=8 lp=-1x-2 pad=8,20,8,22 lpcls=LayoutParams meas=0x0 id=0x7f08011a clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@67c663dc [0,0-0,0] vis=8 lp=-2x-2 lpcls=LayoutParams meas=0x0 id=0x7f0800aa text='cm' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:             AppCompatEditText@548d4aa3 [0,0-812,91] vis=0 lp=0x-2 pad=8,20,8,22 lpcls=LayoutParams meas=812x91 id=0x7f08011b clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@135c6c9b [812,29-831,67] vis=0 lp=-2x-2 lpcls=LayoutParams meas=19x38 id=0x7f0800ac text='ft' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:             AppCompatEditText@4c7c079d [831,0-3267,91] vis=0 lp=0x-2 pad=8,20,8,22 lpcls=LayoutParams meas=2436x91 id=0x7f08011c clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@1870454d [3267,29-3289,67] vis=0 lp=-2x-2 lpcls=LayoutParams meas=22x38 id=0x7f0800ae text='in' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatSpinner@6a10a78a [3437,173-3584,221] vis=0 lp=-2x-2 margins=0,0,16,16 lpcls=LayoutParams meas=147x48 id=0x7f0800ee clk=true oc=false bg=LayerDrawable[ColorDrawable@96x48,VectorDrawable@48x48]
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@cbe1bb8 [0,2-147,45] vis=0 lp=-1x-2 pad=16,0,16,0 lpcls=LayoutParams meas=147x43 id=0x1020014 text='imperial' tc=0xde000000 ts=32.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatTextView@639e35d3 [16,290-116,328] vis=0 lp=100x-2 margins=16,0,0,16 lpcls=LayoutParams meas=100x38 id=0x7f0800af text='Weight:' tc=0x8a000000 ts=28.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatEditText@6133424f [132,253-3421,344] vis=0 lp=0x-2 pad=8,20,8,22 margins=16,16,16,0 lpcls=LayoutParams meas=3289x91 id=0x7f08011d clk=true oc=false text='' tc=0xde000000 ts=36.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatSpinner@313d8b55 [3437,280-3533,328] vis=0 lp=-2x-2 margins=16,0,0,16 lpcls=LayoutParams meas=96x48 id=0x7f0800ef clk=true oc=false bg=LayerDrawable[ColorDrawable@96x48,VectorDrawable@48x48]
+[I] Mac.apk.ViewCanvasDriver:             AppCompatTextView@132ec0e3 [0,2-66,45] vis=0 lp=-1x-2 pad=16,0,16,0 lpcls=LayoutParams meas=66x43 id=0x1020014 text='kg' tc=0xde000000 ts=32.0
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@3631e6a7 [0,408-176,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f080058 clk=true oc=true text='Calculate' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@58cf6663 [176,408-352,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f08005b clk=true oc=true text='Load…' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@25a85790 [352,408-528,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f08005c clk=true oc=true text='Save…' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:           AppCompatButton@4ac13c54 [3424,408-3600,504] vis=0 lp=-2x-2 pad=8,12,8,12 margins=0,64,0,0 lpcls=LayoutParams meas=176x96 id=0x7f080059 clk=true oc=true text='Clear' tc=0xde000000 ts=28.0 bg=InsetDrawable
+[I] Mac.apk.ViewCanvasDriver:     ActionBarContainer@589bea16 [0,0-3600,128] vis=0 lp=-1x-2 lpcls=LayoutParams meas=3600x128 id=0x7f080033 bg=ColorDrawable
+[I] Mac.apk.ViewCanvasDriver:       Toolbar@6f80fd75 [0,0-3600,128] vis=0 lp=-1x128 pad=16,0,16,0 lpcls=LayoutParams meas=3600x128 id=0x7f080031
+[I] Mac.apk.ViewCanvasDriver:         AppCompatTextView@23767349 [48,37-197,91] vis=0 lp=-2x-2 lpcls=LayoutParams meas=149x54 text='BmiCalc' tc=0xffffffff ts=40.0
+[I] Mac.apk.ViewCanvasDriver:         ActionMenuView@654e0156 [3504,0-3584,128] vis=0 lp=-2x-2 lpcls=LayoutParams meas=80x128
+[I] Mac.apk.ViewCanvasDriver:           OverflowMenuButton@3380be59 [0,16-80,112] vis=0 lp=-2x-2 pad=12,0,20,0 lpcls=LayoutParams meas=80x96 clk=true oc=false drawable=VectorDrawable(48x48) bg=ColorDrawable
+[I] Mac.apk.ViewCanvasDriver:       ActionBarContextView@6513488c [0,0-0,0] vis=8 lp=-1x-2 lpcls=LayoutParams meas=0x0 id=0x7f080039 bg=LayerDrawable[GradientDrawable@0x0,NinePatchDrawable@0x0]
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #300 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=675497
+[I] frame heartbeat #5 frame=360
+[I] frame heartbeat #6 frame=420
+[heartbeat-diff] changed=0/10 heartbeat frames rows=0
+[I] frame heartbeat #7 frame=480
+[I] frame heartbeat #8 frame=540
+[focus] NSWindowDidResignKeyNotification: active=0 keyWindow=none front=aom-art (pid 91356, self 91291)
+[focus] NSApplicationDidResignActiveNotification: active=0 keyWindow=none front=aom-art (pid 91356, self 91291)
+[I] fps: 119.9
+[I] frame heartbeat #9 frame=0
+[I] angle: AngleBeginFrame call #600 tid=21493769 makeCurrent=1 ctx=0x1
+[I] angle: AngleEndFrame call #600 (g_init=1, surface=0x1)
+[choreo] fire #600 moved=0 loopers=1
+[I] Looper: MACAPK_REAL_LOOPER: main loop dispatched #600 on thread=main
+[I] Mac.apk.ViewCanvasDriver: M6: skipped 290/300 traversals (idle), 0/300 draw-only (scroll/anim, no relayout) partial=0 [S1 absent]
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #600 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=675497
+[heartbeat-diff] changed=0/10 heartbeat frames rows=0
+[I] Mac.apk.ViewCanvasDriver: M6: skipped 290/300 traversals (idle), 0/300 draw-only (scroll/anim, no relayout) partial=0 [S1 absent]
+[I] Mac.apk.GlideRescue: scan#120: 1 ImageViews, 0 with non-empty keyedTags
+[heartbeat-diff] changed=0/10 heartbeat frames rows=0
+[frame-score] src=canvas verdict=TINTED distinct=2211 modal=#fafafa modal_share=91.4% coverage=8.5% edges=0.76% cells=6/16 top_row=4 size=3600x2194
+[I] angle: AngleBeginFrame call #1200 tid=21493769 makeCurrent=1 ctx=0x1
+[I] angle: AngleEndFrame call #1200 (g_init=1, surface=0x1)
+[choreo] fire #1200 moved=0 loopers=1
+[I] fps: 120.0
+[I] Mac.apk.ViewCanvasDriver: M6: skipped 290/300 traversals (idle), 0/300 draw-only (scroll/anim, no relayout) partial=0 [S1 absent]
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #1200 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=675497
+[heartbeat-diff] changed=0/10 heartbeat frames rows=0
+[focus] NSWindowDidBecomeKeyNotification: active=1 keyWindow=none front=BmiCalc (pid 91291, self 91291)
+[focus] NSApplicationDidBecomeActiveNotification: active=1 keyWindow=yes front=BmiCalc (pid 91291, self 91291)
+[focus] NSWindowDidResignKeyNotification: active=0 keyWindow=none front=aom-art (pid 91419, self 91291)
+[focus] NSApplicationDidResignActiveNotification: active=0 keyWindow=none front=aom-art (pid 91419, self 91291)
+[focus] NSWindowDidBecomeKeyNotification: active=1 keyWindow=none front=BmiCalc (pid 91291, self 91291)
+[focus] NSApplicationDidBecomeActiveNotification: active=1 keyWindow=yes front=BmiCalc (pid 91291, self 91291)
+[focus] NSWindowDidResignKeyNotification: active=0 keyWindow=none front=aom-art (pid 91427, self 91291)
+[focus] NSApplicationDidResignActiveNotification: active=0 keyWindow=none front=aom-art (pid 91427, self 91291)
+[focus] NSWindowDidBecomeKeyNotification: active=1 keyWindow=none front=BmiCalc (pid 91291, self 91291)
+[focus] NSApplicationDidBecomeActiveNotification: active=1 keyWindow=yes front=BmiCalc (pid 91291, self 91291)
+[focus] NSWindowDidResignKeyNotification: active=0 keyWindow=none front=aom-art (pid 91439, self 91291)
+[focus] NSApplicationDidResignActiveNotification: active=0 keyWindow=none front=aom-art (pid 91439, self 91291)
+[focus] NSWindowDidBecomeKeyNotification: active=1 keyWindow=none front=BmiCalc (pid 91291, self 91291)
+[focus] NSApplicationDidBecomeActiveNotification: active=1 keyWindow=yes front=BmiCalc (pid 91291, self 91291)
+[focus] NSWindowDidResignKeyNotification: active=0 keyWindow=none front=aom-art (pid 91449, self 91291)
+[focus] NSApplicationDidResignActiveNotification: active=0 keyWindow=none front=aom-art (pid 91449, self 91291)
+[focus] NSWindowDidBecomeKeyNotification: active=1 keyWindow=none front=BmiCalc (pid 91291, self 91291)
+[focus] NSApplicationDidBecomeActiveNotification: active=1 keyWindow=yes front=BmiCalc (pid 91291, self 91291)
+[I] Mac.apk.ViewCanvasDriver: M6: skipped 290/300 traversals (idle), 0/300 draw-only (scroll/anim, no relayout) partial=0 [S1 absent]
+[focus] NSWindowDidResignKeyNotification: active=0 keyWindow=none front=aom-art (pid 91465, self 91291)
+[focus] NSApplicationDidResignActiveNotification: active=0 keyWindow=none front=aom-art (pid 91465, self 91291)
+[heartbeat-diff] changed=0/10 heartbeat frames rows=0
+[choreo] fire #1800 moved=0 loopers=1
+[I] angle: AngleBeginFrame call #1800 tid=21493769 makeCurrent=1 ctx=0x1
+[I] angle: AngleEndFrame call #1800 (g_init=1, surface=0x1)
+[I] fps: 119.8
+[I] Mac.apk.ViewCanvasDriver: M6: skipped 290/300 traversals (idle), 0/300 draw-only (scroll/anim, no relayout) partial=0 [S1 absent]
+[I] Mac.apk.ViewCanvasDriver: macapkDrawFrame fire #1800 present 3600x2194 nonzero=7898400/7898400 (100%) opaque=7898400 drawn=675497
+[heartbeat-diff] changed=0/10 heartbeat frames rows=0
+[I] Mac.apk.ViewCanvasDriver: M6: skipped 290/300 traversals (idle), 0/300 draw-only (scroll/anim, no relayout) partial=0 [S1 absent]
+[heartbeat-diff] changed=0/10 heartbeat frames rows=0

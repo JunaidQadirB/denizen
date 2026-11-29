@@ -1,0 +1,106 @@
+{
+  "rival": "aom",
+  "app": "mindful",
+  "run": "warmup",
+  "user_idle_wait": {
+    "hid_idle_s": 85.737331208,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 70.78,
+    "waited_s": 2.4,
+    "load1": 5.19,
+    "load5": 3.75
+  },
+  "command": [
+    "~/Library/Application Support/apk-on-mac/art/bin/aom-art",
+    "/Volumes/aom/rivals/apks/biz.binarysolutions.mindfulscale_9.apk"
+  ],
+  "watch": {
+    "captures": 98,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 225,
+    "final_window": {
+      "h": 832,
+      "owner": "aom-art",
+      "pid": 69778,
+      "w": 480,
+      "wid": 91808
+    },
+    "first_content_ms": 271.70300483703613,
+    "first_window": {
+      "h": 816,
+      "owner": "aom-art",
+      "pid": 69778,
+      "w": 472,
+      "wid": 91808
+    },
+    "first_window_ms": 269.1531181335449,
+    "png_ok": true,
+    "visually_complete_ms": 461.5299701690674
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 9,
+      "footprint": 245928,
+      "resident": 573440,
+      "nproc": 1
+    },
+    {
+      "t_ms": 524,
+      "footprint": 37553160,
+      "resident": 123142144,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1034,
+      "footprint": 37700616,
+      "resident": 125026304,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1550,
+      "footprint": 31556616,
+      "resident": 118882304,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2065,
+      "footprint": 31556616,
+      "resident": 118882304,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2579,
+      "footprint": 31556616,
+      "resident": 118882304,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3095,
+      "footprint": 31556616,
+      "resident": 118882304,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3607,
+      "footprint": 31556616,
+      "resident": 118882304,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4123,
+      "footprint": 31556616,
+      "resident": 118882304,
+      "nproc": 1
+    }
+  ],
+  "hid_idle_s_at_end": 102.472517791,
+  "user_input_during_run": false,
+  "runtime_reported_first_frame_ms": 258.0,
+  "peak_footprint_sampled": 37700616,
+  "peak_resident_sampled": 125026304,
+  "max_nproc": 1
+}

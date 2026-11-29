@@ -1,0 +1,321 @@
+{
+  "rival": "macapk",
+  "app": "mindful",
+  "run": "warm-1",
+  "user_idle_wait": {
+    "hid_idle_s": 20.011090083,
+    "waited_s": 40.2
+  },
+  "quiet": {
+    "cpu_idle_pct": 71.78,
+    "waited_s": 2.4,
+    "load1": 3.56,
+    "load5": 4.09
+  },
+  "command": [
+    "/Applications/Mindful-Attention-Awareness-Scale.app/Contents/MacOS/Mindful-Attention-Awareness-Scale"
+  ],
+  "watch": {
+    "captures": 250,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 216,
+    "final_window": {
+      "h": 1129,
+      "owner": "Mindful Attention Awareness Sca",
+      "pid": 73638,
+      "w": 1800,
+      "wid": 91976
+    },
+    "first_content_ms": 233.76083374023438,
+    "first_window": {
+      "h": 1129,
+      "owner": "Mindful Attention Awareness Sca",
+      "pid": 73638,
+      "w": 1800,
+      "wid": 91976
+    },
+    "first_window_ms": 231.51183128356934,
+    "png_ok": true,
+    "visually_complete_ms": 1681.1027526855469
+  },
+  "settled": {
+    "t_ms": 15240,
+    "footprint": 428558280,
+    "resident": 559693824,
+    "nproc": 1,
+    "load": {
+      "load1": 3.91,
+      "load5": 4.14
+    },
+    "procs": [
+      {
+        "pid": 73638,
+        "ppid": 73048,
+        "comm": "macapk-runtime",
+        "path": "~/Library/Application Support/Mac.apk/runtime/Resources/macapk-runtime",
+        "footprint": 428558280,
+        "peak_footprint": 429033416,
+        "resident": 559693824,
+        "cpu_s": 9.10345875
+      }
+    ]
+  },
+  "cpu_pct_5s": 21.17,
+  "cpu_window_load": {
+    "load1": 3.68,
+    "load5": 4.09
+  },
+  "peak_footprint_lifetime_sum": 429033416,
+  "footprint_tool": {
+    "73638": 428591048
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 13,
+      "footprint": 2933216,
+      "resident": 11960320,
+      "nproc": 1
+    },
+    {
+      "t_ms": 528,
+      "footprint": 231310632,
+      "resident": 303333376,
+      "nproc": 1
+    },
+    {
+      "t_ms": 1040,
+      "footprint": 290982000,
+      "resident": 412467200,
+      "nproc": 2
+    },
+    {
+      "t_ms": 1555,
+      "footprint": 315705216,
+      "resident": 446480384,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2072,
+      "footprint": 415418312,
+      "resident": 546357248,
+      "nproc": 1
+    },
+    {
+      "t_ms": 2589,
+      "footprint": 415713224,
+      "resident": 546734080,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3105,
+      "footprint": 416335816,
+      "resident": 547389440,
+      "nproc": 1
+    },
+    {
+      "t_ms": 3620,
+      "footprint": 417007560,
+      "resident": 548012032,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4136,
+      "footprint": 417023944,
+      "resident": 548257792,
+      "nproc": 1
+    },
+    {
+      "t_ms": 4652,
+      "footprint": 417187784,
+      "resident": 548421632,
+      "nproc": 1
+    },
+    {
+      "t_ms": 5166,
+      "footprint": 417220552,
+      "resident": 548454400,
+      "nproc": 1
+    },
+    {
+      "t_ms": 5681,
+      "footprint": 417351624,
+      "resident": 548601856,
+      "nproc": 1
+    },
+    {
+      "t_ms": 6196,
+      "footprint": 417368008,
+      "resident": 548618240,
+      "nproc": 1
+    },
+    {
+      "t_ms": 6712,
+      "footprint": 417646536,
+      "resident": 548896768,
+      "nproc": 1
+    },
+    {
+      "t_ms": 7223,
+      "footprint": 419039176,
+      "resident": 550289408,
+      "nproc": 1
+    },
+    {
+      "t_ms": 7738,
+      "footprint": 428935112,
+      "resident": 560185344,
+      "nproc": 1
+    },
+    {
+      "t_ms": 8254,
+      "footprint": 428984264,
+      "resident": 560234496,
+      "nproc": 1
+    },
+    {
+      "t_ms": 8770,
+      "footprint": 428951496,
+      "resident": 560201728,
+      "nproc": 1
+    },
+    {
+      "t_ms": 9286,
+      "footprint": 428951496,
+      "resident": 560201728,
+      "nproc": 1
+    },
+    {
+      "t_ms": 9802,
+      "footprint": 428984264,
+      "resident": 560234496,
+      "nproc": 1
+    },
+    {
+      "t_ms": 10318,
+      "footprint": 428984264,
+      "resident": 560103424,
+      "nproc": 1
+    },
+    {
+      "t_ms": 10833,
+      "footprint": 429000648,
+      "resident": 560119808,
+      "nproc": 1
+    },
+    {
+      "t_ms": 11348,
+      "footprint": 429000648,
+      "resident": 560119808,
+      "nproc": 1
+    },
+    {
+      "t_ms": 11864,
+      "footprint": 429000648,
+      "resident": 560119808,
+      "nproc": 1
+    },
+    {
+      "t_ms": 12380,
+      "footprint": 429017032,
+      "resident": 560136192,
+      "nproc": 1
+    },
+    {
+      "t_ms": 12898,
+      "footprint": 429017032,
+      "resident": 560136192,
+      "nproc": 1
+    },
+    {
+      "t_ms": 13418,
+      "footprint": 429017032,
+      "resident": 560136192,
+      "nproc": 1
+    },
+    {
+      "t_ms": 13937,
+      "footprint": 428558280,
+      "resident": 559693824,
+      "nproc": 1
+    },
+    {
+      "t_ms": 14454,
+      "footprint": 428558280,
+      "resident": 559693824,
+      "nproc": 1
+    },
+    {
+      "t_ms": 14972,
+      "footprint": 428558280,
+      "resident": 559693824,
+      "nproc": 1
+    },
+    {
+      "t_ms": 15491,
+      "footprint": 428558280,
+      "resident": 559693824,
+      "nproc": 1
+    },
+    {
+      "t_ms": 16011,
+      "footprint": 428574664,
+      "resident": 559710208,
+      "nproc": 1
+    },
+    {
+      "t_ms": 16529,
+      "footprint": 428672968,
+      "resident": 559808512,
+      "nproc": 1
+    },
+    {
+      "t_ms": 17045,
+      "footprint": 428672968,
+      "resident": 559808512,
+      "nproc": 1
+    },
+    {
+      "t_ms": 17570,
+      "footprint": 428672968,
+      "resident": 559808512,
+      "nproc": 1
+    },
+    {
+      "t_ms": 18089,
+      "footprint": 428672968,
+      "resident": 542916608,
+      "nproc": 1
+    },
+    {
+      "t_ms": 18607,
+      "footprint": 428672968,
+      "resident": 538296320,
+      "nproc": 1
+    },
+    {
+      "t_ms": 19124,
+      "footprint": 428672968,
+      "resident": 478937088,
+      "nproc": 1
+    },
+    {
+      "t_ms": 19645,
+      "footprint": 428672968,
+      "resident": 477462528,
+      "nproc": 1
+    },
+    {
+      "t_ms": 20183,
+      "footprint": 428672968,
+      "resident": 477462528,
+      "nproc": 1
+    }
+  ],
+  "hid_idle_s_at_end": 0.037039916,
+  "user_input_during_run": true,
+  "peak_footprint_sampled": 429017032,
+  "peak_resident_sampled": 560234496,
+  "max_nproc": 2
+}

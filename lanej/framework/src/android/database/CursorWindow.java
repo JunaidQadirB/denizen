@@ -1,6 +1,6 @@
 /*
  * Copyright (C) 2006 The Android Open Source Project
- * Modified for apk-on-mac: the cursor window size is AOSP's config_cursorWindowSize default (2048 kB)
+ * Modified for Denizen: the cursor window size is AOSP's config_cursorWindowSize default (2048 kB)
  * in place of the internal resource.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");

@@ -1,7 +1,7 @@
 # Compatibility log
 
 Unmodified release APKs (arm64) built with Flutter 3.50 (engine 371f772),
-run with `aom` on an M-series MacBook Pro. ✅ = runs and is usable.
+run with `denizen` on an M-series MacBook Pro. ✅ = runs and is usable.
 
 | App | Source | Result | Notes |
 |---|---|---|---|
@@ -16,4 +16,4 @@ run with `aom` on an M-series MacBook Pro. ✅ = runs and is usable.
 | aom_bench | test app | ✅ | ~120 fps render test on Impeller |
 
 Building the samples needed a fresh `android/` (`flutter create .`) because
-their checked-in Gradle setup predates this Flutter. That's unrelated to aom.
+their checked-in Gradle setup predates this Flutter. That's unrelated to Denizen.

@@ -1,0 +1,139 @@
+{
+  "rival": "macapk",
+  "app": "bmicalc",
+  "steps": [
+    [
+      "click",
+      270,
+      192
+    ],
+    [
+      "type",
+      "5"
+    ],
+    [
+      "click",
+      1050,
+      192
+    ],
+    [
+      "type",
+      "9"
+    ],
+    [
+      "click",
+      750,
+      245
+    ],
+    [
+      "type",
+      "70"
+    ],
+    [
+      "click",
+      44,
+      324
+    ]
+  ],
+  "load": {
+    "load1": 2.8,
+    "load5": 3.43
+  },
+  "first_window_ms": 192.702054977417,
+  "window": {
+    "h": 1129,
+    "owner": "BmiCalc",
+    "pid": 66265,
+    "w": 1800,
+    "wid": 91653,
+    "x": 0,
+    "y": 40
+  },
+  "done": [
+    {
+      "step": [
+        "click",
+        270,
+        192
+      ],
+      "probe": {
+        "pid": 66265,
+        "x": 270,
+        "y": 232
+      }
+    },
+    {
+      "step": [
+        "type",
+        "5"
+      ],
+      "probe": {
+        "pid": 66265,
+        "typed": "5"
+      }
+    },
+    {
+      "step": [
+        "click",
+        1050,
+        192
+      ],
+      "probe": {
+        "pid": 66265,
+        "x": 1050,
+        "y": 232
+      }
+    },
+    {
+      "step": [
+        "type",
+        "9"
+      ],
+      "probe": {
+        "pid": 66265,
+        "typed": "9"
+      }
+    },
+    {
+      "step": [
+        "click",
+        750,
+        245
+      ],
+      "probe": {
+        "pid": 66265,
+        "x": 750,
+        "y": 285
+      }
+    },
+    {
+      "step": [
+        "type",
+        "70"
+      ],
+      "probe": {
+        "pid": 66265,
+        "typed": "70"
+      }
+    },
+    {
+      "step": [
+        "click",
+        44,
+        324
+      ],
+      "probe": {
+        "pid": 66265,
+        "x": 44,
+        "y": 364
+      }
+    }
+  ],
+  "screen_changed": true,
+  "result": "changed (check after.png by eye)",
+  "clipboard_restore": {
+    "ok": true,
+    "restored_items": 1
+  },
+  "verdict": "pass: 5 ft 9 in, 70 kg, Calculate added the row 70 / 22.79 / Healthy weight (no CalendarView is drawn, so the row takes today's date)"
+}

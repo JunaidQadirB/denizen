@@ -1,0 +1,9 @@
+aom-art: main 18 ms after process start
+aom-art: appkit 85 ms after process start
+I/aom-art: setting boot class path to ~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/core-oj-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/core-libart-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/aom-framework.jar
+W/aom-art: DexFile /aom/art/core-oj-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/core-libart-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/aom-framework.jar is in boot class path but is not in a known location
+aom-art: runtime ready 144 ms after process start
+I/ActivityThread: resumed com.tmendes.dadosd.MainActivity
+aom-art: first frame 224 ms after process start (window 91665)

@@ -1,0 +1,18 @@
+{
+  "rival": "aom",
+  "app": {
+    "apk": "com.tmendes.dadosd_4.apk",
+    "kind": "java",
+    "pkg": "com.tmendes.dadosd",
+    "label": "dadosd"
+  },
+  "version": {
+    "aom_art": "~/Library/Application Support/apk-on-mac/art/bin/aom-art",
+    "aom_art_sha256": "abcde3f266608ef4bd148d9bfed55b29e3f01b547f835a4b9f4583066ff56070",
+    "aom_art_mtime": "2026-11-29 16:58:04"
+  },
+  "settle_s": 12.0,
+  "settled_at_s": 15.0,
+  "cpu_window_s": 5.0,
+  "date": "2026-11-29 17:26:31 +0500"
+}

@@ -21,8 +21,8 @@ Status:
 ```sh
 art/build-macos.sh /Volumes/aom/lanej/art_standalone      # ART + libandroidfw
 lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone      # framework, resources, launcher, test APK, tests, budgets
-out-macos/bin/aom-art app.apk                              # or: aom run app.apk
-aom install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
+out-macos/bin/denizen-art app.apk                              # or: denizen run app.apk
+denizen install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
 ```
 
 ## J4: dirty-region redraw
@@ -41,7 +41,7 @@ each, the previous commit against this one, `scratch/dirty/bench.sh`):
 | Draw time per frame (beginFrame, layout, draw) | 0.91 to 0.94 ms | 0.51 to 0.52 ms (one run 1.02 ms) |
 | Frames per second | 120 | 120 |
 | Peak footprint | 46.7 to 47.2 MB | 40.6 to 41.2 MB |
-| aom-art CPU over the 4 s | 4.0 s | 4.0 s |
+| denizen-art CPU over the 4 s | 4.0 s | 4.0 s |
 | WindowServer CPU over the 4 s | 1.43 to 1.45 s | 0.95 to 1.76 s |
 
 The app's CPU stays at one core, and drawing is not the reason. The stopwatch
@@ -78,7 +78,7 @@ Timer, and stayed at 43.4 to 43.6 MB for hello.apk.
   clipped tree walks. At 512 px its first-frame draw is 14.7 ms against
   10.6 ms before, and its warm first frame is 155 to 160 ms.
 
-**Damage check.** `AOM_DAMAGE_CHECK=1` makes every `snap`/`wsnap` redraw the
+**Damage check.** `DENIZEN_DAMAGE_CHECK=1` makes every `snap`/`wsnap` redraw the
 whole window afresh and compare it with what the tiles show. Channels may
 differ by up to 8 levels; path edges drawn at a tile's offset round a level
 apart. `build-j2.sh` reruns every app's scripted flow with it, in fresh app
@@ -231,10 +231,10 @@ still without the image or odex, gives 188, 175, 189 and 242 ms: 30 to
 reported first frames of 133 to 167 ms and peaks of 41 to 53 MB over three runs. The scripted peak moves by a few MB from run to run.
 
 **Boot image.** `lanej/build-j2.sh` runs dex2oat over core-oj, core-libart and
-aom-framework once the framework jar is built:
+denizen-framework once the framework jar is built:
 
 - It writes `lib/java/dex/art/oat/arm64/boot*.{art,oat,vdex}`, 3.7 MB in all.
-- The image classes are every aom-framework class plus the 1,411 core classes
+- The image classes are every denizen-framework class plus the 1,411 core classes
   the four test apps load (`lanej/framework/preloaded-classes`). Regenerate
   that list with `lanej/framework/tools/collect-preloaded-classes.sh`.
 - Those classes come in verified, with their strings and types resolved and,
@@ -246,11 +246,11 @@ On macOS the runtime maps it there without relocating it
 (`kDefaultMustRelocate` is false when `kHeapReferenceBase != 0`; `-verbose:image`
 shows `MaybeRelocateSpaces` taking 0 us). It is a private file mapping, so
 pages the runtime only reads stay file-backed. I could not measure the clean
-and dirty split per region: `vmmap` hangs when attached to aom-art.
+and dirty split per region: `vmmap` hangs when attached to denizen-art.
 
 **An installed copy works anywhere.** The image records each boot jar under a
-fixed name (`/aom/art/<jar>`), not its path in the build tree. The launcher and
-`aom-compile` pass those names as `-Xbootclasspath-locations`, and the real
+fixed name (`/denizen/art/<jar>`), not its path in the build tree. The launcher and
+`denizen-compile` pass those names as `-Xbootclasspath-locations`, and the real
 files as `-Xbootclasspath`.
 
 - The image, and every odex compiled against it, match a runtime copied
@@ -261,25 +261,25 @@ files as `-Xbootclasspath`.
   those locations, so `VMClassLoader.getBootClassPathEntries` (patch 0001)
   now returns the file each location stands for.
 - `build-j2.sh` checks both cases. It copies the runtime, as `--install`
-  does, to a path containing a space. `aom install` runs against that copy,
+  does, to a path containing a space. `denizen install` runs against that copy,
   and the installed app must boot from the image and run from its odex. An
   odex compiled by the build tree's runtime must also stay valid under the
   copy.
 - Odex files compiled before this change recorded the old absolute
   locations. ART treats them as out of date and runs from the APK; running
-  `aom install` again recompiles them.
+  `denizen install` again recompiles them.
 
-**App odex.** `aom-compile <app.apk>` (installed to `bin/`) runs dex2oat with
+**App odex.** `denizen-compile <app.apk>` (installed to `bin/`) runs dex2oat with
 `--compiler-filter=quicken` against the boot image. It writes
 `oat/arm64/<name>.odex` and `.vdex` next to the APK, which is where ART's
 OatFileAssistant looks first. If the APK or the boot image changes, ART finds
 the odex out of date and runs from the APK as before.
 
-- `aom install` calls it on its copy of the APK. A failure is reported and the
+- `denizen install` calls it on its copy of the APK. A failure is reported and the
   install still finishes, because the app runs without the odex.
 - The build compiles each test APK. The hello.apk and BmiCalc tests check with
   `-verbose:oat` that the boot image and a `kOatUpToDate` quicken odex were
-  used. The `aom install` test checks that the installed app has its odex.
+  used. The `denizen install` test checks that the installed app has its odex.
 
 **No machine code yet.** dex2oat, libart-compiler and libart-dexlayout are
 built with the arm64 backend (VIXL android12-release), but quicken produces no
@@ -462,7 +462,7 @@ SparseIntArray, LruCache, ListView layout/selection/choice, compound padding,
 theme overlays). It is compiled against the SDK's `android.jar`, so every call
 is the real signature, and the build fails unless it logs "38 checks passed".
 
-**Test hook.** `AOM_TEST_NO_OPEN_URL=1` logs URLs an app opens instead of
+**Test hook.** `DENIZEN_TEST_NO_OPEN_URL=1` logs URLs an app opens instead of
 opening them in the Mac's browser. The build sets it on every test launch.
 While I was exploring by hand, without it, the app's donation dialog opened
 its donation page in the default browser once.
@@ -538,7 +538,7 @@ warm-up launch before it measures.
 
 **Framework resources and themes.** `@android:` references need the platform's
 own resources. The build takes `resources.arsc` and `res/` from the SDK's
-`android-35/android.jar` and packs them as `lib/java/res/aom-framework-res.apk`:
+`android-35/android.jar` and packs them as `lib/java/res/denizen-framework-res.apk`:
 - `resources.arsc` is stored, not deflated, so libandroidfw maps its 17 MB instead of inflating it;
 - watch, car, TV and ldpi variants are left out;
 - libandroidfw loads it as the system package (0x01), with the app's APK after it.
@@ -609,15 +609,15 @@ focused view. Tab moves focus. The first view that is `focusableInTouchMode`
 
 **The 120 MB lesson.** The first scripted run measured 206-231 MB of
 footprint. The tool was the per-tag ledger in `task_info(TASK_VM_INFO)`, now
-behind `AOM_MEM_LOG=1`. It showed 122 MB in the `graphics` ledger.
+behind `DENIZEN_MEM_LOG=1`. It showed 122 MB in the `graphics` ledger.
 - The cause is in AppKit, not ART. A plain AppKit view (a 40-line C program) whose `drawRect:` runs three times jumps from 17 MB to 151 MB the same way. My reading, not verified in AppKit's source: AppKit moves a frequently redrawn layer to GPU-accelerated drawing.
 - The launcher now draws each frame on the CPU into one of two alternating IOSurfaces and sets it as the layer's contents. The window server shares the surface without copying it, and nothing in-process touches the GPU.
 - The result is 29 MB at idle (J2 was 36 MB) and 35-42 MB after interaction.
 
-**Test hooks.** `AOM_SCRIPT` drives the app through `NSWindow sendEvent:`,
+**Test hooks.** `DENIZEN_SCRIPT` drives the app through `NSWindow sendEvent:`,
 the same path as real input. Its steps are `click`, `down`, `up`, `drag`,
 `scroll`, `type`, `key`, `wait`, `snap` (the view's pixels), `wsnap` (the
-window as the window server composites it) and `quit`. `AOM_TEST_PASTEBOARD=1`
+window as the window server composites it) and `quit`. `DENIZEN_TEST_PASTEBOARD=1`
 gives the app a private clipboard, so test runs never overwrite the user's.
 
 ### Built but not exercised by the tests
@@ -650,7 +650,7 @@ J2's `hello.apk` was one `MainActivity` that called `setContentView(R.layout.mai
 sizes in sp, colors) and then `findViewById(R.id.status).setText(...)`. J3
 extended the same test app.
 
-**How it runs.** One process: `aom-art` ([lanej/launcher/aom_art.mm](../lanej/launcher/aom_art.mm)).
+**How it runs.** One process: `denizen-art` ([lanej/launcher/denizen_art.mm](../lanej/launcher/denizen_art.mm)).
 
 1. It calls `JNI_CreateJavaVM` with core-oj, core-libart and our framework jar as the boot class path and the APK as the class path.
 2. It registers the framework's natives.
@@ -659,13 +659,13 @@ extended the same test app.
 5. It creates the `Application` and the `Activity`, then runs `onCreate`, `onStart` and `onResume`.
 6. It runs the macOS event loop. Closing the window or pressing Cmd-Q destroys every Activity, then main returns normally and the process exits 0.
 
-There is no VM, no zygote and no system_server. `aom install` makes a `.app`
-whose executable `exec`s aom-art on the APK, so a launched app is still one
+There is no VM, no zygote and no system_server. `denizen install` makes a `.app`
+whose executable `exec`s denizen-art on the APK, so a launched app is still one
 process; verified with `open` and `ps`.
 
 **J2 measurements** (before J3's changes; M-series Mac, warm, 5 runs):
 
-| | aom-art hello.apk | empty AppKit window (same size, C) |
+| | denizen-art hello.apk | empty AppKit window (same size, C) |
 |---|---|---|
 | Processes | 1 (12 threads) | 1 |
 | First frame after exec | 177-207 ms | |
@@ -813,7 +813,7 @@ tiles. The mechanism is general (maps and video will reuse it), so it is designe
 
 **Overlay: a hole in the tiles, the native view behind them.**
 
-- The overlay's NSView is a subview of the content view (AOMView), so AppKit lays it out, keeps
+- The overlay's NSView is a subview of the content view (DZView), so AppKit lays it out, keeps
   its layer and routes events to it. Its layer is ordered *below* the tile layers
   (`zPosition` −1).
 - Where the owning View is drawn, it clears its own bounds to transparent:
@@ -834,17 +834,17 @@ tiles. The mechanism is general (maps and video will reuse it), so it is designe
   translations and parent scrolls, as `View.damage` walks them) and whether it is shown. It
   tells the native side only when either changed. Detached or not shown hides the NSView.
 - **Input:** AppKit hit-testing goes by view, not by layer, so the native view would get clicks
-  even where a drawn view covers it. AOMView overrides `hitTest:` and gives a point to the
+  even where a drawn view covers it. DZView overrides `hitTest:` and gives a point to the
   overlay only if the tile pixel there is transparent, that is, only if nothing was drawn over
   the hole. Everything else goes to the tree as before.
 - **Keys:** a focused WKWebView takes typing directly. It passes Escape (Back) on to the content
   view, so Back still reaches the Activity.
 - **Cost:** none for windows without an overlay. The tile layers were never marked opaque, so
   the hole changes nothing in how they are composited. WebKit itself is not linked into
-  `aom-art`: it lives in `lib/art/libaom-webkit.dylib` (`lanej/launcher/aom_webview.mm`),
+  `denizen-art`: it lives in `lib/art/libdenizen-webkit.dylib` (`lanej/launcher/denizen_webview.mm`),
   which `android.webkit.WebKitLoader` opens the first time an app touches `WebView` or
   `CookieManager`. Apps without a WebView never load WebKit, and their launch time and
-  footprint stay as they were. `build-j2.sh` fails if `aom-art` ever links WebKit.
+  footprint stay as they were. `build-j2.sh` fails if `denizen-art` ever links WebKit.
 
 **WebView API mapping**
 
@@ -855,7 +855,7 @@ tiles. The mechanism is general (maps and video will reuse it), so it is designe
 | `loadUrl(url[, headers])` | `loadRequest:` (an `NSMutableURLRequest` with the headers) |
 | `loadData(data, mime, enc)` / `loadDataWithBaseURL` | `loadData:MIMEType:characterEncodingName:baseURL:` (base64 decoded first when `encoding` is `"base64"`) |
 | `evaluateJavascript(js, cb)` | `evaluateJavaScript:completionHandler:`; the result goes to `cb` as the JSON text Android gives |
-| `addJavascriptInterface(obj, name)` | a user script defining `window.name` with one stub per `@JavascriptInterface` method; each stub calls `prompt("aom-bridge:" + JSON)`, which WKUIDelegate's text-input panel answers synchronously with the Java method's JSON result, because Android's bridge calls are synchronous |
+| `addJavascriptInterface(obj, name)` | a user script defining `window.name` with one stub per `@JavascriptInterface` method; each stub calls `prompt("denizen-bridge:" + JSON)`, which WKUIDelegate's text-input panel answers synchronously with the Java method's JSON result, because Android's bridge calls are synchronous |
 | `goBack` / `goForward` / `canGoBack` / `canGoForward` / `reload` / `stopLoading` | the WKWebView methods of the same names |
 | `getUrl` / `getTitle` / `getProgress` | `URL`, `title`, `estimatedProgress` |
 | `WebSettings.setJavaScriptEnabled` | `allowsContentJavaScript` on the `WKWebpagePreferences` of each navigation (`decidePolicyForNavigationAction:preferences:`), because a live WKWebView's `configuration` is a copy; as on Android, it applies from the next page load. Off by default, as on Android |
@@ -881,7 +881,7 @@ custom URL scheme handler), multiple windows (`onCreateWindow`) and geolocation.
 
 **Proof (webtest, in `build-j2.sh`).** `lanej/webtest/` is a small APK: a WebView loading a
 local page through `loadDataWithBaseURL`, with a `@JavascriptInterface`, a console message, a
-link to `aom://next` that its `WebViewClient` overrides, a cookie set through `CookieManager`,
+link to `denizen://next` that its `WebViewClient` overrides, a cookie set through `CookieManager`,
 and a drawn Native button lying over the page's top bar. The suite clicks the page, the button
 and the link, and checks:
 
@@ -896,13 +896,13 @@ and the link, and checks:
   footprint about 43 MB, idle CPU 0.01 s. The WKWebView, and WebKit itself, come up after the
   WebView's first draw (calls made before that are queued and run in order); made in the
   constructor, they put the first frame at 198-206 ms, over the 200 ms budget;
-- `libaom-webkit.dylib` is opened by webtest and not by hello.
+- `libdenizen-webkit.dylib` is opened by webtest and not by hello.
 
 Two things the first runs taught:
 
 - WKWebView ignores the first click into a window that is not key (`acceptsFirstMouse:` is NO),
-  so clicks were lost whenever another app was active. AOMWebView accepts first mouse, as
-  AOMView does: on Android a touch never needs a focusing click.
+  so clicks were lost whenever another app was active. DZWebView accepts first mouse, as
+  DZView does: on Android a touch never needs a focusing click.
 - A bare `<WebView>` tag needs `android.webkit.` among the inflater's packages; it now tries
   `android.widget.`, `android.webkit.`, `android.app.` and `android.view.`, as Android does.
 
@@ -931,7 +931,7 @@ and draws a first frame. What that took:
 - **android.database.sqlite** (Room). AOSP's Java layer is copied (SQLiteDatabase, the
   connection pool and sessions, cursors, CursorWindow, DatabaseUtils, the exceptions; listed in
   `THIRD_PARTY_NOTICES.md`); the natives are our own, over macOS's libsqlite3
-  (`lanej/launcher/aom_sqlite.mm`): AOSP's result-code-to-exception mapping, its rules for
+  (`lanej/launcher/denizen_sqlite.mm`): AOSP's result-code-to-exception mapping, its rules for
   filling a CursorWindow page by page, its field conversions, LOCALIZED and UNICODE collations.
   A CursorWindow here is an in-process row store capped at its size (Android's is shared memory,
   for crossing processes). hello's background self-test opens a database through
@@ -979,7 +979,7 @@ native libraries (`lib/arm64-v8a`: url_predictor, sqlcipher, ddgcrypto, https-bl
 wg-go, crashpad, crashkit and two small androidx/DataStore helpers). They are Linux ELF objects
 built against bionic, and lane J runs an app's Java and Kotlin code only, so DuckDuckGo cannot
 reach its first page here as it is. The crash alert says so: "This app uses Android native code
-(liburl_predictor.so), which apk-on-mac cannot run yet." Getting further would take macOS builds
+(liburl_predictor.so), which Denizen cannot run yet." Getting further would take macOS builds
 of those libraries with the same JNI entry points (DuckDuckGo is open source), a per-app effort.
 
 The widgets DuckDuckGo extends that are still missing (AutoCompleteTextView, GridView, SeekBar,

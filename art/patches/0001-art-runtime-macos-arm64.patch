@@ -2045,7 +2045,7 @@ index 00000000..479d776a
 +++ b/art/runtime/base/futex_darwin.h
 @@ -0,0 +1,151 @@
 +// SPDX-License-Identifier: Apache-2.0
-+// Copyright 2026 the apk-on-mac authors. Part of the macOS port of ART (art/patches).
++// Copyright 2026 the Denizen authors. Part of the macOS port of ART (art/patches).
 +
 +#ifndef ART_RUNTIME_BASE_FUTEX_DARWIN_H_
 +#define ART_RUNTIME_BASE_FUTEX_DARWIN_H_

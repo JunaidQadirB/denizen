@@ -1,0 +1,61 @@
+aom-art: main 10 ms after process start
+aom-art: appkit 115 ms after process start
+I/aom-art: setting boot class path to ~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/core-oj-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/core-libart-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/bouncycastle-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/okhttp-hostdex.jar:~/Library/Application Support/apk-on-mac/art/lib/java/dex/art/aom-framework.jar
+W/aom-art: DexFile /aom/art/core-oj-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/core-libart-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/bouncycastle-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/okhttp-hostdex.jar is in boot class path but is not in a known location
+W/aom-art: DexFile /aom/art/aom-framework.jar is in boot class path but is not in a known location
+aom-art: runtime ready 144 ms after process start
+I/ResourcesCompat: Failed to retrieve rebase() method
+java.lang.NoSuchMethodException: rebase []
+	at java.lang.Class.getMethod(Class.java:2068)
+	at java.lang.Class.getDeclaredMethod(Class.java:2047)
+	at androidx.core.content.res.ResourcesCompat$ThemeCompat$ImplApi23.rebase(ResourcesCompat.java:501)
+	at androidx.core.content.res.ResourcesCompat$ThemeCompat.rebase(ResourcesCompat.java:477)
+	at androidx.appcompat.app.AppCompatDelegateImpl.attachBaseContext2(AppCompatDelegateImpl.java:465)
+	at androidx.appcompat.app.AppCompatActivity.attachBaseContext(AppCompatActivity.java:107)
+	at android.app.Activity.attach(Activity.java:66)
+	at android.app.ActivityThread.launch(ActivityThread.java:333)
+	at android.app.ActivityThread.run(ActivityThread.java:290)
+	at android.app.ActivityThread.main(ActivityThread.java:229)
+
+D/ViewUtils: Could not find method computeFitSystemWindows. Oh well.
+D/ViewUtils: Could not find method makeOptionalFitsSystemWindows. Oh well...
+E/TypefaceCompatApi26Impl: Unable to collect necessary methods for class java.lang.ClassNotFoundException
+java.lang.ClassNotFoundException: android.graphics.FontFamily
+	at java.lang.Class.classForName(Native Method)
+	at java.lang.Class.forName(Class.java:453)
+	at java.lang.Class.forName(Class.java:378)
+	at androidx.core.graphics.TypefaceCompatApi26Impl.obtainFontFamily(TypefaceCompatApi26Impl.java:316)
+	at androidx.core.graphics.TypefaceCompatApi26Impl.<init>(TypefaceCompatApi26Impl.java:83)
+	at androidx.core.graphics.TypefaceCompatApi28Impl.<init>(TypefaceCompatApi28Impl.java:36)
+	at androidx.core.graphics.TypefaceCompat.<clinit>(TypefaceCompat.java:51)
+	at androidx.core.graphics.TypefaceCompat.create(Unknown Source:0)
+	at androidx.appcompat.widget.AppCompatTextView.setTypeface(AppCompatTextView.java:708)
+	at androidx.appcompat.widget.AppCompatTextHelper.loadFromAttributes(AppCompatTextHelper.java:226)
+	at androidx.appcompat.widget.AppCompatTextView.<init>(AppCompatTextView.java:108)
+	at androidx.appcompat.widget.AppCompatTextView.<init>(AppCompatTextView.java:95)
+	at androidx.appcompat.app.AppCompatViewInflater.createTextView(AppCompatViewInflater.java:194)
+	at androidx.appcompat.app.AppCompatViewInflater.createView(AppCompatViewInflater.java:115)
+	at androidx.appcompat.app.AppCompatDelegateImpl.createView(AppCompatDelegateImpl.java:1551)
+	at androidx.appcompat.app.AppCompatDelegateImpl.onCreateView(AppCompatDelegateImpl.java:1602)
+	at android.view.LayoutInflater.createViewFromTag(LayoutInflater.java:285)
+	at android.view.LayoutInflater.inflateChildren(LayoutInflater.java:211)
+	at android.view.LayoutInflater.inflateChildren(LayoutInflater.java:214)
+	at android.view.LayoutInflater.inflate(LayoutInflater.java:156)
+	at android.view.LayoutInflater.inflate(LayoutInflater.java:125)
+	at android.view.LayoutInflater.inflate(LayoutInflater.java:119)
+	at androidx.appcompat.app.AppCompatDelegateImpl.setContentView(AppCompatDelegateImpl.java:696)
+	at androidx.appcompat.app.AppCompatActivity.setContentView(AppCompatActivity.java:170)
+	at com.ei.bmicalc.MainActivity.onCreate(MainActivity.java:79)
+	at android.app.Activity.performCreate(Activity.java:516)
+	at android.app.ActivityThread.launch(ActivityThread.java:337)
+	at android.app.ActivityThread.run(ActivityThread.java:290)
+	at android.app.ActivityThread.main(ActivityThread.java:229)
+Caused by: java.lang.ClassNotFoundException: android.graphics.FontFamily
+	... 29 more
+
+I/ListPopupWindow: Could not find method setClipToScreenEnabled() on PopupWindow. Oh well.
+I/ActivityThread: resumed com.ei.bmicalc.MainActivity
+aom-art: first frame 261 ms after process start (window 93764)

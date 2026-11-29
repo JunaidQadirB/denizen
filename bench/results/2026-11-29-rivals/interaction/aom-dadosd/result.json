@@ -1,0 +1,46 @@
+{
+  "rival": "aom",
+  "app": "dadosd",
+  "steps": [
+    [
+      "click",
+      240,
+      264
+    ]
+  ],
+  "load": {
+    "load1": 2.77,
+    "load5": 3.57
+  },
+  "first_window_ms": 233.1259250640869,
+  "window": {
+    "h": 832,
+    "owner": "aom-art",
+    "pid": 65668,
+    "w": 480,
+    "wid": 91624,
+    "x": 660,
+    "y": 115
+  },
+  "done": [
+    {
+      "step": [
+        "click",
+        240,
+        264
+      ],
+      "probe": {
+        "pid": 65668,
+        "x": 900,
+        "y": 379
+      }
+    }
+  ],
+  "screen_changed": true,
+  "result": "changed (check after.png by eye)",
+  "clipboard_restore": {
+    "ok": true,
+    "restored_items": 1
+  },
+  "verdict": "pass: Gerar dados put a new CPF (232.083.273-40 style) in place of 111.111.111.111, Toast shown"
+}

@@ -1,10 +1,10 @@
-"""Launch an installed aom .app N times; wall clock from exec to the "first frame presented" log line.
+"""Launch an installed denizen .app N times; wall clock from exec to the "first frame presented" log line.
 Usage: python3 bench/installed_launch.py ~/Applications/<Name>.app  (use a test app: it writes to that app's data)
 """
 import json, os, subprocess, sys, time
 app = os.path.expanduser(sys.argv[1])
-pkg = json.load(open(f"{app}/Contents/Resources/aom.json"))["package"]
-log = os.path.expanduser(f"~/Library/Logs/apk-on-mac/{pkg}.log")
+pkg = json.load(open(f"{app}/Contents/Resources/denizen.json"))["package"]
+log = os.path.expanduser(f"~/Library/Logs/Denizen/{pkg}.log")
 exe = f"{app}/Contents/MacOS/" + os.listdir(f"{app}/Contents/MacOS")[0]
 for i in range(4):
     m0 = os.path.getmtime(log) if os.path.exists(log) else 0

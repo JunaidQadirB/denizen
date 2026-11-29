@@ -1,0 +1,117 @@
+{
+  "rival": "macapk",
+  "app": "bmicalc",
+  "run": "warmup",
+  "user_idle_wait": {
+    "hid_idle_s": 136.080355541,
+    "waited_s": 0.0
+  },
+  "quiet": {
+    "cpu_idle_pct": 86.27,
+    "waited_s": 2.4,
+    "load1": 3.72,
+    "load5": 3.72
+  },
+  "command": [
+    "/Applications/BmiCalc.app/Contents/MacOS/BmiCalc"
+  ],
+  "watch": {
+    "captures": 81,
+    "changing_at_end": false,
+    "failed_captures": 0,
+    "final_spread": 216,
+    "final_window": {
+      "h": 1129,
+      "owner": "BmiCalc",
+      "pid": 91026,
+      "w": 1800,
+      "wid": 93777
+    },
+    "first_content_ms": 251.34682655334473,
+    "first_window": {
+      "h": 1129,
+      "owner": "BmiCalc",
+      "pid": 91026,
+      "w": 1800,
+      "wid": 93777
+    },
+    "first_window_ms": 248.80480766296387,
+    "png_ok": true,
+    "visually_complete_ms": 1748.4610080718994
+  },
+  "needed_sigkill": true,
+  "samples": [
+    {
+      "t_ms": 24,
+      "footprint": 81992,
+      "resident": 32768,
+      "nproc": 1,
+      "cursor_over": false,
+      "frontmost": false
+    },
+    {
+      "t_ms": 615,
+      "footprint": 235029848,
+      "resident": 307593216,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": true
+    },
+    {
+      "t_ms": 1184,
+      "footprint": 269190944,
+      "resident": 389447680,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": true
+    },
+    {
+      "t_ms": 1746,
+      "footprint": 315508536,
+      "resident": 446480384,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 2320,
+      "footprint": 416581528,
+      "resident": 547635200,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 2889,
+      "footprint": 416974744,
+      "resident": 548110336,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 3451,
+      "footprint": 417269656,
+      "resident": 548405248,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    },
+    {
+      "t_ms": 4015,
+      "footprint": 417515416,
+      "resident": 548651008,
+      "nproc": 1,
+      "cursor_over": true,
+      "frontmost": false
+    }
+  ],
+  "hid_idle_s_at_end": 153.004696416,
+  "user_input_during_run": false,
+  "cursor_over_app_window": true,
+  "app_was_frontmost": true,
+  "touched": false,
+  "peak_footprint_sampled": 417515416,
+  "peak_resident_sampled": 548651008,
+  "max_nproc": 1
+}

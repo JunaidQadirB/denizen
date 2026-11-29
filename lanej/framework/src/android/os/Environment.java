@@ -8,7 +8,7 @@ import java.io.File;
  */
 public class Environment {
     /** @hide Set by ActivityThread to the app's external storage root. */
-    public static final String EXTERNAL_DIR_PROPERTY = "android.aom.external_storage";
+    public static final String EXTERNAL_DIR_PROPERTY = "android.denizen.external_storage";
 
     public static final String MEDIA_UNKNOWN = "unknown";
     public static final String MEDIA_REMOVED = "removed";

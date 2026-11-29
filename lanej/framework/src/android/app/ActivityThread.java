@@ -38,7 +38,7 @@ import org.xmlpull.v1.XmlPullParser;
  * and the launcher Activity, and drives the Activity stack on the main
  * thread. Every Activity shows in the app's one window. Also the app's
  * package manager (only this package is installed) and its broadcast bus
- * (receivers registered in this process). The aom-art launcher calls main()
+ * (receivers registered in this process). The denizen-art launcher calls main()
  * after JNI_CreateJavaVM, with the APK on the class path.
  * @hide
  */
@@ -175,7 +175,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         // An uncaught exception on a background thread stops the app, as on Android, and says
         // why: the trace to stderr (the log, when started from Finder), the reason in an alert.
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
-            System.err.println("aom-art: uncaught exception in thread \"" + t.getName() + "\"");
+            System.err.println("denizen-art: uncaught exception in thread \"" + t.getName() + "\"");
             e.printStackTrace();
             nativeStopApp(describe(e));
             while (true) {
@@ -952,7 +952,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         String text = root == e ? e.toString() : e + "\nCaused by: " + root;
         String nativeLib = shippedNativeLibrary(root);
         return nativeLib == null ? text
-                : "This app uses Android native code (" + nativeLib + "), which apk-on-mac cannot run yet.\n" + text;
+                : "This app uses Android native code (" + nativeLib + "), which Denizen cannot run yet.\n" + text;
     }
 
     /**

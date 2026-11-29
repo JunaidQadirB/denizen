@@ -1,9 +1,9 @@
 # Third-party notices
 
-apk-on-mac runs Android apps on macOS. Its Java framework (`lanej/framework/src`) is mostly our
+Denizen runs Android apps on macOS. Its Java framework (`lanej/framework/src`) is mostly our
 own code; where Android's framework is pure logic, files are copied from the Android Open Source
 Project under the Apache License 2.0, as listed below. Each copied file keeps its original
-license header; files changed for apk-on-mac say so in a "Modified for apk-on-mac" line in that
+license header; files changed for Denizen say so in a "Modified for Denizen" line in that
 header.
 
 No Google Play Services, GMS or other proprietary Google code is included.

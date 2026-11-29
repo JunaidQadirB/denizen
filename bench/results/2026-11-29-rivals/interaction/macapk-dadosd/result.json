@@ -1,0 +1,46 @@
+{
+  "rival": "macapk",
+  "app": "dadosd",
+  "steps": [
+    [
+      "click",
+      900,
+      194
+    ]
+  ],
+  "load": {
+    "load1": 2.94,
+    "load5": 3.48
+  },
+  "first_window_ms": 220.01194953918457,
+  "window": {
+    "h": 1129,
+    "owner": "DadosD",
+    "pid": 66118,
+    "w": 1800,
+    "wid": 91640,
+    "x": 0,
+    "y": 40
+  },
+  "done": [
+    {
+      "step": [
+        "click",
+        900,
+        194
+      ],
+      "probe": {
+        "pid": 66118,
+        "x": 900,
+        "y": 234
+      }
+    }
+  ],
+  "screen_changed": true,
+  "result": "changed (check after.png by eye)",
+  "clipboard_restore": {
+    "ok": true,
+    "restored_items": 1
+  },
+  "verdict": "pass: Gerar dados put a new CPF in place of 111.111.111.111, Toast shown"
+}

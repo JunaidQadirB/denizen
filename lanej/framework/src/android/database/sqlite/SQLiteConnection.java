@@ -1,6 +1,6 @@
 /*
  * Copyright (C) 2011 The Android Open Source Project
- * Modified for apk-on-mac: Operation's static DateTimeFormatter moved to the outer class (a static
+ * Modified for Denizen: Operation's static DateTimeFormatter moved to the outer class (a static
  * field in an inner class needs Java 16; this framework compiles as Java 8).
  *
  * Licensed under the Apache License, Version 2.0 (the "License");

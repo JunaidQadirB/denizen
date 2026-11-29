@@ -1,4 +1,4 @@
-# apk-on-mac — architecture
+# Denizen — architecture
 
 The thinnest layer that runs Android APKs as native macOS processes on Apple
 Silicon. No VM, no Linux kernel, no emulator, no desktop JVM.
@@ -10,13 +10,13 @@ as `~/Applications/Note A Spend.app`.
 
 | # | Milestone | Result |
 |---|---|---|
-| M0 | Probe | ✅ `aom probe` reads lane, snapshot, engine rev, libs, channels in <1 s |
+| M0 | Probe | ✅ `denizen probe` reads lane, snapshot, engine rev, libs, channels in <1 s |
 | M1 | Custom engine | ✅ FlutterEmbedder.framework, rev 371f772, compressed pointers, 2 patches |
 | M2 | Android-built hello world | ✅ counter APK renders, 3 scripted taps → 3 |
 | M3 | Channels | ✅ shared_preferences, path_provider, local_auth (stub), package_info, clipboard, textinput, mousecursor |
 | M4 | Note A Spend boots | ✅ first frame 300–520 ms (Mac.apk ~17 s); **drawer opens with every item** |
 | M5 | Native libs | ✅ TFLite via substitution: "Milk 220" → Grocery · Food at 0.998. ⏳ llama.cpp not yet |
-| M6 | Packaging | ✅ `aom install` → signed .app with APK icon, launches via LaunchServices, in Spotlight |
+| M6 | Packaging | ✅ `denizen install` → signed .app with APK icon, launches via LaunchServices, in Spotlight |
 | M7 | Lane J spike (ART) | not started |
 
 Size: runtime 21 MB framework + 124 KB host (Mac.apk: 164 MB runtime).
@@ -49,7 +49,7 @@ Size: runtime 21 MB framework + 124 KB host (Mac.apk: 164 MB runtime).
 - No hover or right-click yet.
 - Camera: preview works (CameraX stand-in, docs/camerax-0.7.6-wire-spec.md);
   photo capture and video recording are not built yet.
-- The engine tree lives on the `aom` disk image
+- The engine tree lives on the `denizen` disk image
   (`/Volumes/JQ128GB/aom.sparsebundle`). It's only needed to rebuild the
   engine; installed apps run without it.
 
@@ -166,7 +166,7 @@ Lane J. Out of scope until Lane F ships.
 ## Packaging
 
 Each APK becomes `/Applications/<Name>.app`: icon and name from the APK, a
-small launcher, our shared runtime in `~/Library/Application Support/apk-on-mac/`,
+small launcher, our shared runtime in `~/Library/Application Support/Denizen/`,
 and app data in the usual Mac places. Double-click an `.apk` to install.
 
 ## Milestones
@@ -175,7 +175,7 @@ Each one has a pass test. Stop and rethink if a test fails.
 
 | # | Milestone | Pass test |
 |---|---|---|
-| M0 | Snapshot probe tool | `aom probe app.apk` prints lane (F/J), snapshot hash, features, Flutter version, native libs, plugin channels. Correct on Note A Spend. |
+| M0 | Snapshot probe tool | `denizen probe app.apk` prints lane (F/J), snapshot hash, features, Flutter version, native libs, plugin channels. Correct on Note A Spend. |
 | M1 | Custom engine builds | macOS engine at rev 371f772 with compressed pointers + ELF snapshot loading, built and linked into a bare macOS runner. |
 | M2 | Hello world, Android-built | A counter app built with `flutter build apk` runs on macOS in our runner from its `libapp.so`. Taps work. |
 | M3 | Channels | shared_preferences + path_provider + url_launcher work for that app. Unhandled channels log by name. |
