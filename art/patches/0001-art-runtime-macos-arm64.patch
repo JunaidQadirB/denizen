@@ -3143,6 +3143,30 @@ index 4521a22c..5fe30640 100644
    static_assert(IsPowerOfTwo(kInitialChunkStorage), "kInitialChunkStorage must be power of 2");
    // The number of lists, each containing pointers to storage chunks.
    static constexpr size_t kMaxChunkLists = 8;  //  Dictated by 3 bit index. Don't increase above 8.
+diff --git a/art/runtime/native/java_lang_VMClassLoader.cc b/art/runtime/native/java_lang_VMClassLoader.cc
+index 11e02a2c..8702251d 100644
+--- a/art/runtime/native/java_lang_VMClassLoader.cc
++++ b/art/runtime/native/java_lang_VMClassLoader.cc
+@@ -143,7 +143,18 @@ static jobjectArray VMClassLoader_getBootClassPathEntries(JNIEnv* env, jclass) {
+     const DexFile* dex_file = path[i];
+ 
+     // For multidex locations, e.g., x.jar!classes2.dex, we want to look into x.jar.
+-    const std::string location(DexFileLoader::GetBaseLocation(dex_file->GetLocation()));
++    std::string location(DexFileLoader::GetBaseLocation(dex_file->GetLocation()));
++    // Callers open this path (boot class path resources, such as ICU's data in core-libart).
++    // With -Xbootclasspath-locations a location is only a name the image recorded; give the
++    // file it stands for.
++    const std::vector<std::string>& locations = Runtime::Current()->GetBootClassPathLocations();
++    const std::vector<std::string>& files = Runtime::Current()->GetBootClassPath();
++    for (size_t j = 0; j < locations.size() && j < files.size(); ++j) {
++      if (locations[j] == location) {
++        location = files[j];
++        break;
++      }
++    }
+ 
+     ScopedLocalRef<jstring> javaPath(env, env->NewStringUTF(location.c_str()));
+     if (javaPath.get() == nullptr) {
 diff --git a/art/runtime/native_stack_dump.cc b/art/runtime/native_stack_dump.cc
 index 150fa782..f3f8b73a 100644
 --- a/art/runtime/native_stack_dump.cc

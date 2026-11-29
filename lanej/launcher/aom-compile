@@ -18,6 +18,8 @@ apk="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 jars="$root/lib/java/dex/art"
 bcp="$jars/core-oj-hostdex.jar:$jars/core-libart-hostdex.jar:$jars/aom-framework.jar"
+# The names the boot image records for the boot jars (see lanej/build-j2.sh), wherever they are.
+bcp_locations=/aom/art/core-oj-hostdex.jar:/aom/art/core-libart-hostdex.jar:/aom/art/aom-framework.jar
 [[ -f "$jars/oat/arm64/boot.art" ]] || die "no boot image under $jars/oat (build it with lanej/build-j2.sh)"
 
 out="$(dirname "$apk")/oat/arm64"
@@ -25,7 +27,7 @@ mkdir -p "$out"
 name="$(basename "$apk" .apk)"
 log="$out/$name.dex2oat.log"
 "$root/bin/dex2oat" --runtime-arg -Xms64m --runtime-arg -Xmx512m \
-  --runtime-arg "-Xbootclasspath:$bcp" --runtime-arg "-Xbootclasspath-locations:$bcp" \
+  --runtime-arg "-Xbootclasspath:$bcp" --runtime-arg "-Xbootclasspath-locations:$bcp_locations" \
   --boot-image="$jars/oat/boot.art" \
   --dex-file="$apk" --dex-location="$apk" --oat-file="$out/$name.odex" \
   --instruction-set=arm64 --compiler-filter=quicken --class-loader-context='PCL[]' \

@@ -1691,6 +1691,10 @@ int main(int argc, char** argv) {
     std::string jars = root + "/lib/java/dex/art/";
     std::string bootcp = "-Xbootclasspath:" + jars + "core-oj-hostdex.jar:" + jars +
                          "core-libart-hostdex.jar:" + jars + "aom-framework.jar";
+    // The boot image records the boot jars under fixed names (lanej/build-j2.sh), so it and the
+    // app odex files match wherever this runtime is installed.
+    std::string bootcpLocations = "-Xbootclasspath-locations:/aom/art/core-oj-hostdex.jar:"
+                                  "/aom/art/core-libart-hostdex.jar:/aom/art/aom-framework.jar";
     std::string classpath = std::string("-Djava.class.path=") + apk;
     const char* resEnv = getenv("AOM_FRAMEWORK_RES");
     std::string frameworkRes = (resEnv != nullptr && resEnv[0] != '\0')
@@ -1718,6 +1722,7 @@ int main(int argc, char** argv) {
 
     std::vector<JavaVMOption> options = {
         {const_cast<char*>(bootcp.c_str()), nullptr},
+        {const_cast<char*>(bootcpLocations.c_str()), nullptr},
         {const_cast<char*>(classpath.c_str()), nullptr},
     };
     // AOM_ART_OPTS: extra runtime options, space-separated (e.g. -verbose:gc), for diagnosis.

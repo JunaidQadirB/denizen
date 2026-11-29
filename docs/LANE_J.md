@@ -167,6 +167,27 @@ shows `MaybeRelocateSpaces` taking 0 us). It is a private file mapping, so
 pages the runtime only reads stay file-backed. I could not measure the clean
 and dirty split per region: `vmmap` hangs when attached to aom-art.
 
+**An installed copy works anywhere.** The image records each boot jar under a
+fixed name (`/aom/art/<jar>`), not its path in the build tree. The launcher and
+`aom-compile` pass those names as `-Xbootclasspath-locations`, and the real
+files as `-Xbootclasspath`.
+
+- The image, and every odex compiled against it, match a runtime copied
+  anywhere. Before this, a copy under `~/Library/Application Support` failed
+  "Failed to match oat boot class path". It then ran without the image, and
+  the first frame took about 9.5 s.
+- Libcore opens boot-jar resources (the ICU data inside core-libart) by
+  those locations, so `VMClassLoader.getBootClassPathEntries` (patch 0001)
+  now returns the file each location stands for.
+- `build-j2.sh` checks both cases. It copies the runtime, as `--install`
+  does, to a path containing a space. `aom install` runs against that copy,
+  and the installed app must boot from the image and run from its odex. An
+  odex compiled by the build tree's runtime must also stay valid under the
+  copy.
+- Odex files compiled before this change recorded the old absolute
+  locations. ART treats them as out of date and runs from the APK; running
+  `aom install` again recompiles them.
+
 **App odex.** `aom-compile <app.apk>` (installed to `bin/`) runs dex2oat with
 `--compiler-filter=quicken` against the boot image. It writes
 `oat/arm64/<name>.odex` and `.vdex` next to the APK, which is where ART's

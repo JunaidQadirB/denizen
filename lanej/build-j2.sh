@@ -113,6 +113,9 @@ step "boot image: core-oj + core-libart + aom-framework -> lib/java/dex/art/oat/
 # dex2oat can do it safely, initialised. The image maps at the address it was
 # built for, inside the heap's reference window (kHeapReferenceBase + 0x70000000),
 # so its pages stay clean and file-backed. quicken compiles no machine code.
+# The boot jars are recorded under fixed names (/aom/art/<jar>, which the launcher and
+# aom-compile pass as -Xbootclasspath-locations), not their paths here, so the image and
+# odex files compiled against it still match when the runtime is installed elsewhere.
 dex2oat="$OUT_DIR/bin/dex2oat"
 [[ -x "$dex2oat" ]] || die "no $dex2oat (run art/build-macos.sh first)"
 dexdump="$(dirname "$d8")/dexdump"
@@ -124,9 +127,9 @@ jars="$OUT_DIR/lib/java/dex/art"
 rm -rf "$jars/oat"
 mkdir -p "$jars/oat/arm64"
 "$dex2oat" --runtime-arg -Xms64m --runtime-arg -Xmx1g \
-  --dex-file="$jars/core-oj-hostdex.jar" --dex-location="$jars/core-oj-hostdex.jar" \
-  --dex-file="$jars/core-libart-hostdex.jar" --dex-location="$jars/core-libart-hostdex.jar" \
-  --dex-file="$jars/aom-framework.jar" --dex-location="$jars/aom-framework.jar" \
+  --dex-file="$jars/core-oj-hostdex.jar" --dex-location=/aom/art/core-oj-hostdex.jar \
+  --dex-file="$jars/core-libart-hostdex.jar" --dex-location=/aom/art/core-libart-hostdex.jar \
+  --dex-file="$jars/aom-framework.jar" --dex-location=/aom/art/aom-framework.jar \
   --image="$jars/oat/arm64/boot.art" --oat-file="$jars/oat/arm64/boot.oat" \
   --oat-location="$jars/oat/arm64/boot.oat" --base=0x200070000000 --instruction-set=arm64 \
   --compiler-filter=quicken --image-classes="$work/image-classes.txt" \
@@ -192,34 +195,45 @@ expect_log() {
 # The runtime must boot from the boot image and run the app from its odex
 # (quickened, verified ahead of time), not from the raw dex.
 expect_ahead_of_time() {
-  local app="$1" name="$2" log="$work/$2-aot.err"
-  AOM_ART_OPTS="-verbose:oat" AOM_QUIT_AFTER_MS=100 run_app "$app" > /dev/null 2> "$log" \
+  expect_ahead_of_time_with "$OUT_DIR" "$@"
+}
+
+# The same, with the runtime under <root> (a copy installed elsewhere).
+expect_ahead_of_time_with() {
+  local root="$1" app="$2" name="$3" log
+  log="$work/$(echo "$3" | tr -c 'A-Za-z0-9.\n' '_')-aot.err"
+  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_ART_OPTS="-verbose:oat" \
+    AOM_QUIT_AFTER_MS=100 "$root/bin/aom-art" "$app" > /dev/null 2> "$log" \
     || { cat "$log"; die "$name failed with -verbose:oat"; }
-  ! grep -q "Could not create image space" "$log" || { grep "image space" "$log"; die "$name did not boot from the boot image"; }
+  ! grep -q "Could not create image space\|Failed to match oat boot class path" "$log" \
+    || { grep "image space\|boot class path" "$log"; die "$name did not boot from the boot image"; }
   grep -q "$(basename "$app" .apk).odex is kOatUpToDate with filter quicken" "$log" \
     || { grep -i "odex\|oat" "$log" | head; die "$name did not run from its odex"; }
   echo "    $name: boot image and quickened odex in use"
 }
 
-# Idle: cpu time used from 2 s to 5 s after launch, and the process count.
+# Idle: cpu time used from 2 s to 5 s after launch, and the process count. On a busy machine
+# start-up can run past 2 s and land in the window, so a run over budget gets one more try;
+# an app that really works while idle fails both.
 idle_check() {
-  local app="$1" name="$2" pid t0 t1 children
-  # The binary itself in the background (not run_app, whose subshell would be $!).
-  AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_QUIT_AFTER_MS=6000 \
-    "$OUT_DIR/bin/aom-art" "$app" > /dev/null 2>&1 &
-  pid=$!
-  sleep 2
-  t0=$(cpu_seconds "$pid")
-  sleep 3
-  t1=$(cpu_seconds "$pid")
-  children=$( (pgrep -P "$pid" || true) | wc -l | tr -d ' ')  # pgrep exits 1 when there are none
-  wait "$pid" || die "$name exited non-zero in the idle test"
-  local used
-  used=$(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.2f", b - a }')
-  echo "    $name idle: ${used} s cpu from 2 s to 5 s (total ${t0} s then ${t1} s), $((children + 1)) process (budget < ${IDLE_BUDGET_CPU_S} s, 1 process)"
-  awk -v u="$used" -v b="$IDLE_BUDGET_CPU_S" 'BEGIN { exit !(u < b) }' \
-    || die "$name idle CPU over budget: ${used} s"
-  [[ "$children" == 0 ]] || die "$name started $children child processes"
+  local app="$1" name="$2" pid t0 t1 children used attempt
+  for attempt in 1 2; do
+    # The binary itself in the background (not run_app, whose subshell would be $!).
+    AOM_APPS_DIR="$apps_dir" AOM_TEST_PASTEBOARD=1 AOM_TEST_NO_OPEN_URL=1 AOM_QUIT_AFTER_MS=6000 \
+      "$OUT_DIR/bin/aom-art" "$app" > /dev/null 2>&1 &
+    pid=$!
+    sleep 2
+    t0=$(cpu_seconds "$pid")
+    sleep 3
+    t1=$(cpu_seconds "$pid")
+    children=$( (pgrep -P "$pid" || true) | wc -l | tr -d ' ')  # pgrep exits 1 when there are none
+    wait "$pid" || die "$name exited non-zero in the idle test"
+    [[ "$children" == 0 ]] || die "$name started $children child processes"
+    used=$(awk -v a="$t0" -v b="$t1" 'BEGIN { printf "%.2f", b - a }')
+    echo "    $name idle: ${used} s cpu from 2 s to 5 s (total ${t0} s then ${t1} s), $((children + 1)) process (budget < ${IDLE_BUDGET_CPU_S} s, 1 process)"
+    awk -v u="$used" -v b="$IDLE_BUDGET_CPU_S" 'BEGIN { exit !(u < b) }' && return 0
+  done
+  die "$name idle CPU over budget twice: ${used} s"
 }
 
 # Footprint and first-frame budgets for one app.
@@ -431,24 +445,36 @@ wsnap:$proof/cleantimer-9-back.png;click:428,748;wait:800;wsnap:$proof/cleantime
 fi
 
 if [[ "$RUN_TEST" == 1 ]]; then
-  # The installed-app path: `aom install` makes a .app whose executable execs
-  # aom-art on the APK. Everything goes under the build dir (no ~/Applications).
-  step "test: aom install hello.apk -> .app, launched through its executable"
+  # The installed-app path, against a runtime copied elsewhere the way --install copies it
+  # (everything under the build dir: no ~/Applications, no ~/Library). `aom install` makes a
+  # .app whose executable execs aom-art on the APK, and compiles the APK with that copy.
+  step "test: aom install hello.apk with a relocated runtime -> .app, launched through its executable"
   (cd "$here/.." && swift build -c release > "$work/swift-build.log" 2>&1) \
     || { cat "$work/swift-build.log"; die "swift build failed"; }
   aom="$here/../.build/release/aom"
-  rm -rf "$work/Applications" "$work/apps"
-  AOM_ART_ROOT="$OUT_DIR" AOM_APPS_DIR="$work/apps" AOM_APPLICATIONS_DIR="$work/Applications" \
+  installed="$work/installed runtime/art"  # a space, as in "Application Support"
+  rm -rf "$work/installed runtime" "$work/Applications" "$work/apps"
+  mkdir -p "$installed"
+  rsync -a --delete "$OUT_DIR/bin" "$OUT_DIR/lib" "$installed/"
+  AOM_ART_ROOT="$installed" AOM_APPS_DIR="$work/apps" AOM_APPLICATIONS_DIR="$work/Applications" \
     "$aom" install "$apk" > "$work/install.out" 2>&1 || { cat "$work/install.out"; die "aom install failed"; }
   app_exe=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$work/Applications/Hello ART.app/Contents/Info.plist")
-  AOM_QUIT_AFTER_MS=500 "$work/Applications/Hello ART.app/Contents/MacOS/$app_exe" \
+  AOM_ART_OPTS="-verbose:oat" AOM_QUIT_AFTER_MS=500 "$work/Applications/Hello ART.app/Contents/MacOS/$app_exe" \
     > "$work/app-run.out" 2> "$work/app-run.err" || { cat "$work/app-run.err"; die "installed app failed"; }
   grep -q "destroyed work.aom.hello.MainActivity" "$work/app-run.err" \
     || { cat "$work/app-run.err"; die "installed app did not run its lifecycle"; }
   echo "    $(cat "$work/install.out")"
   [[ -s "$work/apps/work.aom.hello/oat/arm64/app.odex" ]] \
     || die "aom install did not compile the app ahead of time"
-  echo "    launched, resumed, closed, destroyed: exit 0; compiled ahead of time (oat/arm64/app.odex)"
+  # The boot image records the boot jars under fixed names, so the copy must boot from it, and
+  # the app run from the odex aom install wrote, not fall back to interpreting the raw dex.
+  ! grep -q "Could not create image space\|Failed to match oat boot class path" "$work/app-run.err" \
+    || { grep "image space\|boot class path" "$work/app-run.err"; die "the relocated runtime did not boot from its boot image"; }
+  grep -q "app.odex is kOatUpToDate with filter quicken" "$work/app-run.err" \
+    || { grep -i "odex" "$work/app-run.err" | head; die "the installed app did not run from its odex"; }
+  echo "    launched, resumed, closed, destroyed: exit 0; boot image and quickened odex in use from $installed"
+  # An odex compiled by the build tree's runtime stays valid under the copy.
+  expect_ahead_of_time_with "$installed" "$bmicalc" "BmiCalc (odex from the build tree, relocated runtime)"
 fi
 
 if [[ "$INSTALL" == 1 ]]; then
