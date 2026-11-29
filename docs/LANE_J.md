@@ -12,7 +12,7 @@ Status:
 
 **Budgets, per app** (enforced by `lanej/build-j2.sh` on all five APKs):
 - peak memory footprint under 60 MB (the number Activity Monitor shows);
-- first frame under 300 ms after exec (median of 3 warm launches);
+- first frame under 200 ms after exec (median of 3 warm launches; 300 ms until the J4 install-time work);
 - idle CPU under 1%;
 - one process;
 - runtime under 100 MB on disk.
@@ -104,7 +104,7 @@ every budget):
 
 | | Clean Timer | BmiCalc | Mindful scale | hello.apk | DadosD | budget |
 |---|---|---|---|---|---|---|
-| First frame, median of 3 warm | 145 ms | 165 ms | 137 ms | 155 ms | 138 ms | 300 ms |
+| First frame, median of 3 warm | 145 ms | 165 ms | 137 ms | 155 ms | 138 ms | 200 ms |
 | Peak footprint, scripted run | 53.9 MB | 48.8 MB | 47.4 MB | 43.1 MB | 41.3 MB | 60 MB |
 | Idle CPU, 2 s to 5 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | 0.00 s | < 0.03 s |
 | Processes | 1 | 1 | 1 | 1 | 1 | 1 |
@@ -675,7 +675,32 @@ classes.dex ──► ART (AOSP, built for darwin-arm64)
 | J1 | ART runs `HelloWorld.dex` on darwin-arm64 and prints | done |
 | J2 | An Activity with one TextView renders in a Mac window | done |
 | J3 | A real F-Droid app (plain widgets) runs; touch, keyboard, drawables, themes, Intents | done |
-| J4 | AndroidX/AppCompat apps: a ladder of real F-Droid apps | steps 1 (AppCompat activities) and 2 (Fragments) done; RecyclerView next |
+| J4 | AndroidX/AppCompat apps: a ladder of real F-Droid apps | steps 1 (AppCompat activities), 2 (Fragments) and 3 (RecyclerView) done; install-time boot image and odex done |
+| J5 (planned) | Full AOT: dex2oat `speed` code for the boot image and apps | parked; see below |
+
+### Planned: full AOT (parked)
+
+dex2oat and libart-compiler already build with the arm64 backend, but every
+filter that emits machine code is off on macOS: quicken only verifies and
+quickens. Compiled code, including JNI stubs, assumes a heap reference is
+an address below 4 GiB. Our heap lives in a window at `kHeapReferenceBase`
+(0x200000000000), and references are its low 32 bits.
+
+What turning it on takes:
+- **Codegen.** The arm64 code generator has to add the base when it turns a
+  reference into an address. That covers field and array loads, the
+  `ArtMethod` and class loads, and the read paths that compare or store
+  references.
+- **Stubs.** The hand-written stubs in `quick_entrypoints_arm64.S` and
+  `jni_entrypoints_arm64.S` need the same change. So do the JNI stub
+  compiler and the image writer's patches for compiled code.
+- **Proof.** The `speed` filter for the boot image and the test APKs, with
+  Smoke/JniArgs plus all five app flows passing on compiled code. Then
+  measure first frame, interpreter-bound work, footprint and disk again.
+
+No `MAP_JIT` is needed: oat code is copied into anonymous memory and made
+read-execute, as the trampolines already are. I come back to this after the
+J4 ladder, as agreed.
 
 ## Known hard parts
 

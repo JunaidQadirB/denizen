@@ -13,7 +13,7 @@
 # the F-Droid APKs are read from (each is fetched from f-droid.org and checked
 # against its published SHA-256 when missing).
 #
-# Budgets, per app: peak memory footprint < 60 MB, first frame < 300 ms
+# Budgets, per app: peak memory footprint < 60 MB, first frame < 200 ms
 # (median of 3 warm launches), idle CPU < 1% (cpu time over 3 s), one process.
 #
 # Installs into the ART output tree:
@@ -48,7 +48,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 FOOTPRINT_BUDGET_MB=60
-FIRST_FRAME_BUDGET_MS=300
+FIRST_FRAME_BUDGET_MS=200
 IDLE_BUDGET_CPU_S=0.03   # over 3 s: 1%
 DADOSD_URL="https://f-droid.org/repo/com.tmendes.dadosd_4.apk"
 DADOSD_SHA256="fc5b2785dabae3b824bf309764d99441ea2365db00b664eed25d7eb9b51ad2f7"
