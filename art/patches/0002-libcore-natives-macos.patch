@@ -1,0 +1,505 @@
+diff --git a/libcore/luni/src/main/native/Portability.h b/libcore/luni/src/main/native/Portability.h
+index 4df33530..5f3b6b99 100644
+--- a/libcore/luni/src/main/native/Portability.h
++++ b/libcore/luni/src/main/native/Portability.h
+@@ -17,9 +17,148 @@
+ #ifndef PORTABILITY_H_included
+ #define PORTABILITY_H_included
+ 
++#if defined(__APPLE__)
++
++#include <errno.h>
++#include <fcntl.h>
++#include <libkern/OSByteOrder.h>
++#include <sys/mount.h>
++#include <sys/param.h>
++#include <sys/socket.h>
++#include <sys/statvfs.h>
++#include <sys/types.h>
++#include <sys/uio.h>
++#include <unistd.h>
++
++#define bswap_16 OSSwapInt16
++#define bswap_32 OSSwapInt32
++#define bswap_64 OSSwapInt64
++
++// Darwin's off_t is 64-bit and there are no *64 variants.
++#define flock64 flock
++#define ftruncate64 ftruncate
++#define lseek64 lseek
++#define pread64 pread
++#define pwrite64 pwrite
++#define off64_t off_t
++
++static inline int fdatasync(int fd) { return fsync(fd); }
++
++#include <pthread.h>
++#include <sys/mman.h>
++#include <sys/stat.h>
++#include <sys/xattr.h>
++
++#define stat64 stat
++#define fstat64 fstat
++#define lstat64 lstat
++#define mmap64 mmap
++#define st_atim st_atimespec
++#define st_mtim st_mtimespec
++#define st_ctim st_ctimespec
++
++// Linux xattr calls take no position/options arguments.
++#define getxattr(path, name, value, size) getxattr(path, name, value, size, 0, 0)
++#define setxattr(path, name, value, size, flags) setxattr(path, name, value, size, 0, flags)
++#define removexattr(path, name) removexattr(path, name, 0)
++#define listxattr(path, list, size) listxattr(path, list, size, 0)
++#define mincore(addr, length, vec) mincore(addr, length, reinterpret_cast<char*>(vec))
++
++static inline int posix_fallocate64(int fd, off_t offset, off_t length) {
++  fstore_t store = {F_ALLOCATECONTIG, F_PEOFPOSMODE, 0, offset + length, 0};
++  if (fcntl(fd, F_PREALLOCATE, &store) == -1) {
++    store.fst_flags = F_ALLOCATEALL;
++    if (fcntl(fd, F_PREALLOCATE, &store) == -1) return errno;
++  }
++  struct stat sb;
++  if (fstat(fd, &sb) == -1) return errno;
++  if (sb.st_size < offset + length && ftruncate(fd, offset + length) == -1) return errno;
++  return 0;
++}
++
++// Linux-only kernel interfaces. The structs exist so libcore's converters
++// compile; the address families use values no Darwin family has, so
++// socket()/bind() fail with EAFNOSUPPORT and the Java side sees an
++// ErrnoException, which is what Android code expects on a kernel without them.
++#define AF_NETLINK 253
++#define AF_PACKET 254
++struct sockaddr_nl {
++  sa_family_t nl_family;
++  unsigned short nl_pad;
++  uint32_t nl_pid;
++  uint32_t nl_groups;
++};
++struct sockaddr_ll {
++  unsigned short sll_family;
++  unsigned short sll_protocol;
++  int sll_ifindex;
++  unsigned short sll_hatype;
++  unsigned char sll_pkttype;
++  unsigned char sll_halen;
++  unsigned char sll_addr[8];
++};
++struct ucred {
++  pid_t pid;
++  uid_t uid;
++  gid_t gid;
++};
++typedef struct __user_cap_header_struct {
++  uint32_t version;
++  int pid;
++} *cap_user_header_t;
++typedef struct __user_cap_data_struct {
++  uint32_t effective;
++  uint32_t permitted;
++  uint32_t inheritable;
++} *cap_user_data_t;
++static inline int capget(cap_user_header_t, cap_user_data_t) { errno = ENOSYS; return -1; }
++static inline int capset(cap_user_header_t, const cap_user_data_t) { errno = ENOSYS; return -1; }
++static inline int prctl(int, ...) { errno = ENOSYS; return -1; }
++
++static inline pid_t gettid() {
++  uint64_t tid = 0;
++  pthread_threadid_np(nullptr, &tid);
++  return static_cast<pid_t>(tid);
++}
++
++// Linux-compatible sendfile(2): copy |count| bytes from |in_fd| (starting at
++// *offset, or the current position) to |out_fd|. Darwin's sendfile only sends
++// to sockets, so this copies through a buffer, which is the behaviour callers
++// written for Linux rely on.
++static inline ssize_t sendfile(int out_fd, int in_fd, off_t* offset, size_t count) {
++  char buf[64 * 1024];
++  size_t done = 0;
++  off_t pos = (offset != nullptr) ? *offset : 0;
++  while (done < count) {
++    size_t want = count - done < sizeof(buf) ? count - done : sizeof(buf);
++    ssize_t got = (offset != nullptr) ? pread(in_fd, buf, want, pos) : read(in_fd, buf, want);
++    if (got < 0) {
++      if (errno == EINTR) continue;
++      return done > 0 ? static_cast<ssize_t>(done) : -1;
++    }
++    if (got == 0) break;
++    ssize_t off = 0;
++    while (off < got) {
++      ssize_t put = write(out_fd, buf + off, static_cast<size_t>(got - off));
++      if (put < 0) {
++        if (errno == EINTR) continue;
++        if (offset != nullptr) *offset = pos + off;
++        return done + off > 0 ? static_cast<ssize_t>(done + off) : -1;
++      }
++      off += put;
++    }
++    done += static_cast<size_t>(got);
++    pos += got;
++  }
++  if (offset != nullptr) *offset = pos;
++  return static_cast<ssize_t>(done);
++}
++
++#else
+ #include <byteswap.h>
+ #include <sys/sendfile.h>
+ #include <sys/statvfs.h>
++#endif
+ 
+ #include <netdb.h>
+ #if defined(__BIONIC__)
+diff --git a/libcore/luni/src/main/native/Register.cpp b/libcore/luni/src/main/native/Register.cpp
+index 3129a6f1..3d43d212 100644
+--- a/libcore/luni/src/main/native/Register.cpp
++++ b/libcore/luni/src/main/native/Register.cpp
+@@ -59,8 +59,11 @@ jint JNI_OnLoad(JavaVM* vm, void*) {
+ void JNI_OnUnload(JavaVM* vm, void*) {
+     JNIEnv* env;
+     if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+-        ALOGE("JavaVM::GetEnv() failed");
+-        abort();
++        // ART unloads boot libraries from ~JavaVMExt, after the last thread has detached
++        // (it CHECKs Thread::Current() == nullptr), so there is never an env here during
++        // VM shutdown. Nothing needs unregistering from a VM that is going away.
++        ALOGV("libjavacore JNI_OnUnload: no JNIEnv (VM shutting down), skipping");
++        return;
+     }
+     ALOGV("libjavacore JNI_OnUnload");
+ 
+diff --git a/libcore/luni/src/main/native/android_system_OsConstants.cpp b/libcore/luni/src/main/native/android_system_OsConstants.cpp
+index 993b1f7a..2f2b5614 100644
+--- a/libcore/luni/src/main/native/android_system_OsConstants.cpp
++++ b/libcore/luni/src/main/native/android_system_OsConstants.cpp
+@@ -32,7 +32,6 @@
+ #include <stdlib.h>
+ #include <sys/ioctl.h>
+ #include <sys/mman.h>
+-#include <sys/prctl.h>
+ #include <sys/resource.h>
+ #include <sys/socket.h>
+ #include <sys/stat.h>
+@@ -41,6 +40,8 @@
+ #include <sys/xattr.h>
+ #include <unistd.h>
+ 
++#if defined(__linux__)
++#include <sys/prctl.h>
+ #include <net/if_arp.h>
+ #include <linux/if_ether.h>
+ 
+@@ -50,6 +51,7 @@
+ 
+ // Include linux socket constants for setting sockopts
+ #include <linux/udp.h>
++#endif
+ 
+ #include <net/if.h> // After <sys/socket.h> to work around a Mac header file bug.
+ 
+@@ -78,8 +80,12 @@ static void OsConstants_initConstants(JNIEnv* env, jclass c) {
+ #endif
+     initConstant(env, c, "AI_PASSIVE", AI_PASSIVE);
+     initConstant(env, c, "AI_V4MAPPED", AI_V4MAPPED);
++#if defined(ARPHRD_ETHER)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ARPHRD_ETHER", ARPHRD_ETHER);
++#endif
++#if defined(ARPHRD_LOOPBACK)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ARPHRD_LOOPBACK", ARPHRD_LOOPBACK);
++#endif
+ #if defined(CAP_LAST_CAP)
+     initConstant(env, c, "CAP_AUDIT_CONTROL", CAP_AUDIT_CONTROL);
+     initConstant(env, c, "CAP_AUDIT_WRITE", CAP_AUDIT_WRITE);
+@@ -183,7 +189,9 @@ static void OsConstants_initConstants(JNIEnv* env, jclass c) {
+     initConstant(env, c, "ENOLINK", ENOLINK);
+     initConstant(env, c, "ENOMEM", ENOMEM);
+     initConstant(env, c, "ENOMSG", ENOMSG);
++#if defined(ENONET)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ENONET", ENONET);
++#endif
+     initConstant(env, c, "ENOPROTOOPT", ENOPROTOOPT);
+     initConstant(env, c, "ENOSPC", ENOSPC);
+     initConstant(env, c, "ENOSR", ENOSR);
+@@ -208,10 +216,18 @@ static void OsConstants_initConstants(JNIEnv* env, jclass c) {
+     initConstant(env, c, "ESPIPE", ESPIPE);
+     initConstant(env, c, "ESRCH", ESRCH);
+     initConstant(env, c, "ESTALE", ESTALE);
++#if defined(ETH_P_ALL)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ETH_P_ALL", ETH_P_ALL);
++#endif
++#if defined(ETH_P_ARP)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ETH_P_ARP", ETH_P_ARP);
++#endif
++#if defined(ETH_P_IP)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ETH_P_IP", ETH_P_IP);
++#endif
++#if defined(ETH_P_IPV6)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ETH_P_IPV6", ETH_P_IPV6);
++#endif
+     initConstant(env, c, "ETIME", ETIME);
+     initConstant(env, c, "ETIMEDOUT", ETIMEDOUT);
+     initConstant(env, c, "ETXTBSY", ETXTBSY);
+@@ -339,7 +355,9 @@ static void OsConstants_initConstants(JNIEnv* env, jclass c) {
+ #endif
+     initConstant(env, c, "IPV6_UNICAST_HOPS", IPV6_UNICAST_HOPS);
+     initConstant(env, c, "IPV6_V6ONLY", IPV6_V6ONLY);
++#if defined(IP_MULTICAST_ALL)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "IP_MULTICAST_ALL", IP_MULTICAST_ALL);
++#endif
+     initConstant(env, c, "IP_MULTICAST_IF", IP_MULTICAST_IF);
+     initConstant(env, c, "IP_MULTICAST_LOOP", IP_MULTICAST_LOOP);
+     initConstant(env, c, "IP_MULTICAST_TTL", IP_MULTICAST_TTL);
+@@ -350,7 +368,9 @@ static void OsConstants_initConstants(JNIEnv* env, jclass c) {
+     initConstant(env, c, "_LINUX_CAPABILITY_VERSION_3", _LINUX_CAPABILITY_VERSION_3);
+ #endif
+     initConstant(env, c, "MAP_FIXED", MAP_FIXED);
++#if defined(MAP_POPULATE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "MAP_POPULATE", MAP_POPULATE);
++#endif
+     initConstant(env, c, "MAP_PRIVATE", MAP_PRIVATE);
+     initConstant(env, c, "MAP_SHARED", MAP_SHARED);
+ #if defined(MCAST_JOIN_GROUP)
+@@ -383,8 +403,12 @@ static void OsConstants_initConstants(JNIEnv* env, jclass c) {
+     initConstant(env, c, "MS_ASYNC", MS_ASYNC);
+     initConstant(env, c, "MS_INVALIDATE", MS_INVALIDATE);
+     initConstant(env, c, "MS_SYNC", MS_SYNC);
++#if defined(NETLINK_NETFILTER)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "NETLINK_NETFILTER", NETLINK_NETFILTER);
++#endif
++#if defined(NETLINK_ROUTE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "NETLINK_ROUTE", NETLINK_ROUTE);
++#endif
+     initConstant(env, c, "NI_DGRAM", NI_DGRAM);
+     initConstant(env, c, "NI_NAMEREQD", NI_NAMEREQD);
+     initConstant(env, c, "NI_NOFQDN", NI_NOFQDN);
+@@ -439,24 +463,60 @@ static void OsConstants_initConstants(JNIEnv* env, jclass c) {
+ // members. The best we can do (barring UAPI / kernel version checks) is
+ // to hope they exist on all host linuxes we're building on. These
+ // constants have been around since 2.6.35 at least, so we should be ok.
++#if defined(RT_SCOPE_HOST)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RT_SCOPE_HOST", RT_SCOPE_HOST);
++#endif
++#if defined(RT_SCOPE_LINK)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RT_SCOPE_LINK", RT_SCOPE_LINK);
++#endif
++#if defined(RT_SCOPE_NOWHERE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RT_SCOPE_NOWHERE", RT_SCOPE_NOWHERE);
++#endif
++#if defined(RT_SCOPE_SITE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RT_SCOPE_SITE", RT_SCOPE_SITE);
++#endif
++#if defined(RT_SCOPE_UNIVERSE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RT_SCOPE_UNIVERSE", RT_SCOPE_UNIVERSE);
++#endif
++#if defined(RTMGRP_IPV4_IFADDR)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_IPV4_IFADDR", RTMGRP_IPV4_IFADDR);
++#endif
++#if defined(RTMGRP_IPV4_MROUTE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_IPV4_MROUTE", RTMGRP_IPV4_MROUTE);
++#endif
++#if defined(RTMGRP_IPV4_ROUTE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_IPV4_ROUTE", RTMGRP_IPV4_ROUTE);
++#endif
++#if defined(RTMGRP_IPV4_RULE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_IPV4_RULE", RTMGRP_IPV4_RULE);
++#endif
++#if defined(RTMGRP_IPV6_IFADDR)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_IPV6_IFADDR", RTMGRP_IPV6_IFADDR);
++#endif
++#if defined(RTMGRP_IPV6_IFINFO)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_IPV6_IFINFO", RTMGRP_IPV6_IFINFO);
++#endif
++#if defined(RTMGRP_IPV6_MROUTE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_IPV6_MROUTE", RTMGRP_IPV6_MROUTE);
++#endif
++#if defined(RTMGRP_IPV6_PREFIX)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_IPV6_PREFIX", RTMGRP_IPV6_PREFIX);
++#endif
++#if defined(RTMGRP_IPV6_ROUTE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_IPV6_ROUTE", RTMGRP_IPV6_ROUTE);
++#endif
++#if defined(RTMGRP_LINK)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_LINK", RTMGRP_LINK);
++#endif
++#if defined(RTMGRP_NEIGH)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_NEIGH", RTMGRP_NEIGH);
++#endif
++#if defined(RTMGRP_NOTIFY)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_NOTIFY", RTMGRP_NOTIFY);
++#endif
++#if defined(RTMGRP_TC)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "RTMGRP_TC", RTMGRP_TC);
++#endif
+     initConstant(env, c, "SEEK_CUR", SEEK_CUR);
+     initConstant(env, c, "SEEK_END", SEEK_END);
+     initConstant(env, c, "SEEK_SET", SEEK_SET);
+@@ -546,15 +606,29 @@ static void OsConstants_initConstants(JNIEnv* env, jclass c) {
+     initConstant(env, c, "STDERR_FILENO", STDERR_FILENO);
+     initConstant(env, c, "STDIN_FILENO", STDIN_FILENO);
+     initConstant(env, c, "STDOUT_FILENO", STDOUT_FILENO);
++#if defined(ST_MANDLOCK)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ST_MANDLOCK", ST_MANDLOCK);
++#endif
++#if defined(ST_NOATIME)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ST_NOATIME", ST_NOATIME);
++#endif
++#if defined(ST_NODEV)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ST_NODEV", ST_NODEV);
++#endif
++#if defined(ST_NODIRATIME)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ST_NODIRATIME", ST_NODIRATIME);
++#endif
++#if defined(ST_NOEXEC)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ST_NOEXEC", ST_NOEXEC);
++#endif
+     initConstant(env, c, "ST_NOSUID", ST_NOSUID);
+     initConstant(env, c, "ST_RDONLY", ST_RDONLY);
++#if defined(ST_RELATIME)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ST_RELATIME", ST_RELATIME);
++#endif
++#if defined(ST_SYNCHRONOUS)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "ST_SYNCHRONOUS", ST_SYNCHRONOUS);
++#endif
+     initConstant(env, c, "S_IFBLK", S_IFBLK);
+     initConstant(env, c, "S_IFCHR", S_IFCHR);
+     initConstant(env, c, "S_IFDIR", S_IFDIR);
+@@ -583,9 +657,15 @@ static void OsConstants_initConstants(JNIEnv* env, jclass c) {
+     initConstant(env, c, "TCP_USER_TIMEOUT", TCP_USER_TIMEOUT);
+ #endif
+     initConstant(env, c, "TIOCOUTQ", TIOCOUTQ);
++#if defined(UDP_ENCAP)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "UDP_ENCAP", UDP_ENCAP);
++#endif
++#if defined(UDP_ENCAP_ESPINUDP_NON_IKE)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "UDP_ENCAP_ESPINUDP_NON_IKE", UDP_ENCAP_ESPINUDP_NON_IKE);
++#endif
++#if defined(UDP_ENCAP_ESPINUDP)  // Not defined on Darwin; the Java field keeps its placeholder.
+     initConstant(env, c, "UDP_ENCAP_ESPINUDP", UDP_ENCAP_ESPINUDP);
++#endif
+     // UNIX_PATH_MAX is mentioned in some versions of unix(7), but not actually declared.
+     initConstant(env, c, "UNIX_PATH_MAX", sizeof(sockaddr_un::sun_path));
+     initConstant(env, c, "WCONTINUED", WCONTINUED);
+diff --git a/libcore/luni/src/main/native/libcore_io_Linux.cpp b/libcore/luni/src/main/native/libcore_io_Linux.cpp
+index 4e1937fa..26d76ce9 100644
+--- a/libcore/luni/src/main/native/libcore_io_Linux.cpp
++++ b/libcore/luni/src/main/native/libcore_io_Linux.cpp
+@@ -20,19 +20,21 @@
+ #include <errno.h>
+ #include <fcntl.h>
+ #include <ifaddrs.h>
++#if defined(__linux__)
+ #include <linux/rtnetlink.h>
++#include <netpacket/packet.h>
++#include <sys/capability.h>
++#include <sys/prctl.h>
++#endif
+ #include <net/if.h>
+ #include <netdb.h>
+ #include <netinet/in.h>
+-#include <netpacket/packet.h>
+ #include <poll.h>
+ #include <pwd.h>
+ #include <signal.h>
+ #include <stdlib.h>
+-#include <sys/capability.h>
+ #include <sys/ioctl.h>
+ #include <sys/mman.h>
+-#include <sys/prctl.h>
+ #include <sys/resource.h>
+ #include <sys/socket.h>
+ #include <sys/stat.h>
+@@ -1456,7 +1458,7 @@ static jobject Linux_getsockoptUcred(JNIEnv* env, jobject, jobject javaFd, jint
+ }
+ 
+ static jint Linux_gettid(JNIEnv* env __unused, jobject) {
+-#if defined(__BIONIC__)
++#if defined(__BIONIC__) || defined(__APPLE__)
+   return TEMP_FAILURE_RETRY(gettid());
+ #else
+   return syscall(__NR_gettid);
+diff --git a/libcore/ojluni/src/main/native/NativeThread.c b/libcore/ojluni/src/main/native/NativeThread.c
+index 42870b85..f55a9f77 100644
+--- a/libcore/ojluni/src/main/native/NativeThread.c
++++ b/libcore/ojluni/src/main/native/NativeThread.c
+@@ -47,10 +47,10 @@
+   #include <thread.h>
+   #include <signal.h>
+   #define INTERRUPT_SIGNAL (SIGRTMAX - 2)
+-#elif _ALLBSD_SOURCE
++#elif defined(_ALLBSD_SOURCE) || defined(__APPLE__)
+   #include <pthread.h>
+   #include <signal.h>
+-  /* Also defined in net/bsd_close.c */
++  /* Also defined in net/bsd_close.c (and linux_close.cpp on macOS) */
+   #define INTERRUPT_SIGNAL SIGIO
+ #else
+   #error "missing platform-specific definition here"
+diff --git a/libcore/ojluni/src/main/native/Net.c b/libcore/ojluni/src/main/native/Net.c
+index 01ea3f2b..86e5388f 100644
+--- a/libcore/ojluni/src/main/native/Net.c
++++ b/libcore/ojluni/src/main/native/Net.c
+@@ -562,7 +562,7 @@ Java_sun_nio_ch_Net_joinOrDrop4(JNIEnv *env, jobject this, jboolean join, jobjec
+ #endif
+ 
+ // Begin Android changed.
+-#if defined(__GLIBC__)
++#if defined(__GLIBC__) || defined(__APPLE__)
+         mreq_source.imr_multiaddr.s_addr = htonl(group);
+         mreq_source.imr_sourceaddr.s_addr = htonl(source);
+         mreq_source.imr_interface.s_addr = htonl(interf);
+@@ -606,7 +606,7 @@ Java_sun_nio_ch_Net_blockOrUnblock4(JNIEnv *env, jobject this, jboolean block, j
+     }
+ #endif
+ // Begin Android changed.
+-#if defined(__GLIBC__)
++#if defined(__GLIBC__) || defined(__APPLE__)
+         mreq_source.imr_multiaddr.s_addr = htonl(group);
+         mreq_source.imr_sourceaddr.s_addr = htonl(source);
+         mreq_source.imr_interface.s_addr = htonl(interf);
+diff --git a/libcore/ojluni/src/main/native/System.c b/libcore/ojluni/src/main/native/System.c
+index 547873f8..10c51259 100644
+--- a/libcore/ojluni/src/main/native/System.c
++++ b/libcore/ojluni/src/main/native/System.c
+@@ -39,7 +39,12 @@
+ #include "jni_util.h"
+ #include "jvm.h"
+ 
++#if __has_include("openssl/opensslv.h")
+ #include "openssl/opensslv.h"
++#else
++// macOS build: libcore is not linked against OpenSSL (Conscrypt is not built).
++#define OPENSSL_VERSION_TEXT "none"
++#endif
+ #include "zlib.h"
+ #include <nativehelper/JNIHelp.h>
+ #if defined(__ANDROID__)
+diff --git a/libcore/ojluni/src/main/native/UNIXProcess_md.c b/libcore/ojluni/src/main/native/UNIXProcess_md.c
+index f944c310..88e6ce40 100644
+--- a/libcore/ojluni/src/main/native/UNIXProcess_md.c
++++ b/libcore/ojluni/src/main/native/UNIXProcess_md.c
+@@ -44,7 +44,7 @@
+ #include <stdlib.h>
+ #include <sys/types.h>
+ #include <ctype.h>
+-#ifdef _ALLBSD_SOURCE
++#if defined(_ALLBSD_SOURCE) && !defined(__APPLE__)
+ #include <wait.h>
+ #else
+ #include <sys/wait.h>
+diff --git a/libcore/ojluni/src/main/native/linux_close.cpp b/libcore/ojluni/src/main/native/linux_close.cpp
+index fa0c5b4a..401ebf97 100644
+--- a/libcore/ojluni/src/main/native/linux_close.cpp
++++ b/libcore/ojluni/src/main/native/linux_close.cpp
+@@ -51,7 +51,11 @@ extern "C" {
+  */
+ // Android-changed: Bionic (and AsynchronousCloseMonitor) expects libcore to use
+ // __SIGRTMIN + 2, not __SIGRTMAX - 2
++#if defined(__APPLE__)
++static int sigWakeup = SIGIO;  // Darwin has no real-time signals; OpenJDK bsd_close.c uses SIGIO too.
++#else
+ static int sigWakeup = (SIGRTMAX - 2);
++#endif
+ 
+ /*
+  * Close or dup2 a file descriptor ensuring that all threads blocked on

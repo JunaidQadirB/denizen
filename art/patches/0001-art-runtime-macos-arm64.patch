@@ -1,0 +1,2770 @@
+diff --git a/art/libartbase/base/globals.h b/art/libartbase/base/globals.h
+index 97eae635..e4294b95 100644
+--- a/art/libartbase/base/globals.h
++++ b/art/libartbase/base/globals.h
+@@ -36,7 +36,32 @@ static constexpr size_t kStackAlignment = 16;
+ 
+ // System page size. We check this against sysconf(_SC_PAGE_SIZE) at runtime, but use a simple
+ // compile-time constant so the compiler can generate better code.
++#if defined(__APPLE__) && defined(__aarch64__)
++// Apple Silicon macOS uses 16 KiB pages; mmap/mprotect reject 4 KiB-aligned ranges.
++static constexpr int kPageSize = 16384;
++#else
+ static constexpr int kPageSize = 4096;
++#endif
++
++// Managed-heap references (HeapReference, StackReference, GcRoot, the raw
++// uint32 view of a reference vreg) are 32 bits wide. ART normally keeps every
++// managed object below 4 GiB so a reference is the address itself. macOS on
++// arm64 reserves the whole low 4 GiB (__PAGEZERO; the kernel refuses to run an
++// arm64 binary with a smaller one), so there every space that holds managed
++// objects lives in the 4 GiB window starting at kHeapReferenceBase instead.
++// The base is 4 GiB aligned, so compressing a pointer is still a truncation
++// to 32 bits; decompressing a non-null reference ORs the base back in.
++#if defined(__APPLE__) && defined(__aarch64__)
++static constexpr uintptr_t kHeapReferenceBase = UINT64_C(0x200000000000);
++#else
++static constexpr uintptr_t kHeapReferenceBase = 0;
++#endif
++static_assert((kHeapReferenceBase & 0xFFFFFFFFu) == 0, "heap window must be 4 GiB aligned");
++
++// Inverse of the 32-bit truncation that turns a managed pointer into a reference.
++static constexpr uintptr_t HeapReferenceToAddress(uint32_t ref) {
++  return ref == 0u ? 0u : (kHeapReferenceBase | static_cast<uintptr_t>(ref));
++}
+ 
+ // Clion, clang analyzer, etc can falsely believe that "if (kIsDebugBuild)" always
+ // returns the same value. By wrapping into a call to another constexpr function, we force it
+diff --git a/art/libartbase/base/mem_map.cc b/art/libartbase/base/mem_map.cc
+index 3dbe7b83..d6efb250 100644
+--- a/art/libartbase/base/mem_map.cc
++++ b/art/libartbase/base/mem_map.cc
+@@ -140,7 +140,7 @@ static uintptr_t GenerateNextMemPos() {
+   return CreateStartPos(random_data);
+ #else
+   // No arc4random on host, see above.
+-  return LOW_MEM_START;
++  return kHeapReferenceBase + LOW_MEM_START;
+ #endif
+ }
+ 
+@@ -265,7 +265,9 @@ void* MemMap::TryMemMapLow4GB(void* ptr,
+   if (actual != MAP_FAILED) {
+     // Since we didn't use MAP_FIXED the kernel may have mapped it somewhere not in the low
+     // 4GB. If this is the case, unmap and retry.
+-    if (reinterpret_cast<uintptr_t>(actual) + page_aligned_byte_count >= 4 * GB) {
++    if (reinterpret_cast<uintptr_t>(actual) < kHeapReferenceBase ||
++        reinterpret_cast<uintptr_t>(actual) + page_aligned_byte_count >=
++            kHeapReferenceBase + 4 * GB) {
+       TargetMUnmap(actual, page_aligned_byte_count);
+       actual = MAP_FAILED;
+     }
+@@ -1028,7 +1030,7 @@ void* MemMap::MapInternalArtLow4GBAllocator(size_t length,
+   bool first_run = true;
+ 
+   std::lock_guard<std::mutex> mu(*mem_maps_lock_);
+-  for (uintptr_t ptr = next_mem_pos_; ptr < 4 * GB; ptr += kPageSize) {
++  for (uintptr_t ptr = next_mem_pos_; ptr < kHeapReferenceBase + 4 * GB; ptr += kPageSize) {
+     // Use gMaps as an optimization to skip over large maps.
+     // Find the first map which is address > ptr.
+     auto it = gMaps->upper_bound(reinterpret_cast<void*>(ptr));
+@@ -1059,11 +1061,11 @@ void* MemMap::MapInternalArtLow4GBAllocator(size_t length,
+       return actual;
+     }
+ 
+-    if (4U * GB - ptr < length) {
++    if (kHeapReferenceBase + 4U * GB - ptr < length) {
+       // Not enough memory until 4GB.
+       if (first_run) {
+         // Try another time from the bottom;
+-        ptr = LOW_MEM_START - kPageSize;
++        ptr = kHeapReferenceBase + LOW_MEM_START - kPageSize;
+         first_run = false;
+         continue;
+       } else {
+@@ -1120,11 +1122,11 @@ void* MemMap::MapInternal(void* addr,
+ #ifdef __LP64__
+   // When requesting low_4g memory and having an expectation, the requested range should fit into
+   // 4GB.
+-  if (low_4gb && (
++  if (low_4gb && addr != nullptr && (
+       // Start out of bounds.
+-      (reinterpret_cast<uintptr_t>(addr) >> 32) != 0 ||
++      ((reinterpret_cast<uintptr_t>(addr) - kHeapReferenceBase) >> 32) != 0 ||
+       // End out of bounds. For simplicity, this will fail for the last page of memory.
+-      ((reinterpret_cast<uintptr_t>(addr) + length) >> 32) != 0)) {
++      ((reinterpret_cast<uintptr_t>(addr) + length - kHeapReferenceBase) >> 32) != 0)) {
+     LOG(ERROR) << "The requested address space (" << addr << ", "
+                << reinterpret_cast<void*>(reinterpret_cast<uintptr_t>(addr) + length)
+                << ") cannot fit in low_4gb";
+diff --git a/art/libartbase/base/time_utils.cc b/art/libartbase/base/time_utils.cc
+index aa6c9876..d472781b 100644
+--- a/art/libartbase/base/time_utils.cc
++++ b/art/libartbase/base/time_utils.cc
+@@ -181,7 +181,7 @@ uint64_t NanoTime() {
+ }
+ 
+ uint64_t ThreadCpuNanoTime() {
+-#if defined(__linux__)
++#if defined(__linux__) || defined(__APPLE__)  // CLOCK_THREAD_CPUTIME_ID: macOS 10.12+
+   timespec now;
+   clock_gettime(CLOCK_THREAD_CPUTIME_ID, &now);
+   return static_cast<uint64_t>(now.tv_sec) * UINT64_C(1000000000) + now.tv_nsec;
+@@ -192,7 +192,7 @@ uint64_t ThreadCpuNanoTime() {
+ }
+ 
+ uint64_t ProcessCpuNanoTime() {
+-#if defined(__linux__)
++#if defined(__linux__) || defined(__APPLE__)  // CLOCK_PROCESS_CPUTIME_ID: macOS 10.12+
+   timespec now;
+   clock_gettime(CLOCK_PROCESS_CPUTIME_ID, &now);
+   return static_cast<uint64_t>(now.tv_sec) * UINT64_C(1000000000) + now.tv_nsec;
+diff --git a/art/runtime/arch/arm64/asm_support_arm64.S b/art/runtime/arch/arm64/asm_support_arm64.S
+index 715fc35f..b7b9d308 100644
+--- a/art/runtime/arch/arm64/asm_support_arm64.S
++++ b/art/runtime/arch/arm64/asm_support_arm64.S
+@@ -40,6 +40,48 @@
+ #define wMR w20
+ #endif
+ 
++#if defined(__APPLE__)
++// Mach-O: C-visible symbols carry a leading underscore, there is no .type or
++// .size, ".hidden" is ".private_extern", and GOT access uses @GOTPAGE.
++// SYMBOL(x) names a literal symbol; SYMPFX\arg names one passed as a macro
++// argument (cpp cannot paste onto "\arg").
++#define SYMBOL(name) _ ## name
++#define SYMPFX _
++
++.macro ENTRY name
++    .private_extern _\name  // Hide this as a global symbol, so we do not incur plt calls.
++    .globl _\name
++    /* Cache alignment for function entry */
++    .balign 16
++_\name:
++    .cfi_startproc
++.endm
++
++.macro END name
++    .cfi_endproc
++.endm
++
++// A second global entry point inside a function. Mach-O forbids non-local
++// labels inside a .cfi_startproc/.cfi_endproc region, so the CFI region is
++// closed and reopened around the label.
++.macro GLOBAL_LABEL_IN_FUNCTION name
++    .cfi_endproc
++    .private_extern _\name
++    .globl _\name
++_\name:
++    .cfi_startproc
++.endm
++
++// reg = art::Runtime::instance_ (loaded through the GOT).
++.macro LOAD_RUNTIME_INSTANCE reg
++    adrp \reg, __ZN3art7Runtime9instance_E@GOTPAGE
++    ldr \reg, [\reg, __ZN3art7Runtime9instance_E@GOTPAGEOFF]
++    ldr \reg, [\reg]
++.endm
++#else
++#define SYMBOL(name) name
++#define SYMPFX
++
+ .macro ENTRY name
+     .type \name, #function
+     .hidden \name  // Hide this as a global symbol, so we do not incur plt calls.
+@@ -55,6 +97,20 @@
+     .size \name, .-\name
+ .endm
+ 
++.macro GLOBAL_LABEL_IN_FUNCTION name
++    .hidden \name
++    .global \name
++\name:
++.endm
++
++// reg = art::Runtime::instance_ (loaded through the GOT).
++.macro LOAD_RUNTIME_INSTANCE reg
++    adrp \reg, :got:_ZN3art7Runtime9instance_E
++    ldr \reg, [\reg, #:got_lo12:_ZN3art7Runtime9instance_E]
++    ldr \reg, [\reg]
++.endm
++#endif
++
+ .macro UNIMPLEMENTED name
+     ENTRY \name
+     brk 0
+diff --git a/art/runtime/arch/arm64/context_arm64.cc b/art/runtime/arch/arm64/context_arm64.cc
+index 7284aa9d..7623d7f1 100644
+--- a/art/runtime/arch/arm64/context_arm64.cc
++++ b/art/runtime/arch/arm64/context_arm64.cc
+@@ -33,7 +33,7 @@
+ namespace art {
+ namespace arm64 {
+ 
+-static constexpr uint64_t gZero = 0;
++static constexpr uintptr_t gZero = 0;
+ 
+ void Arm64Context::Reset() {
+   std::fill_n(gprs_, arraysize(gprs_), nullptr);
+@@ -82,7 +82,7 @@ void Arm64Context::SetFPR(uint32_t reg, uintptr_t value) {
+ 
+ void Arm64Context::SmashCallerSaves() {
+   // This needs to be 0 because we want a null/zero return value.
+-  gprs_[X0] = const_cast<uint64_t*>(&gZero);
++  gprs_[X0] = const_cast<uintptr_t*>(&gZero);
+   gprs_[X1] = nullptr;
+   gprs_[X2] = nullptr;
+   gprs_[X3] = nullptr;
+diff --git a/art/runtime/arch/arm64/context_arm64.h b/art/runtime/arch/arm64/context_arm64.h
+index 95dac90a..3d41a00b 100644
+--- a/art/runtime/arch/arm64/context_arm64.h
++++ b/art/runtime/arch/arm64/context_arm64.h
+@@ -91,7 +91,7 @@ class Arm64Context final : public Context {
+   // Pointers to register locations, initialized to null or the specific registers below. We need
+   // an additional one for the PC.
+   uintptr_t* gprs_[kNumberOfXRegisters + 1];
+-  uint64_t * fprs_[kNumberOfDRegisters];
++  uintptr_t* fprs_[kNumberOfDRegisters];
+   // Hold values for sp, pc and arg0 if they are not located within a stack frame.
+   uintptr_t sp_, pc_, arg0_;
+ };
+diff --git a/art/runtime/arch/arm64/fault_handler_arm64.cc b/art/runtime/arch/arm64/fault_handler_arm64.cc
+index 576c914f..d0288c6d 100644
+--- a/art/runtime/arch/arm64/fault_handler_arm64.cc
++++ b/art/runtime/arch/arm64/fault_handler_arm64.cc
+@@ -32,6 +32,10 @@
+ #define ucontext ucontext_t
+ #endif
+ 
++#if defined(__APPLE__)
++#include <sys/ucontext.h>
++#endif
++
+ extern "C" void art_quick_throw_stack_overflow();
+ extern "C" void art_quick_throw_null_pointer_exception_from_signal();
+ extern "C" void art_quick_implicit_suspend();
+@@ -42,12 +46,31 @@ extern "C" void art_quick_implicit_suspend();
+ 
+ namespace art {
+ 
++// Register accessors for the signal context, so the handlers below read the
++// same on Linux (struct sigcontext) and Darwin (mcontext __ss / __es).
++#if defined(__APPLE__)
++static inline auto& CtxSp(void* c) { return reinterpret_cast<ucontext_t*>(c)->uc_mcontext->__ss.__sp; }
++static inline auto& CtxPc(void* c) { return reinterpret_cast<ucontext_t*>(c)->uc_mcontext->__ss.__pc; }
++static inline auto& CtxLr(void* c) { return reinterpret_cast<ucontext_t*>(c)->uc_mcontext->__ss.__lr; }
++static inline auto& CtxX0(void* c) { return reinterpret_cast<ucontext_t*>(c)->uc_mcontext->__ss.__x[0]; }
++static inline uint64_t CtxFaultAddress(void* c) {
++  return reinterpret_cast<ucontext_t*>(c)->uc_mcontext->__es.__far;
++}
++#else
++static inline struct sigcontext* Sc(void* c) {
++  return reinterpret_cast<struct sigcontext*>(&reinterpret_cast<struct ucontext*>(c)->uc_mcontext);
++}
++static inline auto& CtxSp(void* c) { return Sc(c)->sp; }
++static inline auto& CtxPc(void* c) { return Sc(c)->pc; }
++static inline auto& CtxLr(void* c) { return Sc(c)->regs[30]; }
++static inline auto& CtxX0(void* c) { return Sc(c)->regs[0]; }
++static inline uint64_t CtxFaultAddress(void* c) { return Sc(c)->fault_address; }
++#endif
++
+ void FaultManager::GetMethodAndReturnPcAndSp(siginfo_t* siginfo ATTRIBUTE_UNUSED, void* context,
+                                              ArtMethod** out_method,
+                                              uintptr_t* out_return_pc, uintptr_t* out_sp) {
+-  struct ucontext *uc = reinterpret_cast<struct ucontext *>(context);
+-  struct sigcontext *sc = reinterpret_cast<struct sigcontext*>(&uc->uc_mcontext);
+-  *out_sp = static_cast<uintptr_t>(sc->sp);
++  *out_sp = static_cast<uintptr_t>(CtxSp(context));
+   VLOG(signals) << "sp: " << *out_sp;
+   if (*out_sp == 0) {
+     return;
+@@ -55,11 +78,11 @@ void FaultManager::GetMethodAndReturnPcAndSp(siginfo_t* siginfo ATTRIBUTE_UNUSED
+ 
+   // In the case of a stack overflow, the stack is not valid and we can't
+   // get the method from the top of the stack.  However it's in x0.
+-  uintptr_t* fault_addr = reinterpret_cast<uintptr_t*>(sc->fault_address);
++  uintptr_t* fault_addr = reinterpret_cast<uintptr_t*>(CtxFaultAddress(context));
+   uintptr_t* overflow_addr = reinterpret_cast<uintptr_t*>(
+       reinterpret_cast<uint8_t*>(*out_sp) - GetStackOverflowReservedBytes(InstructionSet::kArm64));
+   if (overflow_addr == fault_addr) {
+-    *out_method = reinterpret_cast<ArtMethod*>(sc->regs[0]);
++    *out_method = reinterpret_cast<ArtMethod*>(CtxX0(context));
+   } else {
+     // The method is at the top of the stack.
+     *out_method = *reinterpret_cast<ArtMethod**>(*out_sp);
+@@ -68,9 +91,9 @@ void FaultManager::GetMethodAndReturnPcAndSp(siginfo_t* siginfo ATTRIBUTE_UNUSED
+   // Work out the return PC.  This will be the address of the instruction
+   // following the faulting ldr/str instruction.
+   VLOG(signals) << "pc: " << std::hex
+-      << static_cast<void*>(reinterpret_cast<uint8_t*>(sc->pc));
++      << static_cast<void*>(reinterpret_cast<uint8_t*>(CtxPc(context)));
+ 
+-  *out_return_pc = sc->pc + 4;
++  *out_return_pc = CtxPc(context) + 4;
+ }
+ 
+ bool NullPointerHandler::Action(int sig ATTRIBUTE_UNUSED, siginfo_t* info, void* context) {
+@@ -81,15 +104,13 @@ bool NullPointerHandler::Action(int sig ATTRIBUTE_UNUSED, siginfo_t* info, void*
+   // PC at the point of call.  For Null checks we insert a GC map that is immediately after
+   // the load/store instruction that might cause the fault.
+ 
+-  struct ucontext *uc = reinterpret_cast<struct ucontext*>(context);
+-  struct sigcontext *sc = reinterpret_cast<struct sigcontext*>(&uc->uc_mcontext);
+ 
+   // Push the gc map location to the stack and pass the fault address in LR.
+-  sc->sp -= sizeof(uintptr_t);
+-  *reinterpret_cast<uintptr_t*>(sc->sp) = sc->pc + 4;
+-  sc->regs[30] = reinterpret_cast<uintptr_t>(info->si_addr);
++  CtxSp(context) -= sizeof(uintptr_t);
++  *reinterpret_cast<uintptr_t*>(CtxSp(context)) = CtxPc(context) + 4;
++  CtxLr(context) = reinterpret_cast<uintptr_t>(info->si_addr);
+ 
+-  sc->pc = reinterpret_cast<uintptr_t>(art_quick_throw_null_pointer_exception_from_signal);
++  CtxPc(context) = reinterpret_cast<uintptr_t>(art_quick_throw_null_pointer_exception_from_signal);
+   VLOG(signals) << "Generating null pointer exception";
+   return true;
+ }
+@@ -110,9 +131,7 @@ bool SuspensionHandler::Action(int sig ATTRIBUTE_UNUSED, siginfo_t* info ATTRIBU
+       (Thread::ThreadSuspendTriggerOffset<PointerSize::k64>().Int32Value() << 7);
+   uint32_t checkinst2 = 0xf9400000;
+ 
+-  struct ucontext *uc = reinterpret_cast<struct ucontext *>(context);
+-  struct sigcontext *sc = reinterpret_cast<struct sigcontext*>(&uc->uc_mcontext);
+-  uint8_t* ptr2 = reinterpret_cast<uint8_t*>(sc->pc);
++  uint8_t* ptr2 = reinterpret_cast<uint8_t*>(CtxPc(context));
+   uint8_t* ptr1 = ptr2 - 4;
+   VLOG(signals) << "checking suspend";
+ 
+@@ -143,8 +162,8 @@ bool SuspensionHandler::Action(int sig ATTRIBUTE_UNUSED, siginfo_t* info ATTRIBU
+     // will resume the instruction (current PC + 4).  PC points to the
+     // ldr x0,[x0,#0] instruction (r0 will be 0, set by the trigger).
+ 
+-    sc->regs[30] = sc->pc + 4;
+-    sc->pc = reinterpret_cast<uintptr_t>(art_quick_implicit_suspend);
++    CtxLr(context) = CtxPc(context) + 4;
++    CtxPc(context) = reinterpret_cast<uintptr_t>(art_quick_implicit_suspend);
+ 
+     // Now remove the suspend trigger that caused this fault.
+     Thread::Current()->RemoveSuspendTrigger();
+@@ -156,15 +175,12 @@ bool SuspensionHandler::Action(int sig ATTRIBUTE_UNUSED, siginfo_t* info ATTRIBU
+ 
+ bool StackOverflowHandler::Action(int sig ATTRIBUTE_UNUSED, siginfo_t* info ATTRIBUTE_UNUSED,
+                                   void* context) {
+-  struct ucontext *uc = reinterpret_cast<struct ucontext *>(context);
+-  struct sigcontext *sc = reinterpret_cast<struct sigcontext*>(&uc->uc_mcontext);
+-  VLOG(signals) << "stack overflow handler with sp at " << std::hex << &uc;
+-  VLOG(signals) << "sigcontext: " << std::hex << sc;
++  VLOG(signals) << "stack overflow handler, context " << std::hex << context;
+ 
+-  uintptr_t sp = sc->sp;
++  uintptr_t sp = CtxSp(context);
+   VLOG(signals) << "sp: " << std::hex << sp;
+ 
+-  uintptr_t fault_addr = sc->fault_address;
++  uintptr_t fault_addr = CtxFaultAddress(context);
+   VLOG(signals) << "fault_addr: " << std::hex << fault_addr;
+   VLOG(signals) << "checking for stack overflow, sp: " << std::hex << sp <<
+       ", fault_addr: " << fault_addr;
+@@ -183,9 +199,9 @@ bool StackOverflowHandler::Action(int sig ATTRIBUTE_UNUSED, siginfo_t* info ATTR
+   // The value of LR must be the same as it was when we entered the code that
+   // caused this fault.  This will be inserted into a callee save frame by
+   // the function to which this handler returns (art_quick_throw_stack_overflow).
+-  sc->pc = reinterpret_cast<uintptr_t>(art_quick_throw_stack_overflow);
++  CtxPc(context) = reinterpret_cast<uintptr_t>(art_quick_throw_stack_overflow);
+ 
+-  // The kernel will now return to the address in sc->pc.
++  // The kernel will now return to the address in CtxPc(context).
+   return true;
+ }
+ }       // namespace art
+diff --git a/art/runtime/arch/arm64/jni_entrypoints_arm64.S b/art/runtime/arch/arm64/jni_entrypoints_arm64.S
+index 7f7d791e..c3ff269e 100644
+--- a/art/runtime/arch/arm64/jni_entrypoints_arm64.S
++++ b/art/runtime/arch/arm64/jni_entrypoints_arm64.S
+@@ -45,7 +45,7 @@ ENTRY art_jni_dlsym_lookup_stub
+   stp   x0, x1,   [sp, #-16]!
+   .cfi_adjust_cfa_offset 16
+ 
+-  bl  artFindNativeMethod
++  bl  SYMBOL(artFindNativeMethod)
+   mov  x17, x0    // store result in scratch reg.
+ 
+   // load spill regs.
+diff --git a/art/runtime/arch/arm64/memcmp16_arm64.S b/art/runtime/arch/arm64/memcmp16_arm64.S
+index 582940a9..c04ad1d8 100644
+--- a/art/runtime/arch/arm64/memcmp16_arm64.S
++++ b/art/runtime/arch/arm64/memcmp16_arm64.S
+@@ -48,32 +48,32 @@
+ //          art_quick_string_compareto, which relies on these temps being unused.
+ 
+ ENTRY __memcmp16
+-  cbz     limit, .Lret0
++  cbz     limit, Lret0
+   lsl     limit, limit, #1  /* Half-words to bytes.  */
+   eor     tmp1, src1, src2
+   tst     tmp1, #7
+-  b.ne    .Lmisaligned8
++  b.ne    Lmisaligned8
+   ands    tmp1, src1, #7
+-  b.ne    .Lmutual_align
++  b.ne    Lmutual_align
+   add     limit_wd, limit, #7
+   lsr     limit_wd, limit_wd, #3
+   /* Start of performance-critical section  -- one 64B cache line.  */
+-.Lloop_aligned:
++Lloop_aligned:
+   ldr     data1, [src1], #8
+   ldr     data2, [src2], #8
+-.Lstart_realigned:
++Lstart_realigned:
+   subs    limit_wd, limit_wd, #1
+   eor     diff, data1, data2  /* Non-zero if differences found.  */
+   csinv   endloop, diff, xzr, ne  /* Last Dword or differences.  */
+-  cbz     endloop, .Lloop_aligned
++  cbz     endloop, Lloop_aligned
+   /* End of performance-critical section  -- one 64B cache line.  */
+ 
+   /* Not reached the limit, must have found a diff.  */
+-  cbnz    limit_wd, .Lnot_limit
++  cbnz    limit_wd, Lnot_limit
+ 
+   /* Limit % 8 == 0 => all bytes significant.  */
+   ands    limit, limit, #7
+-  b.eq    .Lnot_limit
++  b.eq    Lnot_limit
+ 
+   lsl     limit, limit, #3  /* Bits -> bytes.  */
+   mov     mask, #~0
+@@ -81,7 +81,7 @@ ENTRY __memcmp16
+   bic     data1, data1, mask
+   bic     data2, data2, mask
+ 
+-.Lnot_limit:
++Lnot_limit:
+ 
+   // Swap the byte order of diff. Exact reverse is not important, as we only need to detect
+   // the half-word.
+@@ -102,7 +102,7 @@ ENTRY __memcmp16
+   sub     result, data1, data2
+   ret
+ 
+-.Lmutual_align:
++Lmutual_align:
+   /* Sources are mutually aligned, but are not currently at an
+      alignment boundary.  Round down the addresses and then mask off
+      the bytes that precede the start point.  */
+@@ -120,14 +120,14 @@ ENTRY __memcmp16
+   orr     data1, data1, tmp2
+   orr     data2, data2, tmp2
+   lsr     limit_wd, limit_wd, #3
+-  b       .Lstart_realigned
++  b       Lstart_realigned
+ 
+-.Lret0:
++Lret0:
+   mov     result, #0
+   ret
+ 
+   .p2align 6
+-.Lmisaligned8:
++Lmisaligned8:
+   sub     limit, limit, #1
+ 1:
+   /* Perhaps we can do better than this.  */
+diff --git a/art/runtime/arch/arm64/quick_entrypoints_arm64.S b/art/runtime/arch/arm64/quick_entrypoints_arm64.S
+index 93355c42..71b403f9 100644
+--- a/art/runtime/arch/arm64/quick_entrypoints_arm64.S
++++ b/art/runtime/arch/arm64/quick_entrypoints_arm64.S
+@@ -85,9 +85,7 @@
+ .macro SETUP_SAVE_ALL_CALLEE_SAVES_FRAME
+     // art::Runtime* xIP0 = art::Runtime::instance_;
+     // Our registers aren't intermixed - just spill in order.
+-    adrp xIP0, :got:_ZN3art7Runtime9instance_E
+-    ldr xIP0, [xIP0, #:got_lo12:_ZN3art7Runtime9instance_E]
+-    ldr xIP0, [xIP0]
++    LOAD_RUNTIME_INSTANCE xIP0
+ 
+     // ArtMethod* xIP0 = Runtime::instance_->callee_save_methods_[kSaveAllCalleeSaves];
+     ldr xIP0, [xIP0, RUNTIME_SAVE_ALL_CALLEE_SAVES_METHOD_OFFSET]
+@@ -128,9 +126,7 @@
+ .macro SETUP_SAVE_REFS_ONLY_FRAME
+     // art::Runtime* xIP0 = art::Runtime::instance_;
+     // Our registers aren't intermixed - just spill in order.
+-    adrp xIP0, :got:_ZN3art7Runtime9instance_E
+-    ldr xIP0, [xIP0, #:got_lo12:_ZN3art7Runtime9instance_E]
+-    ldr xIP0, [xIP0]
++    LOAD_RUNTIME_INSTANCE xIP0
+ 
+     // ArtMethod* xIP0 = Runtime::instance_->callee_save_methods_[kSaveRefOnly];
+     ldr xIP0, [xIP0, RUNTIME_SAVE_REFS_ONLY_METHOD_OFFSET]
+@@ -227,9 +223,7 @@
+ .macro SETUP_SAVE_REFS_AND_ARGS_FRAME
+     // art::Runtime* xIP0 = art::Runtime::instance_;
+     // Our registers aren't intermixed - just spill in order.
+-    adrp xIP0, :got:_ZN3art7Runtime9instance_E
+-    ldr xIP0, [xIP0, #:got_lo12:_ZN3art7Runtime9instance_E]
+-    ldr xIP0, [xIP0]
++    LOAD_RUNTIME_INSTANCE xIP0
+ 
+     // ArtMethod* xIP0 = Runtime::instance_->callee_save_methods_[kSaveRefAndArgs];
+     ldr xIP0, [xIP0, RUNTIME_SAVE_REFS_AND_ARGS_METHOD_OFFSET]
+@@ -326,9 +320,7 @@
+     SAVE_TWO_REGS x27, x28, 480
+ 
+     // art::Runtime* xIP0 = art::Runtime::instance_;
+-    adrp xIP0, :got:_ZN3art7Runtime9instance_E
+-    ldr xIP0, [xIP0, #:got_lo12:_ZN3art7Runtime9instance_E]
+-    ldr xIP0, [xIP0]
++    LOAD_RUNTIME_INSTANCE xIP0
+ 
+     // ArtMethod* xIP0 = Runtime::instance_->callee_save_methods_[kSaveEverything];
+     ldr xIP0, [xIP0, \runtime_method_offset]
+@@ -425,7 +417,7 @@
+     mov x0, xSELF
+ 
+     // Point of no return.
+-    bl artDeliverPendingExceptionFromCode  // artDeliverPendingExceptionFromCode(Thread*)
++    bl SYMBOL(artDeliverPendingExceptionFromCode)  // artDeliverPendingExceptionFromCode(Thread*)
+     brk 0  // Unreached
+ .endm
+ 
+@@ -467,7 +459,7 @@
+ ENTRY \c_name
+     SETUP_SAVE_ALL_CALLEE_SAVES_FRAME // save all registers as basis for long jump context
+     mov x0, xSELF                     // pass Thread::Current
+-    bl  \cxx_name                     // \cxx_name(Thread*)
++    bl  SYMPFX\cxx_name                     // \cxx_name(Thread*)
+     brk 0
+ END \c_name
+ .endm
+@@ -477,7 +469,7 @@ END \c_name
+ ENTRY \c_name
+     SETUP_SAVE_EVERYTHING_FRAME       // save all registers as basis for long jump context
+     mov x0, xSELF                     // pass Thread::Current
+-    bl  \cxx_name                     // \cxx_name(Thread*)
++    bl  SYMPFX\cxx_name                     // \cxx_name(Thread*)
+     brk 0
+ END \c_name
+ .endm
+@@ -487,7 +479,7 @@ END \c_name
+ ENTRY \c_name
+     SETUP_SAVE_ALL_CALLEE_SAVES_FRAME // save all registers as basis for long jump context.
+     mov x1, xSELF                     // pass Thread::Current.
+-    bl  \cxx_name                     // \cxx_name(arg, Thread*).
++    bl  SYMPFX\cxx_name                     // \cxx_name(arg, Thread*).
+     brk 0
+ END \c_name
+ .endm
+@@ -497,7 +489,7 @@ END \c_name
+ ENTRY \c_name
+     SETUP_SAVE_EVERYTHING_FRAME       // save all registers as basis for long jump context
+     mov x2, xSELF                     // pass Thread::Current
+-    bl  \cxx_name                     // \cxx_name(arg1, arg2, Thread*)
++    bl  SYMPFX\cxx_name                     // \cxx_name(arg1, arg2, Thread*)
+     brk 0
+ END \c_name
+ .endm
+@@ -528,7 +520,7 @@ ENTRY art_quick_throw_null_pointer_exception_from_signal
+     SETUP_SAVE_EVERYTHING_FRAME_DECREMENTED_SP_SKIP_X29_LR
+     mov x0, lr                        // pass the fault address stored in LR by the fault handler.
+     mov x1, xSELF                     // pass Thread::Current.
+-    bl  artThrowNullPointerExceptionFromSignal  // (arg, Thread*).
++    bl  SYMBOL(artThrowNullPointerExceptionFromSignal)  // (arg, Thread*).
+     brk 0
+ END art_quick_throw_null_pointer_exception_from_signal
+ 
+@@ -581,7 +573,7 @@ NO_ARG_RUNTIME_EXCEPTION art_quick_throw_stack_overflow, artThrowStackOverflowFr
+ 
+     mov    x2, xSELF                      // pass Thread::Current
+     mov    x3, sp
+-    bl     \cxx_name                      // (method_idx, this, Thread*, SP)
++    bl     SYMPFX\cxx_name                      // (method_idx, this, Thread*, SP)
+     mov    xIP0, x1                       // save Method*->code_
+     RESTORE_SAVE_REFS_AND_ARGS_FRAME
+     REFRESH_MARKING_REGISTER
+@@ -740,10 +732,10 @@ ENTRY art_quick_invoke_stub
+     // Fill registers x/w1 to x/w7 and s/d0 to s/d7 with parameters.
+     // Parse the passed shorty to determine which register to load.
+     // Load addresses for routines that load WXSD registers.
+-    adr  x11, .LstoreW2
+-    adr  x12, .LstoreX2
+-    adr  x13, .LstoreS0
+-    adr  x14, .LstoreD0
++    adr  x11, LstoreW2
++    adr  x12, LstoreX2
++    adr  x13, LstoreS0
++    adr  x14, LstoreD0
+ 
+     // Initialize routine offsets to 0 for integers and floats.
+     // x8 for integers, x15 for floating point.
+@@ -754,53 +746,53 @@ ENTRY art_quick_invoke_stub
+     ldr w1, [x9],#4         // Load "this" parameter, and increment arg pointer.
+ 
+     // Loop to fill registers.
+-.LfillRegisters:
++LfillRegisters:
+     ldrb w17, [x10], #1       // Load next character in signature, and increment.
+-    cbz w17, .LcallFunction   // Exit at end of signature. Shorty 0 terminated.
++    cbz w17, LcallFunction   // Exit at end of signature. Shorty 0 terminated.
+ 
+     cmp  w17, #'F' // is this a float?
+-    bne .LisDouble
++    bne LisDouble
+ 
+     cmp x15, # 8*12         // Skip this load if all registers full.
+-    beq .Ladvance4
++    beq Ladvance4
+ 
+     add x17, x13, x15       // Calculate subroutine to jump to.
+     br  x17
+ 
+-.LisDouble:
++LisDouble:
+     cmp w17, #'D'           // is this a double?
+-    bne .LisLong
++    bne LisLong
+ 
+     cmp x15, # 8*12         // Skip this load if all registers full.
+-    beq .Ladvance8
++    beq Ladvance8
+ 
+     add x17, x14, x15       // Calculate subroutine to jump to.
+     br x17
+ 
+-.LisLong:
++LisLong:
+     cmp w17, #'J'           // is this a long?
+-    bne .LisOther
++    bne LisOther
+ 
+     cmp x8, # 6*12          // Skip this load if all registers full.
+-    beq .Ladvance8
++    beq Ladvance8
+ 
+     add x17, x12, x8        // Calculate subroutine to jump to.
+     br x17
+ 
+-.LisOther:                  // Everything else takes one vReg.
++LisOther:                  // Everything else takes one vReg.
+     cmp x8, # 6*12          // Skip this load if all registers full.
+-    beq .Ladvance4
++    beq Ladvance4
+ 
+     add x17, x11, x8        // Calculate subroutine to jump to.
+     br x17
+ 
+-.Ladvance4:
++Ladvance4:
+     add x9, x9, #4
+-    b .LfillRegisters
++    b LfillRegisters
+ 
+-.Ladvance8:
++Ladvance8:
+     add x9, x9, #8
+-    b .LfillRegisters
++    b LfillRegisters
+ 
+ // Macro for loading a parameter into a register.
+ //  counter - the register with offset into these tables
+@@ -813,47 +805,47 @@ ENTRY art_quick_invoke_stub
+ .endm
+ 
+ // Store ints.
+-.LstoreW2:
+-    LOADREG x8 4 w2 .LfillRegisters
+-    LOADREG x8 4 w3 .LfillRegisters
+-    LOADREG x8 4 w4 .LfillRegisters
+-    LOADREG x8 4 w5 .LfillRegisters
+-    LOADREG x8 4 w6 .LfillRegisters
+-    LOADREG x8 4 w7 .LfillRegisters
++LstoreW2:
++    LOADREG x8, 4, w2, LfillRegisters
++    LOADREG x8, 4, w3, LfillRegisters
++    LOADREG x8, 4, w4, LfillRegisters
++    LOADREG x8, 4, w5, LfillRegisters
++    LOADREG x8, 4, w6, LfillRegisters
++    LOADREG x8, 4, w7, LfillRegisters
+ 
+ // Store longs.
+-.LstoreX2:
+-    LOADREG x8 8 x2 .LfillRegisters
+-    LOADREG x8 8 x3 .LfillRegisters
+-    LOADREG x8 8 x4 .LfillRegisters
+-    LOADREG x8 8 x5 .LfillRegisters
+-    LOADREG x8 8 x6 .LfillRegisters
+-    LOADREG x8 8 x7 .LfillRegisters
++LstoreX2:
++    LOADREG x8, 8, x2, LfillRegisters
++    LOADREG x8, 8, x3, LfillRegisters
++    LOADREG x8, 8, x4, LfillRegisters
++    LOADREG x8, 8, x5, LfillRegisters
++    LOADREG x8, 8, x6, LfillRegisters
++    LOADREG x8, 8, x7, LfillRegisters
+ 
+ // Store singles.
+-.LstoreS0:
+-    LOADREG x15 4 s0 .LfillRegisters
+-    LOADREG x15 4 s1 .LfillRegisters
+-    LOADREG x15 4 s2 .LfillRegisters
+-    LOADREG x15 4 s3 .LfillRegisters
+-    LOADREG x15 4 s4 .LfillRegisters
+-    LOADREG x15 4 s5 .LfillRegisters
+-    LOADREG x15 4 s6 .LfillRegisters
+-    LOADREG x15 4 s7 .LfillRegisters
++LstoreS0:
++    LOADREG x15, 4, s0, LfillRegisters
++    LOADREG x15, 4, s1, LfillRegisters
++    LOADREG x15, 4, s2, LfillRegisters
++    LOADREG x15, 4, s3, LfillRegisters
++    LOADREG x15, 4, s4, LfillRegisters
++    LOADREG x15, 4, s5, LfillRegisters
++    LOADREG x15, 4, s6, LfillRegisters
++    LOADREG x15, 4, s7, LfillRegisters
+ 
+ // Store doubles.
+-.LstoreD0:
+-    LOADREG x15 8 d0 .LfillRegisters
+-    LOADREG x15 8 d1 .LfillRegisters
+-    LOADREG x15 8 d2 .LfillRegisters
+-    LOADREG x15 8 d3 .LfillRegisters
+-    LOADREG x15 8 d4 .LfillRegisters
+-    LOADREG x15 8 d5 .LfillRegisters
+-    LOADREG x15 8 d6 .LfillRegisters
+-    LOADREG x15 8 d7 .LfillRegisters
++LstoreD0:
++    LOADREG x15, 8, d0, LfillRegisters
++    LOADREG x15, 8, d1, LfillRegisters
++    LOADREG x15, 8, d2, LfillRegisters
++    LOADREG x15, 8, d3, LfillRegisters
++    LOADREG x15, 8, d4, LfillRegisters
++    LOADREG x15, 8, d5, LfillRegisters
++    LOADREG x15, 8, d6, LfillRegisters
++    LOADREG x15, 8, d7, LfillRegisters
+ 
+ 
+-.LcallFunction:
++LcallFunction:
+ 
+     INVOKE_STUB_CALL_AND_RETURN
+ 
+@@ -874,10 +866,10 @@ ENTRY art_quick_invoke_static_stub
+     // Fill registers x/w1 to x/w7 and s/d0 to s/d7 with parameters.
+     // Parse the passed shorty to determine which register to load.
+     // Load addresses for routines that load WXSD registers.
+-    adr  x11, .LstoreW1_2
+-    adr  x12, .LstoreX1_2
+-    adr  x13, .LstoreS0_2
+-    adr  x14, .LstoreD0_2
++    adr  x11, LstoreW1_2
++    adr  x12, LstoreX1_2
++    adr  x13, LstoreS0_2
++    adr  x14, LstoreD0_2
+ 
+     // Initialize routine offsets to 0 for integers and floats.
+     // x8 for integers, x15 for floating point.
+@@ -887,98 +879,98 @@ ENTRY art_quick_invoke_static_stub
+     add x10, x5, #1     // Load shorty address, plus one to skip return value.
+ 
+     // Loop to fill registers.
+-.LfillRegisters2:
++LfillRegisters2:
+     ldrb w17, [x10], #1         // Load next character in signature, and increment.
+-    cbz w17, .LcallFunction2    // Exit at end of signature. Shorty 0 terminated.
++    cbz w17, LcallFunction2    // Exit at end of signature. Shorty 0 terminated.
+ 
+     cmp  w17, #'F'          // is this a float?
+-    bne .LisDouble2
++    bne LisDouble2
+ 
+     cmp x15, # 8*12         // Skip this load if all registers full.
+-    beq .Ladvance4_2
++    beq Ladvance4_2
+ 
+     add x17, x13, x15       // Calculate subroutine to jump to.
+     br  x17
+ 
+-.LisDouble2:
++LisDouble2:
+     cmp w17, #'D'           // is this a double?
+-    bne .LisLong2
++    bne LisLong2
+ 
+     cmp x15, # 8*12         // Skip this load if all registers full.
+-    beq .Ladvance8_2
++    beq Ladvance8_2
+ 
+     add x17, x14, x15       // Calculate subroutine to jump to.
+     br x17
+ 
+-.LisLong2:
++LisLong2:
+     cmp w17, #'J'           // is this a long?
+-    bne .LisOther2
++    bne LisOther2
+ 
+     cmp x8, # 7*12          // Skip this load if all registers full.
+-    beq .Ladvance8_2
++    beq Ladvance8_2
+ 
+     add x17, x12, x8        // Calculate subroutine to jump to.
+     br x17
+ 
+-.LisOther2:                 // Everything else takes one vReg.
++LisOther2:                 // Everything else takes one vReg.
+     cmp x8, # 7*12          // Skip this load if all registers full.
+-    beq .Ladvance4_2
++    beq Ladvance4_2
+ 
+     add x17, x11, x8        // Calculate subroutine to jump to.
+     br x17
+ 
+-.Ladvance4_2:
++Ladvance4_2:
+     add x9, x9, #4
+-    b .LfillRegisters2
++    b LfillRegisters2
+ 
+-.Ladvance8_2:
++Ladvance8_2:
+     add x9, x9, #8
+-    b .LfillRegisters2
++    b LfillRegisters2
+ 
+ // Store ints.
+-.LstoreW1_2:
+-    LOADREG x8 4 w1 .LfillRegisters2
+-    LOADREG x8 4 w2 .LfillRegisters2
+-    LOADREG x8 4 w3 .LfillRegisters2
+-    LOADREG x8 4 w4 .LfillRegisters2
+-    LOADREG x8 4 w5 .LfillRegisters2
+-    LOADREG x8 4 w6 .LfillRegisters2
+-    LOADREG x8 4 w7 .LfillRegisters2
++LstoreW1_2:
++    LOADREG x8, 4, w1, LfillRegisters2
++    LOADREG x8, 4, w2, LfillRegisters2
++    LOADREG x8, 4, w3, LfillRegisters2
++    LOADREG x8, 4, w4, LfillRegisters2
++    LOADREG x8, 4, w5, LfillRegisters2
++    LOADREG x8, 4, w6, LfillRegisters2
++    LOADREG x8, 4, w7, LfillRegisters2
+ 
+ // Store longs.
+-.LstoreX1_2:
+-    LOADREG x8 8 x1 .LfillRegisters2
+-    LOADREG x8 8 x2 .LfillRegisters2
+-    LOADREG x8 8 x3 .LfillRegisters2
+-    LOADREG x8 8 x4 .LfillRegisters2
+-    LOADREG x8 8 x5 .LfillRegisters2
+-    LOADREG x8 8 x6 .LfillRegisters2
+-    LOADREG x8 8 x7 .LfillRegisters2
++LstoreX1_2:
++    LOADREG x8, 8, x1, LfillRegisters2
++    LOADREG x8, 8, x2, LfillRegisters2
++    LOADREG x8, 8, x3, LfillRegisters2
++    LOADREG x8, 8, x4, LfillRegisters2
++    LOADREG x8, 8, x5, LfillRegisters2
++    LOADREG x8, 8, x6, LfillRegisters2
++    LOADREG x8, 8, x7, LfillRegisters2
+ 
+ // Store singles.
+-.LstoreS0_2:
+-    LOADREG x15 4 s0 .LfillRegisters2
+-    LOADREG x15 4 s1 .LfillRegisters2
+-    LOADREG x15 4 s2 .LfillRegisters2
+-    LOADREG x15 4 s3 .LfillRegisters2
+-    LOADREG x15 4 s4 .LfillRegisters2
+-    LOADREG x15 4 s5 .LfillRegisters2
+-    LOADREG x15 4 s6 .LfillRegisters2
+-    LOADREG x15 4 s7 .LfillRegisters2
++LstoreS0_2:
++    LOADREG x15, 4, s0, LfillRegisters2
++    LOADREG x15, 4, s1, LfillRegisters2
++    LOADREG x15, 4, s2, LfillRegisters2
++    LOADREG x15, 4, s3, LfillRegisters2
++    LOADREG x15, 4, s4, LfillRegisters2
++    LOADREG x15, 4, s5, LfillRegisters2
++    LOADREG x15, 4, s6, LfillRegisters2
++    LOADREG x15, 4, s7, LfillRegisters2
+ 
+ // Store doubles.
+-.LstoreD0_2:
+-    LOADREG x15 8 d0 .LfillRegisters2
+-    LOADREG x15 8 d1 .LfillRegisters2
+-    LOADREG x15 8 d2 .LfillRegisters2
+-    LOADREG x15 8 d3 .LfillRegisters2
+-    LOADREG x15 8 d4 .LfillRegisters2
+-    LOADREG x15 8 d5 .LfillRegisters2
+-    LOADREG x15 8 d6 .LfillRegisters2
+-    LOADREG x15 8 d7 .LfillRegisters2
++LstoreD0_2:
++    LOADREG x15, 8, d0, LfillRegisters2
++    LOADREG x15, 8, d1, LfillRegisters2
++    LOADREG x15, 8, d2, LfillRegisters2
++    LOADREG x15, 8, d3, LfillRegisters2
++    LOADREG x15, 8, d4, LfillRegisters2
++    LOADREG x15, 8, d5, LfillRegisters2
++    LOADREG x15, 8, d6, LfillRegisters2
++    LOADREG x15, 8, d7, LfillRegisters2
+ 
+ 
+-.LcallFunction2:
++LcallFunction2:
+ 
+     INVOKE_STUB_CALL_AND_RETURN
+ 
+@@ -1013,7 +1005,7 @@ ENTRY art_quick_osr_stub
+     INCREASE_FRAME 16
+     str xzr, [sp]                         // Store null for ArtMethod* slot
+     // Branch to stub.
+-    bl .Losr_entry
++    bl Losr_entry
+     .cfi_remember_state
+     DECREASE_FRAME 16
+ 
+@@ -1037,25 +1029,25 @@ ENTRY art_quick_osr_stub
+ 
+     // Don't set anything for a void type.
+     cmp w10, #'V'
+-    beq .Losr_exit
++    beq Losr_exit
+     // Is it a double?
+     cmp w10, #'D'
+-    beq .Losr_return_double
++    beq Losr_return_double
+     // Is it a float?
+     cmp w10, #'F'
+-    beq .Losr_return_float
++    beq Losr_return_float
+     // Just store x0. Doesn't matter if it is 64 or 32 bits.
+     str x0, [x3]
+-.Losr_exit:
++Losr_exit:
+     ret
+-.Losr_return_double:
++Losr_return_double:
+     str d0, [x3]
+     ret
+-.Losr_return_float:
++Losr_return_float:
+     str s0, [x3]
+     ret
+ 
+-.Losr_entry:
++Losr_entry:
+     .cfi_restore_state                     // Reset unwind info so following code unwinds.
+     .cfi_def_cfa_offset (SAVE_SIZE+16)     // workaround for clang bug: 31975598
+ 
+@@ -1076,14 +1068,14 @@ ENTRY art_quick_osr_stub
+     // W1 - args length
+     // SP - destination address.
+     // W10 - temporary
+-.Losr_loop_entry:
+-    cbz w1, .Losr_loop_exit
++Losr_loop_entry:
++    cbz w1, Losr_loop_exit
+     sub w1, w1, #4
+     ldr w10, [x0, x1]
+     str w10, [sp, x1]
+-    b .Losr_loop_entry
++    b Losr_loop_entry
+ 
+-.Losr_loop_exit:
++Losr_loop_exit:
+     // Branch to the OSR entry point.
+     br x2
+ 
+@@ -1155,38 +1147,40 @@ END art_quick_do_long_jump
+     .extern artLockObjectFromCode
+ ENTRY art_quick_lock_object
+     ldr    w1, [xSELF, #THREAD_ID_OFFSET]
+-    cbz    w0, art_quick_lock_object_no_inline
++    cbz    w0, Llock_object_slow_path
+                                       // Exclusive load/store has no immediate anymore.
+     add    x4, x0, #MIRROR_OBJECT_LOCK_WORD_OFFSET
+-.Lretry_lock:
++Lretry_lock:
+     ldaxr  w2, [x4]                   // Acquire needed only in most common case.
+     eor    w3, w2, w1                 // Prepare the value to store if unlocked
+                                       //   (thread id, count of 0 and preserved read barrier bits),
+                                       // or prepare to compare thread id for recursive lock check
+                                       //   (lock_word.ThreadId() ^ self->ThreadId()).
+     tst    w2, #LOCK_WORD_GC_STATE_MASK_SHIFTED_TOGGLED  // Test the non-gc bits.
+-    b.ne   .Lnot_unlocked             // Check if unlocked.
++    b.ne   Lnot_unlocked             // Check if unlocked.
+     // unlocked case - store w3: original lock word plus thread id, preserved read barrier bits.
+     stxr   w2, w3, [x4]
+-    cbnz   w2, .Lretry_lock           // If the store failed, retry.
++    cbnz   w2, Lretry_lock           // If the store failed, retry.
+     ret
+-.Lnot_unlocked:  // w2: original lock word, w1: thread id, w3: w2 ^ w1
++Lnot_unlocked:  // w2: original lock word, w1: thread id, w3: w2 ^ w1
+                                       // Check lock word state and thread id together,
+     tst    w3, #(LOCK_WORD_STATE_MASK_SHIFTED | LOCK_WORD_THIN_LOCK_OWNER_MASK_SHIFTED)
+-    b.ne   art_quick_lock_object_no_inline
++    b.ne   Llock_object_slow_path
+     add    w3, w2, #LOCK_WORD_THIN_LOCK_COUNT_ONE  // Increment the recursive lock count.
+     tst    w3, #LOCK_WORD_THIN_LOCK_COUNT_MASK_SHIFTED  // Test the new thin lock count.
+-    b.eq   art_quick_lock_object_no_inline  // Zero as the new count indicates overflow, go slow path.
++    b.eq   Llock_object_slow_path  // Zero as the new count indicates overflow, go slow path.
+     stxr   w2, w3, [x4]
+-    cbnz   w2, .Lretry_lock           // If the store failed, retry.
++    cbnz   w2, Lretry_lock           // If the store failed, retry.
+     ret
++Llock_object_slow_path:  // Mach-O: conditional branches need a local target.
++    b      SYMBOL(art_quick_lock_object_no_inline)
+ END art_quick_lock_object
+ 
+ ENTRY art_quick_lock_object_no_inline
+     // This is also the slow path for art_quick_lock_object.
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case we block
+     mov    x1, xSELF                  // pass Thread::Current
+-    bl     artLockObjectFromCode      // (Object* obj, Thread*)
++    bl     SYMBOL(artLockObjectFromCode)      // (Object* obj, Thread*)
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     RETURN_IF_W0_IS_ZERO_OR_DELIVER
+@@ -1201,10 +1195,10 @@ END art_quick_lock_object_no_inline
+     .extern artUnlockObjectFromCode
+ ENTRY art_quick_unlock_object
+     ldr    w1, [xSELF, #THREAD_ID_OFFSET]
+-    cbz    x0, art_quick_unlock_object_no_inline
++    cbz    x0, Lunlock_object_slow_path
+                                       // Exclusive load/store has no immediate anymore.
+     add    x4, x0, #MIRROR_OBJECT_LOCK_WORD_OFFSET
+-.Lretry_unlock:
++Lretry_unlock:
+ #ifndef USE_READ_BARRIER
+     ldr    w2, [x4]
+ #else
+@@ -1215,34 +1209,36 @@ ENTRY art_quick_unlock_object
+                                       // or prepare to compare thread id for recursive lock check
+                                       //   (lock_word.ThreadId() ^ self->ThreadId()).
+     tst    w3, #LOCK_WORD_GC_STATE_MASK_SHIFTED_TOGGLED  // Test the non-gc bits.
+-    b.ne   .Lnot_simply_locked        // Locked recursively or by other thread?
++    b.ne   Lnot_simply_locked        // Locked recursively or by other thread?
+     // Transition to unlocked.
+ #ifndef USE_READ_BARRIER
+     stlr   w3, [x4]
+ #else
+     stlxr  w2, w3, [x4]               // Need to use atomic instructions for read barrier.
+-    cbnz   w2, .Lretry_unlock         // If the store failed, retry.
++    cbnz   w2, Lretry_unlock         // If the store failed, retry.
+ #endif
+     ret
+-.Lnot_simply_locked:
++Lnot_simply_locked:
+                                       // Check lock word state and thread id together,
+     tst    w3, #(LOCK_WORD_STATE_MASK_SHIFTED | LOCK_WORD_THIN_LOCK_OWNER_MASK_SHIFTED)
+-    b.ne   art_quick_unlock_object_no_inline
++    b.ne   Lunlock_object_slow_path
+     sub    w3, w2, #LOCK_WORD_THIN_LOCK_COUNT_ONE  // decrement count
+ #ifndef USE_READ_BARRIER
+     str    w3, [x4]
+ #else
+     stxr   w2, w3, [x4]               // Need to use atomic instructions for read barrier.
+-    cbnz   w2, .Lretry_unlock         // If the store failed, retry.
++    cbnz   w2, Lretry_unlock         // If the store failed, retry.
+ #endif
+     ret
++Lunlock_object_slow_path:  // Mach-O: conditional branches need a local target.
++    b      SYMBOL(art_quick_unlock_object_no_inline)
+ END art_quick_unlock_object
+ 
+ ENTRY art_quick_unlock_object_no_inline
+     // This is also the slow path for art_quick_unlock_object.
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case exception allocation triggers GC
+     mov    x1, xSELF                  // pass Thread::Current
+-    bl     artUnlockObjectFromCode    // (Object* obj, Thread*)
++    bl     SYMBOL(artUnlockObjectFromCode)    // (Object* obj, Thread*)
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     RETURN_IF_W0_IS_ZERO_OR_DELIVER
+@@ -1256,7 +1252,7 @@ END art_quick_unlock_object_no_inline
+     .extern artThrowClassCastExceptionForObject
+ ENTRY art_quick_check_instance_of
+     // Type check using the bit string passes null as the target class. In that case just throw.
+-    cbz x1, .Lthrow_class_cast_exception_for_bitstring_check
++    cbz x1, Lthrow_class_cast_exception_for_bitstring_check
+ 
+     // Store arguments and link register
+     // Stack needs to be 16B aligned on calls.
+@@ -1264,13 +1260,13 @@ ENTRY art_quick_check_instance_of
+     SAVE_REG xLR, 24
+ 
+     // Call runtime code
+-    bl artInstanceOfFromCode
++    bl SYMBOL(artInstanceOfFromCode)
+ 
+     // Restore LR.
+     RESTORE_REG xLR, 24
+ 
+     // Check for exception
+-    cbz x0, .Lthrow_class_cast_exception
++    cbz x0, Lthrow_class_cast_exception
+ 
+     // Restore and return
+     .cfi_remember_state
+@@ -1279,14 +1275,14 @@ ENTRY art_quick_check_instance_of
+     .cfi_restore_state                // Reset unwind info so following code unwinds.
+     .cfi_def_cfa_offset 32            // workaround for clang bug: 31975598
+ 
+-.Lthrow_class_cast_exception:
++Lthrow_class_cast_exception:
+     // Restore
+     RESTORE_TWO_REGS_DECREASE_FRAME x0, x1, 32
+ 
+-.Lthrow_class_cast_exception_for_bitstring_check:
++Lthrow_class_cast_exception_for_bitstring_check:
+     SETUP_SAVE_ALL_CALLEE_SAVES_FRAME // save all registers as basis for long jump context
+     mov x2, xSELF                     // pass Thread::Current
+-    bl artThrowClassCastExceptionForObject     // (Object*, Class*, Thread*)
++    bl SYMBOL(artThrowClassCastExceptionForObject)     // (Object*, Class*, Thread*)
+     brk 0                             // We should not return here...
+ END art_quick_check_instance_of
+ 
+@@ -1325,14 +1321,14 @@ END art_quick_check_instance_of
+ #ifdef USE_READ_BARRIER
+ # ifdef USE_BAKER_READ_BARRIER
+     ldr \wTemp, [\xObj, #MIRROR_OBJECT_LOCK_WORD_OFFSET]
+-    tbnz \wTemp, #LOCK_WORD_READ_BARRIER_STATE_SHIFT, .Lrb_slowpath\number
++    tbnz \wTemp, #LOCK_WORD_READ_BARRIER_STATE_SHIFT, Lrb_slowpath\number
+     // False dependency to avoid needing load/load fence.
+     add \xObj, \xObj, \xTemp, lsr #32
+     ldr \wDest, [\xObj, #\offset]   // Heap reference = 32b. This also zero-extends to \xDest.
+     UNPOISON_HEAP_REF \wDest
+-    b .Lrb_exit\number
++    b Lrb_exit\number
+ # endif  // USE_BAKER_READ_BARRIER
+-.Lrb_slowpath\number:
++Lrb_slowpath\number:
+     // Store registers used in art_quick_aput_obj (x0-x4, LR), stack is 16B aligned.
+     SAVE_TWO_REGS_INCREASE_FRAME x0, x1, 48
+     SAVE_TWO_REGS x2, x3, 16
+@@ -1343,7 +1339,7 @@ END art_quick_check_instance_of
+         mov x1, \xObj               // pass xObj
+     .endif
+     mov w2, #\offset                // pass offset
+-    bl artReadBarrierSlow           // artReadBarrierSlow(ref, xObj, offset)
++    bl SYMBOL(artReadBarrierSlow)           // artReadBarrierSlow(ref, xObj, offset)
+     // No need to unpoison return value in w0, artReadBarrierSlow() would do the unpoisoning.
+     .ifnc \wDest, w0
+         mov \wDest, w0              // save return value in wDest
+@@ -1357,7 +1353,7 @@ END art_quick_check_instance_of
+     POP_REG_NE x4, 32, \xDest
+     RESTORE_REG xLR, 40
+     DECREASE_FRAME 48
+-.Lrb_exit\number:
++Lrb_exit\number:
+ #else
+     ldr \wDest, [\xObj, #\offset]   // Heap reference = 32b. This also zero-extends to \xDest.
+     UNPOISON_HEAP_REF \wDest
+@@ -1368,7 +1364,7 @@ END art_quick_check_instance_of
+     .extern artReadBarrierSlow
+ #endif
+ ENTRY art_quick_aput_obj
+-    cbz x2, .Ldo_aput_null
++    cbz x2, Ldo_aput_null
+     READ_BARRIER x3, w3, x0, x3, w3, MIRROR_OBJECT_CLASS_OFFSET, 0  // Heap reference = 32b
+                                                                     // This also zero-extends to x3
+     READ_BARRIER x3, w3, x3, x4, w4, MIRROR_CLASS_COMPONENT_TYPE_OFFSET, 1 // Heap reference = 32b
+@@ -1376,8 +1372,8 @@ ENTRY art_quick_aput_obj
+     READ_BARRIER x4, w4, x2, x4, w4, MIRROR_OBJECT_CLASS_OFFSET, 2  // Heap reference = 32b
+                                                                     // This also zero-extends to x4
+     cmp w3, w4  // value's type == array's component type - trivial assignability
+-    bne .Lcheck_assignability
+-.Ldo_aput:
++    bne Lcheck_assignability
++Ldo_aput:
+     add x3, x0, #MIRROR_OBJECT_ARRAY_DATA_OFFSET
+                                                          // "Compress" = do nothing
+     POISON_HEAP_REF w2
+@@ -1386,12 +1382,12 @@ ENTRY art_quick_aput_obj
+     lsr x0, x0, #CARD_TABLE_CARD_SHIFT
+     strb w3, [x3, x0]
+     ret
+-.Ldo_aput_null:
++Ldo_aput_null:
+     add x3, x0, #MIRROR_OBJECT_ARRAY_DATA_OFFSET
+                                                          // "Compress" = do nothing
+     str w2, [x3, x1, lsl #2]                             // Heap reference = 32b
+     ret
+-.Lcheck_assignability:
++Lcheck_assignability:
+     // Store arguments and link register
+     SAVE_TWO_REGS_INCREASE_FRAME x0, x1, 32
+     SAVE_TWO_REGS x2, xLR, 16
+@@ -1399,10 +1395,10 @@ ENTRY art_quick_aput_obj
+     // Call runtime code
+     mov x0, x3              // Heap reference, 32b, "uncompress" = do nothing, already zero-extended
+     mov x1, x4              // Heap reference, 32b, "uncompress" = do nothing, already zero-extended
+-    bl artIsAssignableFromCode
++    bl SYMBOL(artIsAssignableFromCode)
+ 
+     // Check for exception
+-    cbz x0, .Lthrow_array_store_exception
++    cbz x0, Lthrow_array_store_exception
+ 
+     // Restore
+     .cfi_remember_state
+@@ -1419,14 +1415,14 @@ ENTRY art_quick_aput_obj
+     ret
+     .cfi_restore_state            // Reset unwind info so following code unwinds.
+     .cfi_def_cfa_offset 32        // workaround for clang bug: 31975598
+-.Lthrow_array_store_exception:
++Lthrow_array_store_exception:
+     RESTORE_TWO_REGS x2, xLR, 16
+     RESTORE_TWO_REGS_DECREASE_FRAME x0, x1, 32
+ 
+     SETUP_SAVE_ALL_CALLEE_SAVES_FRAME
+     mov x1, x2                      // Pass value.
+     mov x2, xSELF                   // Pass Thread::Current.
+-    bl artThrowArrayStoreException  // (Object*, Object*, Thread*).
++    bl SYMBOL(artThrowArrayStoreException)  // (Object*, Object*, Thread*).
+     brk 0                           // Unreached.
+ END art_quick_aput_obj
+ 
+@@ -1436,7 +1432,7 @@ END art_quick_aput_obj
+ ENTRY \name
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
+     mov    x1, xSELF                  // pass Thread::Current
+-    bl     \entrypoint                // (uint32_t type_idx, Method* method, Thread*)
++    bl     SYMPFX\entrypoint                // (uint32_t type_idx, Method* method, Thread*)
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     \return
+@@ -1449,7 +1445,7 @@ END \name
+ ENTRY \name
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
+     mov    x2, xSELF                  // pass Thread::Current
+-    bl     \entrypoint                // (uint32_t type_idx, Method* method, Thread*)
++    bl     SYMPFX\entrypoint                // (uint32_t type_idx, Method* method, Thread*)
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     \return
+@@ -1462,7 +1458,7 @@ END \name
+ ENTRY \name
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
+     mov    x3, xSELF                  // pass Thread::Current
+-    bl     \entrypoint
++    bl     SYMPFX\entrypoint
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     \return
+@@ -1475,7 +1471,7 @@ END \name
+ ENTRY \name
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
+     mov    x4, xSELF                  // pass Thread::Current
+-    bl     \entrypoint                //
++    bl     SYMPFX\entrypoint                //
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     \return
+@@ -1488,7 +1484,7 @@ END \name
+ ENTRY \name
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
+     mov    x1, xSELF                  // pass Thread::Current
+-    bl     \entrypoint                // (uint32_t type_idx, Thread*)
++    bl     SYMPFX\entrypoint                // (uint32_t type_idx, Thread*)
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     \return
+@@ -1500,7 +1496,7 @@ END \name
+ ENTRY \name
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
+     mov    x2, xSELF                  // pass Thread::Current
+-    bl     \entrypoint
++    bl     SYMPFX\entrypoint
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     \return
+@@ -1512,7 +1508,7 @@ END \name
+ ENTRY \name
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
+     mov    x3, xSELF                  // pass Thread::Current
+-    bl     \entrypoint
++    bl     SYMPFX\entrypoint
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     \return
+@@ -1528,7 +1524,7 @@ END \name
+ ENTRY \name
+     SETUP_SAVE_EVERYTHING_FRAME \runtime_method_offset       // save everything for stack crawl
+     mov   x1, xSELF                   // pass Thread::Current
+-    bl    \entrypoint                 // (int32_t index, Thread* self)
++    bl    SYMPFX\entrypoint                 // (int32_t index, Thread* self)
+     cbz   w0, 1f                      // If result is null, deliver the OOME.
+     .cfi_remember_state
+     RESTORE_SAVE_EVERYTHING_FRAME_KEEP_X0
+@@ -1642,7 +1638,7 @@ ENTRY \c_name
+                                                               // ldp won't work due to large offset.
+     ldr    x4, [xSELF, #THREAD_LOCAL_ALLOC_STACK_END_OFFSET]
+     cmp    x3, x4
+-    bhs    .Lslow_path\c_name
++    bhs    Lslow_path\c_name
+     ldr    w3, [x0, #MIRROR_CLASS_OBJECT_SIZE_ALLOC_FAST_PATH_OFFSET]  // Load the object size (x3)
+     cmp    x3, #ROSALLOC_MAX_THREAD_LOCAL_BRACKET_SIZE        // Check if the size is for a thread
+                                                               // local allocation. Also does the
+@@ -1653,7 +1649,7 @@ ENTRY \c_name
+     // below to be taken.
+     //
+     // See InitializeClassVisitors in class-inl.h for more details.
+-    bhs    .Lslow_path\c_name
++    bhs    Lslow_path\c_name
+                                                               // Compute the rosalloc bracket index
+                                                               // from the size. Since the size is
+                                                               // already aligned we can combine the
+@@ -1666,7 +1662,7 @@ ENTRY \c_name
+                                                               // Load the free list head (x3). This
+                                                               // will be the return val.
+     ldr    x3, [x4, #(ROSALLOC_RUN_FREE_LIST_OFFSET + ROSALLOC_RUN_FREE_LIST_HEAD_OFFSET)]
+-    cbz    x3, .Lslow_path\c_name
++    cbz    x3, Lslow_path\c_name
+     // "Point of no slow path". Won't go to the slow path from here on. OK to clobber x0 and x1.
+     ldr    x1, [x3, #ROSALLOC_SLOT_NEXT_OFFSET]               // Load the next pointer of the head
+                                                               // and update the list head with the
+@@ -1734,10 +1730,10 @@ ENTRY \c_name
+     // a new observably-initialized class state.
+ .endif
+     ret
+-.Lslow_path\c_name:
++Lslow_path\c_name:
+     SETUP_SAVE_REFS_ONLY_FRAME                      // save callee saves in case of GC
+     mov    x1, xSELF                                // pass Thread::Current
+-    bl     \cxx_name
++    bl     SYMPFX\cxx_name
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     RETURN_IF_RESULT_IS_NON_ZERO_OR_DELIVER
+@@ -1797,11 +1793,11 @@ ENTRY \name
+     // Fast path region tlab allocation.
+     // x0: type, xSELF(x19): Thread::Current
+     // x1-x7: free.
+-    ALLOC_OBJECT_TLAB_FAST_PATH_RESOLVED .Lslow_path\name, \isInitialized
+-.Lslow_path\name:
++    ALLOC_OBJECT_TLAB_FAST_PATH_RESOLVED Lslow_path\name, \isInitialized
++Lslow_path\name:
+     SETUP_SAVE_REFS_ONLY_FRAME                 // Save callee saves in case of GC.
+     mov    x1, xSELF                           // Pass Thread::Current.
+-    bl     \entrypoint                         // (mirror::Class*, Thread*)
++    bl     SYMPFX\entrypoint                         // (mirror::Class*, Thread*)
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     RETURN_IF_RESULT_IS_NON_ZERO_OR_DELIVER
+@@ -1867,14 +1863,14 @@ ENTRY \name
+     // x2-x7: free.
+     mov    x3, x0
+     \size_setup x3, w3, x1, w1, x4, w4, x5, w5, x6, w6
+-    ALLOC_ARRAY_TLAB_FAST_PATH_RESOLVED_WITH_SIZE .Lslow_path\name, x3, w3, x1, w1, x4, w4, x5, w5, x6, w6
+-.Lslow_path\name:
++    ALLOC_ARRAY_TLAB_FAST_PATH_RESOLVED_WITH_SIZE Lslow_path\name, x3, w3, x1, w1, x4, w4, x5, w5, x6, w6
++Lslow_path\name:
+     // x0: mirror::Class* klass
+     // x1: int32_t component_count
+     // x2: Thread* self
+     SETUP_SAVE_REFS_ONLY_FRAME        // save callee saves in case of GC
+     mov    x2, xSELF                  // pass Thread::Current
+-    bl     \entrypoint
++    bl     SYMPFX\entrypoint
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     RETURN_IF_RESULT_IS_NON_ZERO_OR_DELIVER
+@@ -1947,7 +1943,7 @@ GENERATE_ALLOC_ARRAY_TLAB art_quick_alloc_array_resolved64_tlab, artAllocArrayFr
+ ENTRY art_quick_test_suspend
+     SETUP_SAVE_EVERYTHING_FRAME RUNTIME_SAVE_EVERYTHING_FOR_SUSPEND_CHECK_METHOD_OFFSET  // save callee saves for stack crawl
+     mov    x0, xSELF
+-    bl     artTestSuspendFromCode             // (Thread*)
++    bl     SYMBOL(artTestSuspendFromCode)             // (Thread*)
+     RESTORE_SAVE_EVERYTHING_FRAME
+     REFRESH_MARKING_REGISTER
+     ret
+@@ -1956,7 +1952,7 @@ END art_quick_test_suspend
+ ENTRY art_quick_implicit_suspend
+     mov    x0, xSELF
+     SETUP_SAVE_REFS_ONLY_FRAME                // save callee saves for stack crawl
+-    bl     artTestSuspendFromCode             // (Thread*)
++    bl     SYMBOL(artTestSuspendFromCode)             // (Thread*)
+     RESTORE_SAVE_REFS_ONLY_FRAME
+     REFRESH_MARKING_REGISTER
+     ret
+@@ -1972,14 +1968,14 @@ ENTRY art_quick_proxy_invoke_handler
+     SETUP_SAVE_REFS_AND_ARGS_FRAME_WITH_METHOD_IN_X0
+     mov     x2, xSELF                   // pass Thread::Current
+     mov     x3, sp                      // pass SP
+-    bl      artQuickProxyInvokeHandler  // (Method* proxy method, receiver, Thread*, SP)
++    bl      SYMBOL(artQuickProxyInvokeHandler)  // (Method* proxy method, receiver, Thread*, SP)
+     ldr     x2, [xSELF, THREAD_EXCEPTION_OFFSET]
+-    cbnz    x2, .Lexception_in_proxy    // success if no exception is pending
++    cbnz    x2, Lexception_in_proxy    // success if no exception is pending
+     RESTORE_SAVE_REFS_AND_ARGS_FRAME    // Restore frame
+     REFRESH_MARKING_REGISTER
+     fmov    d0, x0                      // Store result in d0 in case it was float or double
+     ret                                 // return on success
+-.Lexception_in_proxy:
++Lexception_in_proxy:
+     RESTORE_SAVE_REFS_AND_ARGS_FRAME
+     DELIVER_PENDING_EXCEPTION
+ END art_quick_proxy_invoke_handler
+@@ -2001,7 +1997,7 @@ ENTRY art_quick_imt_conflict_trampoline
+ #endif
+     ldp wIP0, w15, [xIP0, #ART_METHOD_DECLARING_CLASS_OFFSET]
+     // If the method is obsolete, just go through the dex cache miss slow path.
+-    tbnz x15, #ACC_OBSOLETE_METHOD_SHIFT, .Limt_conflict_trampoline_dex_cache_miss
++    tbnz x15, #ACC_OBSOLETE_METHOD_SHIFT, Limt_conflict_trampoline_dex_cache_miss
+     ldr wIP0, [xIP0, #MIRROR_CLASS_DEX_CACHE_OFFSET]  // Load the DexCache (without read barrier).
+     UNPOISON_HEAP_REF wIP0
+     ubfx x15, xIP1, #0, #METHOD_DEX_CACHE_HASH_BITS  // Calculate DexCache method slot index.
+@@ -2009,37 +2005,37 @@ ENTRY art_quick_imt_conflict_trampoline
+     add xIP0, xIP0, x15, lsl #(POINTER_SIZE_SHIFT + 1)  // Load DexCache method slot address.
+ 
+     // Relaxed atomic load x14:x15 from the dex cache slot.
+-.Limt_conflict_trampoline_retry_load:
++Limt_conflict_trampoline_retry_load:
+     ldxp x14, x15, [xIP0]
+     stxp w13, x14, x15, [xIP0]
+-    cbnz w13, .Limt_conflict_trampoline_retry_load
++    cbnz w13, Limt_conflict_trampoline_retry_load
+ 
+     cmp x15, xIP1       // Compare method index to see if we had a DexCache method hit.
+-    bne .Limt_conflict_trampoline_dex_cache_miss
+-.Limt_conflict_trampoline_have_interface_method:
++    bne Limt_conflict_trampoline_dex_cache_miss
++Limt_conflict_trampoline_have_interface_method:
+     ldr xIP1, [x0, #ART_METHOD_JNI_OFFSET_64]  // Load ImtConflictTable
+     ldr x0, [xIP1]  // Load first entry in ImtConflictTable.
+-.Limt_table_iterate:
++Limt_table_iterate:
+     cmp x0, x14
+     // Branch if found. Benchmarks have shown doing a branch here is better.
+-    beq .Limt_table_found
++    beq Limt_table_found
+     // If the entry is null, the interface method is not in the ImtConflictTable.
+-    cbz x0, .Lconflict_trampoline
++    cbz x0, Lconflict_trampoline
+     // Iterate over the entries of the ImtConflictTable.
+     ldr x0, [xIP1, #(2 * __SIZEOF_POINTER__)]!
+-    b .Limt_table_iterate
+-.Limt_table_found:
++    b Limt_table_iterate
++Limt_table_found:
+     // We successfully hit an entry in the table. Load the target method
+     // and jump to it.
+     ldr x0, [xIP1, #__SIZEOF_POINTER__]
+     ldr xIP0, [x0, #ART_METHOD_QUICK_CODE_OFFSET_64]
+     br xIP0
+-.Lconflict_trampoline:
++Lconflict_trampoline:
+     // Call the runtime stub to populate the ImtConflictTable and jump to the
+     // resolved method.
+     mov x0, x14  // Load interface method
+     INVOKE_TRAMPOLINE_BODY artInvokeInterfaceTrampoline
+-.Limt_conflict_trampoline_dex_cache_miss:
++Limt_conflict_trampoline_dex_cache_miss:
+     // We're not creating a proper runtime method frame here,
+     // artLookupResolvedMethod() is not allowed to walk the stack.
+ 
+@@ -2058,7 +2054,7 @@ ENTRY art_quick_imt_conflict_trampoline
+ 
+     mov x0, xIP1                            // Pass method index.
+     ldr x1, [sp, #(8 * 8 + 8 * 8 + 8 + 8)]  // Pass referrer.
+-    bl artLookupResolvedMethod              // (uint32_t method_index, ArtMethod* referrer)
++    bl SYMBOL(artLookupResolvedMethod)              // (uint32_t method_index, ArtMethod* referrer)
+     mov x14, x0   // Move the interface method to x14 where the loop above expects it.
+ 
+     // Restore FPR args.
+@@ -2075,15 +2071,15 @@ ENTRY art_quick_imt_conflict_trampoline
+     RESTORE_TWO_REGS_DECREASE_FRAME x0, x1, (8 * 8 + 8 * 8 + 8 + 8)
+ 
+     // If the method wasn't resolved, skip the lookup and go to artInvokeInterfaceTrampoline().
+-    cbz x14, .Lconflict_trampoline
+-    b .Limt_conflict_trampoline_have_interface_method
++    cbz x14, Lconflict_trampoline
++    b Limt_conflict_trampoline_have_interface_method
+ END art_quick_imt_conflict_trampoline
+ 
+ ENTRY art_quick_resolution_trampoline
+     SETUP_SAVE_REFS_AND_ARGS_FRAME
+     mov x2, xSELF
+     mov x3, sp
+-    bl artQuickResolutionTrampoline  // (called, receiver, Thread*, SP)
++    bl SYMBOL(artQuickResolutionTrampoline)  // (called, receiver, Thread*, SP)
+     cbz x0, 1f
+     mov xIP0, x0            // Remember returned code pointer in xIP0.
+     ldr x0, [sp, #0]        // artQuickResolutionTrampoline puts called method in *SP.
+@@ -2171,7 +2167,7 @@ ENTRY art_quick_generic_jni_trampoline
+ 
+     mov x0, xSELF   // Thread*
+     mov x1, xFP
+-    bl artQuickGenericJniTrampoline  // (Thread*, sp)
++    bl SYMBOL(artQuickGenericJniTrampoline)  // (Thread*, sp)
+ 
+     // The C call will have registered the complete save-frame on success.
+     // The result of the call is:
+@@ -2179,7 +2175,7 @@ ENTRY art_quick_generic_jni_trampoline
+     // x1: pointer to the bottom of the used area of the alloca, can restore stack till there.
+ 
+     // Check for error = 0.
+-    cbz x0, .Lexception_in_native
++    cbz x0, Lexception_in_native
+ 
+     // Release part of the alloca.
+     mov sp, x1
+@@ -2212,11 +2208,11 @@ ENTRY art_quick_generic_jni_trampoline
+     mov x0, xSELF   // Thread register.
+     fmov x2, d0     // d0 will contain floating point result, but needs to go into x2
+ 
+-    bl artQuickGenericJniEndTrampoline
++    bl SYMBOL(artQuickGenericJniEndTrampoline)
+ 
+     // Pending exceptions possible.
+     ldr x2, [xSELF, THREAD_EXCEPTION_OFFSET]
+-    cbnz x2, .Lexception_in_native
++    cbnz x2, Lexception_in_native
+ 
+     // Tear down the alloca.
+     mov sp, x28
+@@ -2230,7 +2226,7 @@ ENTRY art_quick_generic_jni_trampoline
+     fmov d0, x0
+     ret
+ 
+-.Lexception_in_native:
++Lexception_in_native:
+     // Move to x1 then sp to please assembler.
+     ldr x1, [xSELF, # THREAD_TOP_QUICK_FRAME_OFFSET]
+     add sp, x1, #-1  // Remove the GenericJNI tag.
+@@ -2254,7 +2250,7 @@ ENTRY art_quick_to_interpreter_bridge
+ 
+     // uint64_t artQuickToInterpreterBridge(mirror::ArtMethod* method, Thread* self,
+     //                                      mirror::ArtMethod** sp)
+-    bl   artQuickToInterpreterBridge
++    bl   SYMBOL(artQuickToInterpreterBridge)
+ 
+     RESTORE_SAVE_REFS_AND_ARGS_FRAME       // TODO: no need to restore arguments in this case.
+     REFRESH_MARKING_REGISTER
+@@ -2281,7 +2277,7 @@ ENTRY art_quick_instrumentation_entry
+ 
+     mov   x2, xSELF
+     mov   x3, sp  // Pass SP
+-    bl    artInstrumentationMethodEntryFromCode  // (Method*, Object*, Thread*, SP)
++    bl    SYMBOL(artInstrumentationMethodEntryFromCode)  // (Method*, Object*, Thread*, SP)
+ 
+     mov   xIP0, x0            // x0 = result of call.
+     mov   x0, x20             // Reload method reference.
+@@ -2289,7 +2285,7 @@ ENTRY art_quick_instrumentation_entry
+     RESTORE_SAVE_REFS_AND_ARGS_FRAME  // Note: will restore xSELF
+     REFRESH_MARKING_REGISTER
+     cbz   xIP0, 1f            // Deliver the pending exception if method is null.
+-    adr   xLR, art_quick_instrumentation_exit
++    adr   xLR, SYMBOL(art_quick_instrumentation_exit)
+     br    xIP0                // Tail-call method with lr set to art_quick_instrumentation_exit.
+ 
+ 1:
+@@ -2305,25 +2301,25 @@ ENTRY art_quick_instrumentation_exit
+     add   x2, sp, #272        // Pass integer result pointer, in kSaveEverything frame.
+     mov   x1, sp              // Pass SP.
+     mov   x0, xSELF           // Pass Thread.
+-    bl   artInstrumentationMethodExitFromCode    // (Thread*, SP, gpr_res*, fpr_res*)
++    bl   SYMBOL(artInstrumentationMethodExitFromCode)    // (Thread*, SP, gpr_res*, fpr_res*)
+ 
+-    cbz   x0, .Ldo_deliver_instrumentation_exception
++    cbz   x0, Ldo_deliver_instrumentation_exception
+                               // Handle error
+-    cbnz  x1, .Ldeoptimize
++    cbnz  x1, Ldeoptimize
+     // Normal return.
+     str   x0, [sp, #FRAME_SIZE_SAVE_EVERYTHING - 8]
+                               // Set return pc.
+     RESTORE_SAVE_EVERYTHING_FRAME
+     REFRESH_MARKING_REGISTER
+     br    lr
+-.Ldo_deliver_instrumentation_exception:
++Ldo_deliver_instrumentation_exception:
+     DELIVER_PENDING_EXCEPTION_FRAME_READY
+-.Ldeoptimize:
++Ldeoptimize:
+     str   x1, [sp, #FRAME_SIZE_SAVE_EVERYTHING - 8]
+                               // Set return pc.
+     RESTORE_SAVE_EVERYTHING_FRAME
+     // Jump to art_quick_deoptimize.
+-    b     art_quick_deoptimize
++    b     SYMBOL(art_quick_deoptimize)
+ END art_quick_instrumentation_exit
+ 
+     /*
+@@ -2334,7 +2330,7 @@ END art_quick_instrumentation_exit
+ ENTRY art_quick_deoptimize
+     SETUP_SAVE_EVERYTHING_FRAME
+     mov    x0, xSELF          // Pass thread.
+-    bl     artDeoptimize      // (Thread*)
++    bl     SYMBOL(artDeoptimize)      // (Thread*)
+     brk 0
+ END art_quick_deoptimize
+ 
+@@ -2346,7 +2342,7 @@ END art_quick_deoptimize
+ ENTRY art_quick_deoptimize_from_compiled_code
+     SETUP_SAVE_EVERYTHING_FRAME
+     mov    x1, xSELF                      // Pass thread.
+-    bl     artDeoptimizeFromCompiledCode  // (DeoptimizationKind, Thread*)
++    bl     SYMBOL(artDeoptimizeFromCompiledCode)  // (DeoptimizationKind, Thread*)
+     brk 0
+ END art_quick_deoptimize_from_compiled_code
+ 
+@@ -2381,7 +2377,7 @@ ENTRY art_quick_indexof
+     mov   x5, x0
+ 
+ #if (STRING_COMPRESSION_FEATURE)
+-    tbz   w4, #0, .Lstring_indexof_compressed
++    tbz   w4, #0, Lstring_indexof_compressed
+ #endif
+     /* Build pointer to start of data to compare and pre-bias */
+     add   x0, x0, x2, lsl #1
+@@ -2398,55 +2394,55 @@ ENTRY art_quick_indexof
+      */
+ 
+     subs  w2, w2, #4
+-    b.lt  .Lindexof_remainder
++    b.lt  Lindexof_remainder
+ 
+-.Lindexof_loop4:
++Lindexof_loop4:
+     ldrh  w6, [x0, #2]!
+     ldrh  w7, [x0, #2]!
+     ldrh  wIP0, [x0, #2]!
+     ldrh  wIP1, [x0, #2]!
+     cmp   w6, w1
+-    b.eq  .Lmatch_0
++    b.eq  Lmatch_0
+     cmp   w7, w1
+-    b.eq  .Lmatch_1
++    b.eq  Lmatch_1
+     cmp   wIP0, w1
+-    b.eq  .Lmatch_2
++    b.eq  Lmatch_2
+     cmp   wIP1, w1
+-    b.eq  .Lmatch_3
++    b.eq  Lmatch_3
+     subs  w2, w2, #4
+-    b.ge  .Lindexof_loop4
++    b.ge  Lindexof_loop4
+ 
+-.Lindexof_remainder:
++Lindexof_remainder:
+     adds  w2, w2, #4
+-    b.eq  .Lindexof_nomatch
++    b.eq  Lindexof_nomatch
+ 
+-.Lindexof_loop1:
++Lindexof_loop1:
+     ldrh  w6, [x0, #2]!
+     cmp   w6, w1
+-    b.eq  .Lmatch_3
++    b.eq  Lmatch_3
+     subs  w2, w2, #1
+-    b.ne  .Lindexof_loop1
++    b.ne  Lindexof_loop1
+ 
+-.Lindexof_nomatch:
++Lindexof_nomatch:
+     mov   x0, #-1
+     ret
+ 
+-.Lmatch_0:
++Lmatch_0:
+     sub   x0, x0, #6
+     sub   x0, x0, x5
+     asr   x0, x0, #1
+     ret
+-.Lmatch_1:
++Lmatch_1:
+     sub   x0, x0, #4
+     sub   x0, x0, x5
+     asr   x0, x0, #1
+     ret
+-.Lmatch_2:
++Lmatch_2:
+     sub   x0, x0, #2
+     sub   x0, x0, x5
+     asr   x0, x0, #1
+     ret
+-.Lmatch_3:
++Lmatch_3:
+     sub   x0, x0, x5
+     asr   x0, x0, #1
+     ret
+@@ -2455,18 +2451,18 @@ ENTRY art_quick_indexof
+     * Comparing compressed string character-per-character with
+     * input character
+     */
+-.Lstring_indexof_compressed:
++Lstring_indexof_compressed:
+     add   x0, x0, x2
+     sub   x0, x0, #1
+     sub   w2, w3, w2
+-.Lstring_indexof_compressed_loop:
++Lstring_indexof_compressed_loop:
+     subs  w2, w2, #1
+-    b.lt  .Lindexof_nomatch
++    b.lt  Lindexof_nomatch
+     ldrb  w6, [x0, #1]!
+     cmp   w6, w1
+-    b.eq  .Lstring_indexof_compressed_matched
+-    b     .Lstring_indexof_compressed_loop
+-.Lstring_indexof_compressed_matched:
++    b.eq  Lstring_indexof_compressed_matched
++    b     Lstring_indexof_compressed_loop
++Lstring_indexof_compressed_matched:
+     sub   x0, x0, x5
+     ret
+ #endif
+@@ -2491,17 +2487,17 @@ END art_quick_indexof
+ .macro READ_BARRIER_MARK_REG name, wreg, xreg
+ ENTRY \name
+     // Reference is null, no work to do at all.
+-    cbz \wreg, .Lret_rb_\name
++    cbz \wreg, Lret_rb_\name
+     // Use wIP0 as temp and check the mark bit of the reference. wIP0 is not used by the compiler.
+     ldr   wIP0, [\xreg, #MIRROR_OBJECT_LOCK_WORD_OFFSET]
+-    tbz   wIP0, #LOCK_WORD_MARK_BIT_SHIFT, .Lnot_marked_rb_\name
+-.Lret_rb_\name:
++    tbz   wIP0, #LOCK_WORD_MARK_BIT_SHIFT, Lnot_marked_rb_\name
++Lret_rb_\name:
+     ret
+-.Lnot_marked_rb_\name:
++Lnot_marked_rb_\name:
+     // Check if the top two bits are one, if this is the case it is a forwarding address.
+     tst   wIP0, wIP0, lsl #1
+-    bmi   .Lret_forwarding_address\name
+-.Lslow_rb_\name:
++    bmi   Lret_forwarding_address\name
++Lslow_rb_\name:
+     /*
+      * Allocate 44 stack slots * 8 = 352 bytes:
+      * - 19 slots for core registers X0-15, X17, X19, LR
+@@ -2538,7 +2534,7 @@ ENTRY \name
+     .ifnc \wreg, w0
+       mov   w0, \wreg                   // Pass arg1 - obj from `wreg`
+     .endif
+-    bl    artReadBarrierMark            // artReadBarrierMark(obj)
++    bl    SYMBOL(artReadBarrierMark)            // artReadBarrierMark(obj)
+     .ifnc \wreg, w0
+       mov   \wreg, w0                   // Return result into `wreg`
+     .endif
+@@ -2571,7 +2567,7 @@ ENTRY \name
+     // Remove frame and return.
+     DECREASE_FRAME 352
+     ret
+-.Lret_forwarding_address\name:
++Lret_forwarding_address\name:
+     // Shift left by the forwarding address shift. This clears out the state bits since they are
+     // in the top 2 bits of the lock word.
+     lsl   \wreg, wIP0, #LOCK_WORD_STATE_FORWARDING_ADDRESS_SHIFT
+@@ -2672,7 +2668,7 @@ READ_BARRIER_MARK_REG art_quick_read_barrier_mark_reg29, w29, x29
+ #endif
+ .macro INTROSPECTION_ARRAY_LOAD index_reg
+     ldr   wIP0, [xIP0, \index_reg, lsl #2]
+-    b     art_quick_read_barrier_mark_introspection
++    b     SYMBOL(art_quick_read_barrier_mark_introspection)
+ .endm
+ 
+ .macro MOV_WIP0_TO_WREG_AND_BL_LR reg
+@@ -2712,7 +2708,7 @@ READ_BARRIER_MARK_REG art_quick_read_barrier_mark_reg29, w29, x29
+     stp   d30, d31, [sp, #320]
+ 
+     mov   x0, xIP0
+-    bl    artReadBarrierMark          // artReadBarrierMark(obj)
++    bl    SYMBOL(artReadBarrierMark)          // artReadBarrierMark(obj)
+     mov   xIP0, x0
+ 
+     // Restore core regs, except x0 and x1 as the return register switch case
+@@ -2741,7 +2737,7 @@ READ_BARRIER_MARK_REG art_quick_read_barrier_mark_reg29, w29, x29
+     ldp   d30, d31, [sp, #320]
+ 
+     ldr   x0, [lr, #\ldr_offset]      // Load the instruction.
+-    adr   xIP1, .Lmark_introspection_return_switch
++    adr   xIP1, Lmark_introspection_return_switch
+     bfi   xIP1, x0, #3, #5            // Calculate switch case address.
+     RESTORE_TWO_REGS_DECREASE_FRAME x0, x1, 336
+     br    xIP1
+@@ -2797,7 +2793,7 @@ READ_BARRIER_MARK_REG art_quick_read_barrier_mark_reg29, w29, x29
+      *     Padding to 256 bytes if needed.
+      *   art_quick_read_barrier_mark_introspection_arrays:
+      *     Exactly 256 bytes for array load switch cases (32x2 instructions).
+-     *   .Lmark_introspection_return_switch:
++     *   Lmark_introspection_return_switch:
+      *     Exactly 256 bytes for return switch cases (32x2 instructions).
+      *   art_quick_read_barrier_mark_introspection_gc_roots:
+      *     GC root entrypoint code.
+@@ -2808,44 +2804,40 @@ ENTRY art_quick_read_barrier_mark_introspection
+     // For heap poisoning, the reference is poisoned, so unpoison it first.
+     UNPOISON_HEAP_REF wIP0
+     // If reference is null, just return it in the right register.
+-    cbz   wIP0, .Lmark_introspection_return
++    cbz   wIP0, Lmark_introspection_return
+     // Use wIP1 as temp and check the mark bit of the reference.
+     ldr   wIP1, [xIP0, #MIRROR_OBJECT_LOCK_WORD_OFFSET]
+-    tbz   wIP1, #LOCK_WORD_MARK_BIT_SHIFT, .Lmark_introspection_unmarked
+-.Lmark_introspection_return:
++    tbz   wIP1, #LOCK_WORD_MARK_BIT_SHIFT, Lmark_introspection_unmarked
++Lmark_introspection_return:
+     // Without an extra register for the return switch case address calculation,
+     // we exploit the high word of the xIP0 to temporarily store the ref_reg*8,
+     // so the return switch below must move wIP0 instead of xIP0 to the register.
+     ldr   wIP1, [lr, #BAKER_MARK_INTROSPECTION_FIELD_LDR_OFFSET]  // Load the instruction.
+     bfi   xIP0, xIP1, #(32 + 3), #5   // Extract ref_reg*8 to high word in xIP0.
+-    adr   xIP1, .Lmark_introspection_return_switch
++    adr   xIP1, Lmark_introspection_return_switch
+     bfxil xIP1, xIP0, #32, #8         // Calculate return switch case address.
+     br    xIP1
+-.Lmark_introspection_unmarked:
++Lmark_introspection_unmarked:
+     // Check if the top two bits are one, if this is the case it is a forwarding address.
+     tst   wIP1, wIP1, lsl #1
+-    bmi   .Lmark_introspection_forwarding_address
++    bmi   Lmark_introspection_forwarding_address
+     READ_BARRIER_MARK_INTROSPECTION_SLOW_PATH BAKER_MARK_INTROSPECTION_FIELD_LDR_OFFSET
+ 
+-.Lmark_introspection_forwarding_address:
++Lmark_introspection_forwarding_address:
+     // Shift left by the forwarding address shift. This clears out the state bits since they are
+     // in the top 2 bits of the lock word.
+     lsl   wIP0, wIP1, #LOCK_WORD_STATE_FORWARDING_ADDRESS_SHIFT
+-    b .Lmark_introspection_return
++    b Lmark_introspection_return
+ 
+     // We're very close to the alloted 256B for the entrypoint code before the
+     // array switch cases. Should we go a little bit over the limit, we can
+     // move some code after the array switch cases and return switch cases.
+     .balign 256
+-    .hidden art_quick_read_barrier_mark_introspection_arrays
+-    .global art_quick_read_barrier_mark_introspection_arrays
+-art_quick_read_barrier_mark_introspection_arrays:
++    GLOBAL_LABEL_IN_FUNCTION art_quick_read_barrier_mark_introspection_arrays
+     FOR_XREGISTERS INTROSPECTION_ARRAY_LOAD, BRK0_BRK0
+-.Lmark_introspection_return_switch:
++Lmark_introspection_return_switch:
+     FOR_WREGISTERS MOV_WIP0_TO_WREG_AND_BL_LR, BRK0_BRK0
+-    .hidden art_quick_read_barrier_mark_introspection_gc_roots
+-    .global art_quick_read_barrier_mark_introspection_gc_roots
+-art_quick_read_barrier_mark_introspection_gc_roots:
++    GLOBAL_LABEL_IN_FUNCTION art_quick_read_barrier_mark_introspection_gc_roots
+     READ_BARRIER_MARK_INTROSPECTION_SLOW_PATH BAKER_MARK_INTROSPECTION_GC_ROOT_LDR_OFFSET
+ END art_quick_read_barrier_mark_introspection
+ 
+@@ -2855,7 +2847,7 @@ ENTRY art_quick_invoke_polymorphic
+     mov     x0, x1                      // x0 := receiver
+     mov     x1, xSELF                   // x1 := Thread::Current()
+     mov     x2, sp                      // x2 := SP
+-    bl      artInvokePolymorphic        // artInvokePolymorphic(receiver, thread, save_area)
++    bl      SYMBOL(artInvokePolymorphic)        // artInvokePolymorphic(receiver, thread, save_area)
+     RESTORE_SAVE_REFS_AND_ARGS_FRAME
+     REFRESH_MARKING_REGISTER
+     fmov    d0, x0                      // Result is in x0. Copy to floating return register.
+@@ -2868,7 +2860,7 @@ ENTRY art_quick_invoke_custom
+                                       // x0 := call_site_idx
+     mov     x1, xSELF                 // x1 := Thread::Current()
+     mov     x2, sp                    // x2 := SP
+-    bl      artInvokeCustom           // artInvokeCustom(call_site_idx, thread, save_area)
++    bl      SYMBOL(artInvokeCustom)           // artInvokeCustom(call_site_idx, thread, save_area)
+     RESTORE_SAVE_REFS_AND_ARGS_FRAME
+     REFRESH_MARKING_REGISTER
+     fmov    d0, x0                    // Copy result to double result register.
+diff --git a/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc b/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc
+index ecf6f670..e9c3560b 100644
+--- a/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc
++++ b/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc
+@@ -192,7 +192,7 @@ void SetQuickAllocEntryPoints##suffix(QuickEntryPoints* qpoints, bool instrument
+ }
+ 
+ // Generate the entrypoint functions.
+-#if !defined(__APPLE__) || !defined(__LP64__)
++#if !defined(__APPLE__) || !defined(__LP64__) || defined(__aarch64__)  // arm64 Mach-O has the asm stubs
+ GENERATE_ENTRYPOINTS(_dlmalloc)
+ GENERATE_ENTRYPOINTS(_rosalloc)
+ GENERATE_ENTRYPOINTS(_bump_pointer)
+@@ -213,7 +213,7 @@ void SetQuickAllocEntryPointsInstrumented(bool instrumented) {
+ }
+ 
+ void ResetQuickAllocEntryPoints(QuickEntryPoints* qpoints, bool is_marking) {
+-#if !defined(__APPLE__) || !defined(__LP64__)
++#if !defined(__APPLE__) || !defined(__LP64__) || defined(__aarch64__)  // arm64 Mach-O has the asm stubs
+   switch (entry_points_allocator) {
+     case gc::kAllocatorTypeDlMalloc: {
+       SetQuickAllocEntryPoints_dlmalloc(qpoints, entry_points_instrumented);
+diff --git a/art/runtime/entrypoints/quick/quick_trampoline_entrypoints.cc b/art/runtime/entrypoints/quick/quick_trampoline_entrypoints.cc
+index fcc598c7..62abcf97 100644
+--- a/art/runtime/entrypoints/quick/quick_trampoline_entrypoints.cc
++++ b/art/runtime/entrypoints/quick/quick_trampoline_entrypoints.cc
+@@ -1552,6 +1552,12 @@ extern "C" const void* artQuickResolutionTrampoline(
+  */
+ template<class T> class BuildNativeCallFrameStateMachine {
+  public:
++#if defined(__APPLE__) && defined(__aarch64__)
++  // Apple arm64: stack arguments take their natural size and alignment, not 8-byte slots.
++  static constexpr bool kPackStackArgs = true;
++#else
++  static constexpr bool kPackStackArgs = false;
++#endif
+ #if defined(__arm__)
+   // TODO: These are all dummy values!
+   static constexpr bool kNativeSoftFloatAbi = true;
+@@ -1680,7 +1686,9 @@ template<class T> class BuildNativeCallFrameStateMachine {
+     return gpr_index_ > 0;
+   }
+ 
+-  void AdvanceInt(uint32_t val) {
++  // stack_size: size of the Java type (1 boolean/byte, 2 char/short, 4 int); only used for a
++  // stack-passed argument when kPackStackArgs.
++  void AdvanceInt(uint32_t val, size_t stack_size = sizeof(uint32_t)) {
+     if (HaveIntGpr()) {
+       gpr_index_--;
+       if (kMultiGPRegistersWidened) {
+@@ -1695,7 +1703,7 @@ template<class T> class BuildNativeCallFrameStateMachine {
+         DCHECK_EQ(sizeof(uintptr_t), sizeof(int64_t));
+         PushStack(static_cast<int64_t>(bit_cast<int32_t, uint32_t>(val)));
+       } else {
+-        PushStack(val);
++        PushStack(val, kPackStackArgs ? stack_size : sizeof(uintptr_t));
+       }
+       gpr_index_ = 0;
+     }
+@@ -1775,7 +1783,8 @@ template<class T> class BuildNativeCallFrameStateMachine {
+           DCHECK_EQ(sizeof(uintptr_t), sizeof(uint64_t));
+           PushStack(static_cast<uintptr_t>(bit_cast<uint64_t, double>(val)));
+         } else {
+-          PushStack(static_cast<uintptr_t>(bit_cast<uint32_t, float>(val)));
++          PushStack(static_cast<uintptr_t>(bit_cast<uint32_t, float>(val)),
++                    kPackStackArgs ? sizeof(float) : sizeof(uintptr_t));
+         }
+         fpr_index_ = 0;
+       }
+@@ -1849,8 +1858,8 @@ template<class T> class BuildNativeCallFrameStateMachine {
+   void PushFpr8(uint64_t val) {
+     delegate_->PushFpr8(val);
+   }
+-  void PushStack(uintptr_t val) {
+-    delegate_->PushStack(val);
++  void PushStack(uintptr_t val, size_t size = sizeof(uintptr_t)) {
++    delegate_->PushStack(val, size);
+   }
+   uintptr_t PushHandle(mirror::Object* ref) REQUIRES_SHARED(Locks::mutator_lock_) {
+     return delegate_->PushHandle(ref);
+@@ -1966,7 +1975,7 @@ class ComputeNativeCallFrameSize {
+     // not optimizing registers, yet
+   }
+ 
+-  void PushStack(uintptr_t /* val */) {
++  void PushStack(uintptr_t /* val */, size_t /* size */ = sizeof(uintptr_t)) {
+     // counting is already done in the superclass
+   }
+ 
+@@ -2102,6 +2111,7 @@ class FillNativeCall {
+     cur_gpr_reg_ = gpr_regs;
+     cur_fpr_reg_ = fpr_regs;
+     cur_stack_arg_ = stack_args;
++    stack_byte_offset_ = 0;
+   }
+ 
+   void PushGpr(uintptr_t val) {
+@@ -2120,9 +2130,20 @@ class FillNativeCall {
+     cur_fpr_reg_ += 2;
+   }
+ 
+-  void PushStack(uintptr_t val) {
+-    *cur_stack_arg_ = val;
+-    cur_stack_arg_++;
++  void PushStack(uintptr_t val, size_t size = sizeof(uintptr_t)) {
++    if (size == sizeof(uintptr_t) && stack_byte_offset_ == 0) {
++      *cur_stack_arg_ = val;
++      cur_stack_arg_++;
++      return;
++    }
++    // Packed (Apple arm64) layout: cur_stack_arg_ marks the current 8-byte word and
++    // stack_byte_offset_ the next free byte in it.
++    uint8_t* base = reinterpret_cast<uint8_t*>(cur_stack_arg_);
++    size_t offset = RoundUp(stack_byte_offset_, size);
++    memcpy(base + offset, &val, size);  // Little endian: the low bytes hold the value.
++    offset += size;
++    cur_stack_arg_ += offset / sizeof(uintptr_t);
++    stack_byte_offset_ = offset % sizeof(uintptr_t);
+   }
+ 
+   virtual uintptr_t PushHandle(mirror::Object*) REQUIRES_SHARED(Locks::mutator_lock_) {
+@@ -2134,6 +2155,7 @@ class FillNativeCall {
+   uintptr_t* cur_gpr_reg_;
+   uint32_t* cur_fpr_reg_;
+   uintptr_t* cur_stack_arg_;
++  size_t stack_byte_offset_ = 0;  // Into *cur_stack_arg_, for packed stack arguments.
+ };
+ 
+ // Visits arguments on the stack placing them into a region lower down the stack for the benefit
+@@ -2281,10 +2303,14 @@ void BuildGenericJniFrameVisitor::Visit() {
+       sm_.AdvanceFloat(*reinterpret_cast<float*>(GetParamAddress()));
+       break;
+     case Primitive::kPrimBoolean:  // Fall-through.
+-    case Primitive::kPrimByte:     // Fall-through.
++    case Primitive::kPrimByte:
++      sm_.AdvanceInt(*reinterpret_cast<jint*>(GetParamAddress()), sizeof(jbyte));
++      break;
+     case Primitive::kPrimChar:     // Fall-through.
+-    case Primitive::kPrimShort:    // Fall-through.
+-    case Primitive::kPrimInt:      // Fall-through.
++    case Primitive::kPrimShort:
++      sm_.AdvanceInt(*reinterpret_cast<jint*>(GetParamAddress()), sizeof(jshort));
++      break;
++    case Primitive::kPrimInt:
+       sm_.AdvanceInt(*reinterpret_cast<jint*>(GetParamAddress()));
+       break;
+     case Primitive::kPrimVoid:
+diff --git a/art/runtime/exec_utils.cc b/art/runtime/exec_utils.cc
+index 7718e0f1..a99941d6 100644
+--- a/art/runtime/exec_utils.cc
++++ b/art/runtime/exec_utils.cc
+@@ -16,6 +16,10 @@
+ 
+ #include "exec_utils.h"
+ 
++#if defined(__APPLE__)
++#include <crt_externs.h>
++#endif
++
+ #include <sys/types.h>
+ #include <sys/wait.h>
+ #include <string>
+@@ -60,7 +64,13 @@ int ExecAndReturnCode(std::vector<std::string>& arg_vector, std::string* error_m
+     if (envp == nullptr) {
+       execvp(program, &args[0]);
+     } else {
++#if defined(__APPLE__)
++      // Darwin has no execvpe; swap the environment in the forked child and use execvp.
++      *_NSGetEnviron() = envp;
++      execvp(program, &args[0]);
++#else
+       execvpe(program, &args[0], envp);
++#endif
+     }
+     PLOG(ERROR) << "Failed to execve(" << command_line << ")";
+     // _exit to avoid atexit handlers in child.
+diff --git a/art/runtime/gc/heap.cc b/art/runtime/gc/heap.cc
+index ff53f789..99463b68 100644
+--- a/art/runtime/gc/heap.cc
++++ b/art/runtime/gc/heap.cc
+@@ -156,7 +156,7 @@ static constexpr size_t kPostForkMaxHeapDurationMS = 2000;
+ #if defined(__LP64__) || !defined(ADDRESS_SANITIZER)
+ // 300 MB (0x12c00000) - (default non-moving space capacity).
+ uint8_t* const Heap::kPreferredAllocSpaceBegin =
+-    reinterpret_cast<uint8_t*>(300 * MB - kDefaultNonMovingSpaceCapacity);
++    reinterpret_cast<uint8_t*>(kHeapReferenceBase + 300 * MB - kDefaultNonMovingSpaceCapacity);
+ #else
+ #ifdef __ANDROID__
+ // For 32-bit Android, use 0x20000000 because asan reserves 0x04000000 - 0x20000000.
+@@ -400,7 +400,7 @@ Heap::Heap(size_t initial_size,
+     if (foreground_collector_type_ == kCollectorTypeMS && Runtime::Current()->IsAotCompiler()) {
+       // Currently only enabled for MS collector since that is what the deterministic dex2oat uses.
+       // b/26849108
+-      request_begin = reinterpret_cast<uint8_t*>(kAllocSpaceBeginForDeterministicAoT);
++      request_begin = reinterpret_cast<uint8_t*>(kHeapReferenceBase + kAllocSpaceBeginForDeterministicAoT);
+     }
+   }
+ 
+@@ -590,7 +590,7 @@ Heap::Heap(size_t initial_size,
+   // Start at 4 KB, we can be sure there are no spaces mapped this low since the address range is
+   // reserved by the kernel.
+   static constexpr size_t kMinHeapAddress = 4 * KB;
+-  card_table_.reset(accounting::CardTable::Create(reinterpret_cast<uint8_t*>(kMinHeapAddress),
++  card_table_.reset(accounting::CardTable::Create(reinterpret_cast<uint8_t*>(kHeapReferenceBase + kMinHeapAddress),
+                                                   4 * GB - kMinHeapAddress));
+   CHECK(card_table_.get() != nullptr) << "Failed to create card table";
+   if (foreground_collector_type_ == kCollectorTypeCC && kUseTableLookupReadBarrier) {
+diff --git a/art/runtime/gc/space/space.cc b/art/runtime/gc/space/space.cc
+index e7961eb2..32989b2c 100644
+--- a/art/runtime/gc/space/space.cc
++++ b/art/runtime/gc/space/space.cc
+@@ -79,12 +79,13 @@ ContinuousMemMapAllocSpace* Space::AsContinuousMemMapAllocSpace() {
+ DiscontinuousSpace::DiscontinuousSpace(const std::string& name,
+                                        GcRetentionPolicy gc_retention_policy) :
+     Space(name, gc_retention_policy) {
+-  // TODO: Fix this if we ever support objects not in the low 32 bit.
++  // Covers the whole 32-bit reference window (which starts at kHeapReferenceBase).
+   const size_t capacity = static_cast<size_t>(std::numeric_limits<uint32_t>::max());
+-  live_bitmap_.reset(accounting::LargeObjectBitmap::Create("large live objects", nullptr,
++  uint8_t* const window_begin = reinterpret_cast<uint8_t*>(kHeapReferenceBase);
++  live_bitmap_.reset(accounting::LargeObjectBitmap::Create("large live objects", window_begin,
+                                                            capacity));
+   CHECK(live_bitmap_.get() != nullptr);
+-  mark_bitmap_.reset(accounting::LargeObjectBitmap::Create("large marked objects", nullptr,
++  mark_bitmap_.reset(accounting::LargeObjectBitmap::Create("large marked objects", window_begin,
+                                                            capacity));
+   CHECK(mark_bitmap_.get() != nullptr);
+ }
+diff --git a/art/runtime/interpreter/interpreter.cc b/art/runtime/interpreter/interpreter.cc
+index db116f5a..a3e868c6 100644
+--- a/art/runtime/interpreter/interpreter.cc
++++ b/art/runtime/interpreter/interpreter.cc
+@@ -42,7 +42,7 @@ namespace interpreter {
+ 
+ ALWAYS_INLINE static ObjPtr<mirror::Object> ObjArg(uint32_t arg)
+     REQUIRES_SHARED(Locks::mutator_lock_) {
+-  return reinterpret_cast<mirror::Object*>(arg);
++  return reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(arg));
+ }
+ 
+ static void InterpreterJni(Thread* self,
+diff --git a/art/runtime/interpreter/interpreter_common.cc b/art/runtime/interpreter/interpreter_common.cc
+index 5b73f7c9..05f2c95f 100644
+--- a/art/runtime/interpreter/interpreter_common.cc
++++ b/art/runtime/interpreter/interpreter_common.cc
+@@ -637,10 +637,10 @@ void SetStringInitValueToAllAliases(ShadowFrame* shadow_frame,
+   for (uint32_t i = 0, e = shadow_frame->NumberOfVRegs(); i < e; ++i) {
+     if (shadow_frame->GetVRegReference(i) == existing) {
+       DCHECK_EQ(shadow_frame->GetVRegReference(i),
+-                reinterpret_cast32<mirror::Object*>(shadow_frame->GetVReg(i)));
++                reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(shadow_frame->GetVReg(i))));
+       shadow_frame->SetVRegReference(i, result.GetL());
+       DCHECK_EQ(shadow_frame->GetVRegReference(i),
+-                reinterpret_cast32<mirror::Object*>(shadow_frame->GetVReg(i)));
++                reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(shadow_frame->GetVReg(i))));
+     }
+   }
+ }
+diff --git a/art/runtime/interpreter/unstarted_runtime.cc b/art/runtime/interpreter/unstarted_runtime.cc
+index 9b905eea..4e936167 100644
+--- a/art/runtime/interpreter/unstarted_runtime.cc
++++ b/art/runtime/interpreter/unstarted_runtime.cc
+@@ -1710,7 +1710,7 @@ void UnstartedRuntime::UnstartedJNIVMRuntimeNewUnpaddedArray(
+     JValue* result) {
+   int32_t length = args[1];
+   DCHECK_GE(length, 0);
+-  ObjPtr<mirror::Object> element_class = reinterpret_cast32<mirror::Object*>(args[0])->AsClass();
++  ObjPtr<mirror::Object> element_class = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(args[0]))->AsClass();
+   if (element_class == nullptr) {
+     AbortTransactionOrFail(self, "VMRuntime.newUnpaddedArray with null element_class.");
+     return;
+@@ -1813,7 +1813,7 @@ void UnstartedRuntime::UnstartedJNIStringCompareTo(Thread* self,
+                                                    mirror::Object* receiver,
+                                                    uint32_t* args,
+                                                    JValue* result) {
+-  ObjPtr<mirror::Object> rhs = reinterpret_cast32<mirror::Object*>(args[0]);
++  ObjPtr<mirror::Object> rhs = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(args[0]));
+   if (rhs == nullptr) {
+     AbortTransactionOrFail(self, "String.compareTo with null object.");
+     return;
+@@ -1831,8 +1831,8 @@ void UnstartedRuntime::UnstartedJNIArrayCreateMultiArray(
+     Thread* self, ArtMethod* method ATTRIBUTE_UNUSED, mirror::Object* receiver ATTRIBUTE_UNUSED,
+     uint32_t* args, JValue* result) {
+   StackHandleScope<2> hs(self);
+-  auto h_class(hs.NewHandle(reinterpret_cast<mirror::Class*>(args[0])->AsClass()));
+-  auto h_dimensions(hs.NewHandle(reinterpret_cast<mirror::IntArray*>(args[1])->AsIntArray()));
++  auto h_class(hs.NewHandle(reinterpret_cast<mirror::Class*>(HeapReferenceToAddress(args[0]))->AsClass()));
++  auto h_dimensions(hs.NewHandle(reinterpret_cast<mirror::IntArray*>(HeapReferenceToAddress(args[1]))->AsIntArray()));
+   result->SetL(mirror::Array::CreateMultiArray(self, h_class, h_dimensions));
+ }
+ 
+@@ -1844,7 +1844,7 @@ void UnstartedRuntime::UnstartedJNIArrayCreateObjectArray(
+     ThrowNegativeArraySizeException(length);
+     return;
+   }
+-  ObjPtr<mirror::Class> element_class = reinterpret_cast<mirror::Class*>(args[0])->AsClass();
++  ObjPtr<mirror::Class> element_class = reinterpret_cast<mirror::Class*>(HeapReferenceToAddress(args[0]))->AsClass();
+   Runtime* runtime = Runtime::Current();
+   ClassLinker* class_linker = runtime->GetClassLinker();
+   ObjPtr<mirror::Class> array_class = class_linker->FindArrayClass(self, element_class);
+@@ -1881,7 +1881,7 @@ void UnstartedRuntime::UnstartedJNIUnsafeCompareAndSwapInt(
+     mirror::Object* receiver ATTRIBUTE_UNUSED,
+     uint32_t* args,
+     JValue* result) {
+-  ObjPtr<mirror::Object> obj = reinterpret_cast32<mirror::Object*>(args[0]);
++  ObjPtr<mirror::Object> obj = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(args[0]));
+   if (obj == nullptr) {
+     AbortTransactionOrFail(self, "Unsafe.compareAndSwapInt with null object.");
+     return;
+@@ -1911,7 +1911,7 @@ void UnstartedRuntime::UnstartedJNIUnsafeGetIntVolatile(Thread* self,
+                                                         mirror::Object* receiver ATTRIBUTE_UNUSED,
+                                                         uint32_t* args,
+                                                         JValue* result) {
+-  ObjPtr<mirror::Object> obj = reinterpret_cast32<mirror::Object*>(args[0]);
++  ObjPtr<mirror::Object> obj = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(args[0]));
+   if (obj == nullptr) {
+     AbortTransactionOrFail(self, "Unsafe.compareAndSwapIntVolatile with null object.");
+     return;
+@@ -1926,13 +1926,13 @@ void UnstartedRuntime::UnstartedJNIUnsafePutObject(Thread* self,
+                                                    mirror::Object* receiver ATTRIBUTE_UNUSED,
+                                                    uint32_t* args,
+                                                    JValue* result ATTRIBUTE_UNUSED) {
+-  ObjPtr<mirror::Object> obj = reinterpret_cast32<mirror::Object*>(args[0]);
++  ObjPtr<mirror::Object> obj = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(args[0]));
+   if (obj == nullptr) {
+     AbortTransactionOrFail(self, "Unsafe.putObject with null object.");
+     return;
+   }
+   jlong offset = (static_cast<uint64_t>(args[2]) << 32) | args[1];
+-  ObjPtr<mirror::Object> newValue = reinterpret_cast32<mirror::Object*>(args[3]);
++  ObjPtr<mirror::Object> newValue = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(args[3]));
+   if (Runtime::Current()->IsActiveTransaction()) {
+     obj->SetFieldObject<true>(MemberOffset(offset), newValue);
+   } else {
+@@ -1946,7 +1946,7 @@ void UnstartedRuntime::UnstartedJNIUnsafeGetArrayBaseOffsetForComponentType(
+     mirror::Object* receiver ATTRIBUTE_UNUSED,
+     uint32_t* args,
+     JValue* result) {
+-  ObjPtr<mirror::Object> component = reinterpret_cast32<mirror::Object*>(args[0]);
++  ObjPtr<mirror::Object> component = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(args[0]));
+   if (component == nullptr) {
+     AbortTransactionOrFail(self, "Unsafe.getArrayBaseOffsetForComponentType with null component.");
+     return;
+@@ -1961,7 +1961,7 @@ void UnstartedRuntime::UnstartedJNIUnsafeGetArrayIndexScaleForComponentType(
+     mirror::Object* receiver ATTRIBUTE_UNUSED,
+     uint32_t* args,
+     JValue* result) {
+-  ObjPtr<mirror::Object> component = reinterpret_cast32<mirror::Object*>(args[0]);
++  ObjPtr<mirror::Object> component = reinterpret_cast<mirror::Object*>(HeapReferenceToAddress(args[0]));
+   if (component == nullptr) {
+     AbortTransactionOrFail(self, "Unsafe.getArrayIndexScaleForComponentType with null component.");
+     return;
+diff --git a/art/runtime/jni/jni_internal.cc b/art/runtime/jni/jni_internal.cc
+index 0a82aac9..983e96bc 100644
+--- a/art/runtime/jni/jni_internal.cc
++++ b/art/runtime/jni/jni_internal.cc
+@@ -23,7 +23,12 @@
+ #include <optional>
+ #include <utility>
+ 
++#if defined(__APPLE__)
++#include <mach-o/dyld.h>
++#include <mach-o/loader.h>
++#else
+ #include <link.h>
++#endif
+ 
+ #include "art_field-inl.h"
+ #include "art_method-inl.h"
+@@ -250,7 +255,11 @@ class CodeRangeCache final {
+     libopenjdk_loaded_ = false;
+ 
+     // Iterate over ELF headers populating table_builder with executable ranges.
++#if defined(__APPLE__)
++    VisitMachOImages();
++#else
+     dl_iterate_phdr(VisitElfInfo, this);
++#endif
+     memory_type_table_ = builder_->Build();
+ 
+     // Check expected libraries loaded when iterating headers.
+@@ -276,6 +285,58 @@ class CodeRangeCache final {
+     return true;
+   }
+ 
++#if defined(__APPLE__)
++  // Darwin equivalent of dl_iterate_phdr: record each image's executable
++  // segments (slide + vmaddr) under the image's path.
++  void VisitMachOImages() NO_THREAD_SAFETY_ANALYSIS {
++    const uint32_t count = _dyld_image_count();
++    for (uint32_t i = 0; i < count; ++i) {
++      const struct mach_header* header = _dyld_get_image_header(i);
++      const char* name = _dyld_get_image_name(i);
++      if (header == nullptr || name == nullptr || header->magic != MH_MAGIC_64) {
++        continue;
++      }
++      // System libraries in the dyld shared cache share segments with each other (their ranges
++      // overlap in the table); they are never the runtime or an APEX module, so skip them.
++      constexpr uint32_t kDylibInCache = 0x80000000;  // MH_DYLIB_IN_CACHE
++      if ((header->flags & kDylibInCache) != 0) {
++        continue;
++      }
++      const uintptr_t slide = static_cast<uintptr_t>(_dyld_get_image_vmaddr_slide(i));
++      const uint8_t* cmd = reinterpret_cast<const uint8_t*>(header) + sizeof(struct mach_header_64);
++      for (uint32_t c = 0; c < header->ncmds; ++c) {
++        const struct load_command* lc = reinterpret_cast<const struct load_command*>(cmd);
++        if (lc->cmd == LC_SEGMENT_64) {
++          const struct segment_command_64* seg = reinterpret_cast<const struct segment_command_64*>(lc);
++          if ((seg->initprot & VM_PROT_EXECUTE) != 0 && seg->vmsize != 0) {
++            uintptr_t start = slide + seg->vmaddr;
++            const uintptr_t limit = art::RoundUp(start + seg->vmsize, art::kPageSize);
++            art::MemoryTypeRange<SharedObjectKind> range{start, limit, GetKind(name, start, limit)};
++            if (!builder_->Add(range)) {
++              LOG(WARNING) << "Overlapping/invalid range found in Mach-O headers: " << range;
++            }
++          }
++        }
++        cmd += lc->cmdsize;
++      }
++      NoteLoadedLibrary(name);
++    }
++  }
++#endif
++
++  void NoteLoadedLibrary(std::string_view dlpi_name) {
++    if (!libjavacore_loaded_) {
++      libjavacore_loaded_ = art::EndsWith(dlpi_name, kLibjavacore);
++    }
++    if (!libnativehelper_loaded_) {
++      libnativehelper_loaded_ = art::EndsWith(dlpi_name, kLibnativehelper);
++    }
++    if (!libopenjdk_loaded_) {
++      libopenjdk_loaded_ = art::EndsWith(dlpi_name, kLibopenjdk);
++    }
++  }
++
++#if !defined(__APPLE__)
+   static int VisitElfInfo(struct dl_phdr_info *info, size_t size ATTRIBUTE_UNUSED, void *data)
+       NO_THREAD_SAFETY_ANALYSIS {
+     auto cache = reinterpret_cast<CodeRangeCache*>(data);
+@@ -296,19 +357,11 @@ class CodeRangeCache final {
+     }
+ 
+     // Update sanity check state.
+-    std::string_view dlpi_name{info->dlpi_name};
+-    if (!cache->libjavacore_loaded_) {
+-      cache->libjavacore_loaded_ = art::EndsWith(dlpi_name, kLibjavacore);
+-    }
+-    if (!cache->libnativehelper_loaded_) {
+-      cache->libnativehelper_loaded_ = art::EndsWith(dlpi_name, kLibnativehelper);
+-    }
+-    if (!cache->libopenjdk_loaded_) {
+-      cache->libopenjdk_loaded_ = art::EndsWith(dlpi_name, kLibopenjdk);
+-    }
++    cache->NoteLoadedLibrary(info->dlpi_name);
+ 
+     return 0;
+   }
++#endif
+ 
+   static SharedObjectKind GetKind(const char* so_name, uintptr_t start, uintptr_t limit) {
+     uintptr_t runtime_method = reinterpret_cast<uintptr_t>(art::GetJniNativeInterface);
+diff --git a/art/runtime/lock_word-inl.h b/art/runtime/lock_word-inl.h
+index 4a2a2934..385ec77b 100644
+--- a/art/runtime/lock_word-inl.h
++++ b/art/runtime/lock_word-inl.h
+@@ -43,7 +43,7 @@ inline Monitor* LockWord::FatLockMonitor() const {
+ 
+ inline size_t LockWord::ForwardingAddress() const {
+   DCHECK_EQ(GetState(), kForwardingAddress);
+-  return value_ << kForwardingAddressShift;
++  return kHeapReferenceBase | static_cast<uint32_t>(value_ << kForwardingAddressShift);
+ }
+ 
+ inline LockWord::LockWord() : value_(0) {
+diff --git a/art/runtime/lock_word.h b/art/runtime/lock_word.h
+index ac7890c1..8aabd8ce 100644
+--- a/art/runtime/lock_word.h
++++ b/art/runtime/lock_word.h
+@@ -148,7 +148,8 @@ class LockWord {
+ 
+   static LockWord FromForwardingAddress(size_t target) {
+     DCHECK_ALIGNED(target, (1 << kStateSize));
+-    return LockWord((target >> kForwardingAddressShift) | kStateForwardingAddressShifted);
++    return LockWord(((target - kHeapReferenceBase) >> kForwardingAddressShift) |
++                    kStateForwardingAddressShifted);
+   }
+ 
+   static LockWord FromHashCode(uint32_t hash_code, uint32_t gc_state) {
+diff --git a/art/runtime/mirror/object_reference.h b/art/runtime/mirror/object_reference.h
+index f01bcbd8..b8ae7b6d 100644
+--- a/art/runtime/mirror/object_reference.h
++++ b/art/runtime/mirror/object_reference.h
+@@ -43,8 +43,8 @@ class PtrCompression {
+ 
+   // Uncompress an encoded reference from its bit representation.
+   static MirrorType* Decompress(uint32_t ref) {
+-    uintptr_t as_bits = kPoisonReferences ? -ref : ref;
+-    return reinterpret_cast<MirrorType*>(as_bits);
++    uint32_t bits = kPoisonReferences ? -ref : ref;
++    return reinterpret_cast<MirrorType*>(HeapReferenceToAddress(bits));
+   }
+ 
+   // Convert an ObjPtr to a compressed reference.
+diff --git a/art/runtime/monitor_pool.h b/art/runtime/monitor_pool.h
+index 4521a22c..5fe30640 100644
+--- a/art/runtime/monitor_pool.h
++++ b/art/runtime/monitor_pool.h
+@@ -200,7 +200,8 @@ class MonitorPool {
+   // should be large enough that we don't run out. We run out of address bits if it's > 512.
+   // Currently we set it a bit smaller, to save half a page per process.  We make it tiny in
+   // debug builds to catch growth errors. The only value we really expect to tune.
+-  static constexpr size_t kInitialChunkStorage = kIsDebugBuild ? 1U : 256U;
++  // Scaled by 4 KiB / kPageSize so the id space stays the same with 16 KiB pages.
++  static constexpr size_t kInitialChunkStorage = kIsDebugBuild ? 1U : 256U * 4096U / kPageSize;
+   static_assert(IsPowerOfTwo(kInitialChunkStorage), "kInitialChunkStorage must be power of 2");
+   // The number of lists, each containing pointers to storage chunks.
+   static constexpr size_t kMaxChunkLists = 8;  //  Dictated by 3 bit index. Don't increase above 8.
+diff --git a/art/runtime/native_stack_dump.cc b/art/runtime/native_stack_dump.cc
+index 150fa782..f3f8b73a 100644
+--- a/art/runtime/native_stack_dump.cc
++++ b/art/runtime/native_stack_dump.cc
+@@ -16,6 +16,16 @@
+ 
+ #include "native_stack_dump.h"
+ 
++#if defined(__APPLE__)
++#include <cxxabi.h>
++#include <dlfcn.h>
++#include <execinfo.h>
++#include <string.h>
++
++#include "android-base/stringprintf.h"
++#include "base/utils.h"
++#endif
++
+ #include <memory>
+ #include <ostream>
+ 
+@@ -450,13 +460,38 @@ void DumpKernelStack(std::ostream& os, pid_t tid, const char* prefix, bool inclu
+ 
+ #elif defined(__APPLE__)
+ 
+-void DumpNativeStack(std::ostream& os ATTRIBUTE_UNUSED,
+-                     pid_t tid ATTRIBUTE_UNUSED,
++// Darwin: only the calling thread can be unwound (backtrace(3) walks the frame-pointer chain
++// of the current thread; through _sigtramp when called from a signal handler). Other threads
++// are skipped, as before this was implemented.
++void DumpNativeStack(std::ostream& os,
++                     pid_t tid,
+                      BacktraceMap* existing_map ATTRIBUTE_UNUSED,
+-                     const char* prefix ATTRIBUTE_UNUSED,
++                     const char* prefix,
+                      ArtMethod* current_method ATTRIBUTE_UNUSED,
+                      void* ucontext_ptr ATTRIBUTE_UNUSED,
+                      bool skip_frames ATTRIBUTE_UNUSED) {
++  if (tid != ::art::GetTid()) {
++    return;
++  }
++  void* frames[128];
++  const int count = backtrace(frames, 128);
++  for (int i = 0; i < count; ++i) {
++    Dl_info info;
++    os << prefix << android::base::StringPrintf("#%02d pc %p ", i, frames[i]);
++    if (dladdr(frames[i], &info) != 0) {
++      const char* image = info.dli_fname != nullptr ? strrchr(info.dli_fname, '/') : nullptr;
++      os << (image != nullptr ? image + 1 : (info.dli_fname != nullptr ? info.dli_fname : "?"));
++      if (info.dli_sname != nullptr) {
++        int status = 0;
++        char* demangled = abi::__cxa_demangle(info.dli_sname, nullptr, nullptr, &status);
++        os << " (" << (status == 0 && demangled != nullptr ? demangled : info.dli_sname) << "+"
++           << (reinterpret_cast<uintptr_t>(frames[i]) - reinterpret_cast<uintptr_t>(info.dli_saddr))
++           << ")";
++        free(demangled);
++      }
++    }
++    os << std::endl;
++  }
+ }
+ 
+ void DumpKernelStack(std::ostream& os ATTRIBUTE_UNUSED,
+diff --git a/art/runtime/oat_file_assistant.cc b/art/runtime/oat_file_assistant.cc
+index 8645ef12..31ac3d7a 100644
+--- a/art/runtime/oat_file_assistant.cc
++++ b/art/runtime/oat_file_assistant.cc
+@@ -207,7 +207,13 @@ bool OatFileAssistant::IsUpToDate() {
+ std::unique_ptr<OatFile> OatFileAssistant::GetBestOatFile() {
+   // framework-res.apk contains no dex files.
+   bool is_framework_res = dex_location_.compare(dex_location_.size() - (sizeof("framework-res.apk")-1), sizeof("framework-res.apk")-1, "framework-res.apk") == 0;
+-  if (!IsUpToDate() && !is_framework_res) {
++  // macOS: app compilation follows -X[no]image-dex2oat (off by default; there is no dex2oat).
++#if defined(__APPLE__)
++  const bool may_compile = Runtime::Current()->IsImageDex2OatEnabled();
++#else
++  const bool may_compile = true;
++#endif
++  if (may_compile && !IsUpToDate() && !is_framework_res) {
+     // Compile the dex file.
+     std::vector<std::string> arg_vector;
+ 
+diff --git a/art/runtime/parsed_options.cc b/art/runtime/parsed_options.cc
+index 1f893611..a1f1ac64 100644
+--- a/art/runtime/parsed_options.cc
++++ b/art/runtime/parsed_options.cc
+@@ -567,6 +567,14 @@ bool ParsedOptions::DoParse(const RuntimeOptions& options,
+     args.Set(M::UseJitCompilation, false);
+   }
+ 
++#if defined(__APPLE__)
++  // The macOS build is interpreter-only: no dex2oat, no libart-compiler, and no MAP_JIT code
++  // cache. So by default do not try to generate a boot image or compile app dex files
++  // (-Ximage-dex2oat turns both back on), and do not start the JIT (-Xusejit:true would).
++  args.SetIfMissing(M::ImageDex2Oat, false);
++  args.SetIfMissing(M::UseJitCompilation, false);
++#endif
++
+   // Set a default boot class path if we didn't get an explicit one via command line.
+   const char* env_bcp = getenv("BOOTCLASSPATH");
+   if (env_bcp != nullptr) {
+@@ -577,34 +585,43 @@ bool ParsedOptions::DoParse(const RuntimeOptions& options,
+   if(!args.Exists(M::BootClassPath)) {
+     Dl_info libart_so_dl_info;
+     // art_sigsegv_fault chosen arbitrarily, what matters is that it's a symbol exported by by libart.so
+-    dladdr(art_sigsegv_fault, &libart_so_dl_info);
++    dladdr(reinterpret_cast<const void*>(art_sigsegv_fault), &libart_so_dl_info);
+     // make sure we didn't get NULL
+     if(libart_so_dl_info.dli_fname) {
+       // it's simpler if we can modify the string, so strdup it
+-      char *path_to_jars = "/../java/dex/art/";
+-      char *libart_so_full_path = malloc(strlen(libart_so_dl_info.dli_fname) + strlen(path_to_jars) + 1); // overallocating but that's fine
++      const char *path_to_jars = "/../java/dex/art/";
++      char *libart_so_full_path = static_cast<char*>(malloc(strlen(libart_so_dl_info.dli_fname) + strlen(path_to_jars) + 1)); // overallocating but that's fine
+       strcpy(libart_so_full_path, libart_so_dl_info.dli_fname);
+       *strrchr(libart_so_full_path, '/') = '\0'; // now we should have something like /usr/lib64/art
+       strcat(libart_so_full_path, path_to_jars);
+       char *bootclasspath_prefix = realpath(libart_so_full_path, NULL);
++      if (bootclasspath_prefix == nullptr) {
++        // e.g. libart.so running from a build tree: there is no <libdir>/../java/dex/art.
++        fprintf(stderr, "bootclasspath wasn't provided on cmdline or by env, and %s does not "
++                        "exist; expect a failure when trying to run something\n",
++                        libart_so_full_path);
++        free(libart_so_full_path);
++      } else {
+       free(libart_so_full_path);
+-      std::string bootclasspath_final = (std::string)
+-                                        bootclasspath_prefix + "/core-oj-hostdex.jar"      + ':' +
+-                                        bootclasspath_prefix + "/apachehttp-hostdex.jar"   + ':' +
+-                                        bootclasspath_prefix + "/apache-xml-hostdex.jar"   + ':' +
+-                                        bootclasspath_prefix + "/bouncycastle-hostdex.jar" + ':' +
+-                                        bootclasspath_prefix + "/core-junit-hostdex.jar"   + ':' +
+-                                        bootclasspath_prefix + "/core-libart-hostdex.jar"  + ':' +
+-                                        bootclasspath_prefix + "/hamcrest-hostdex.jar"     + ':' +
+-                                        bootclasspath_prefix + "/junit-runner-hostdex.jar" + ':' +
+-                                        bootclasspath_prefix + "/okhttp-hostdex.jar"       + ':' +
+-                                        bootclasspath_prefix + "/wolfssljni-hostdex.jar";
++      // Only the jars that are installed: the macOS build ships core-oj and core-libart.
++      std::string bootclasspath_final;
++      for (const char* jar : {"core-oj-hostdex.jar", "apachehttp-hostdex.jar",
++                              "apache-xml-hostdex.jar", "bouncycastle-hostdex.jar",
++                              "core-junit-hostdex.jar", "core-libart-hostdex.jar",
++                              "hamcrest-hostdex.jar", "junit-runner-hostdex.jar",
++                              "okhttp-hostdex.jar", "wolfssljni-hostdex.jar"}) {
++        std::string path = std::string(bootclasspath_prefix) + "/" + jar;
++        if (access(path.c_str(), R_OK) == 0) {
++          bootclasspath_final += (bootclasspath_final.empty() ? "" : ":") + path;
++        }
++      }
+       free(bootclasspath_prefix);
+ 
+       if(args.Exists(M::BootClassPath_a))
+         bootclasspath_final = bootclasspath_final + ':' + *args.Get(M::BootClassPath_a);
+ 
+       args.SetIfMissing(M::BootClassPath, ParseStringList<':'>::Split(bootclasspath_final));
++      }
+     } else {
+       fprintf(stderr, "bootclasspath wasn't provided on cmdline, wasn't provided by env, and we failed "
+                       "to get the full path to libart.so in order to construct the default bootclasspath;\n"
+@@ -692,7 +709,7 @@ bool ParsedOptions::DoParse(const RuntimeOptions& options,
+     if(!android_root) {
+       Dl_info libart_so_dl_info;
+       // art_sigsegv_fault chosen arbitrarily, what matters is that it's a symbol exported by by libart.so
+-      dladdr(art_sigsegv_fault, &libart_so_dl_info);
++      dladdr(reinterpret_cast<const void*>(art_sigsegv_fault), &libart_so_dl_info);
+       // make sure we didn't get NULL
+       if(libart_so_dl_info.dli_fname) {
+         // it's simpler if we can modify the string, so strdup it
+diff --git a/art/runtime/runtime.cc b/art/runtime/runtime.cc
+index 1ea93dc1..e0243bbc 100644
+--- a/art/runtime/runtime.cc
++++ b/art/runtime/runtime.cc
+@@ -1156,7 +1156,14 @@ bool Runtime::Init(RuntimeArgumentMap&& runtime_options_in) {
+   //       is out-of-the-way enough that it should not collide with boot image mapping.
+   // Note: Don't request an error message. That will lead to a maps dump in the case of failure,
+   //       leading to logspam.
+-  {
++  // macOS arm64: the sentinel address is inside __PAGEZERO (the whole low 4 GiB), which
++  // already faults on every access and cannot be mapped, so there is nothing to reserve.
++#if defined(__APPLE__) && defined(__aarch64__)
++  constexpr bool kSentinelPageInPageZero = true;
++#else
++  constexpr bool kSentinelPageInPageZero = false;
++#endif
++  if (!kSentinelPageInPageZero) {
+     constexpr uintptr_t kSentinelAddr =
+         RoundDown(static_cast<uintptr_t>(Context::kBadGprBase), kPageSize);
+     protected_fault_page_ = MemMap::MapAnonymous("Sentinel fault page",
+@@ -1843,7 +1850,7 @@ void Runtime::InitNativeMethods() {
+       // if the above didn't work, try loading from the install path
+       Dl_info libart_so_dl_info;
+       // art_sigsegv_fault chosen arbitrarily, what matters is that it's a symbol exported by by libart.so
+-      dladdr(art_sigsegv_fault, &libart_so_dl_info);
++      dladdr(reinterpret_cast<const void*>(art_sigsegv_fault), &libart_so_dl_info);
+       // make sure we didn't get NULL
+       if(libart_so_dl_info.dli_fname) {
+         // it's simpler if we can modify the string, so strdup it
+@@ -1872,7 +1879,7 @@ void Runtime::InitNativeMethods() {
+       // if the above didn't work, try loading from the install path
+       Dl_info libart_so_dl_info;
+       // art_sigsegv_fault chosen arbitrarily, what matters is that it's a symbol exported by by libart.so
+-      dladdr(art_sigsegv_fault, &libart_so_dl_info);
++      dladdr(reinterpret_cast<const void*>(art_sigsegv_fault), &libart_so_dl_info);
+       // make sure we didn't get NULL
+       if(libart_so_dl_info.dli_fname) {
+         // it's simpler if we can modify the string, so strdup it
+diff --git a/art/runtime/runtime.h b/art/runtime/runtime.h
+index 5665edec..b50eb397 100644
+--- a/art/runtime/runtime.h
++++ b/art/runtime/runtime.h
+@@ -427,7 +427,7 @@ class Runtime {
+       REQUIRES_SHARED(Locks::mutator_lock_);
+ 
+   #define GetCalleeSaveMethodOffset(type) \
+-    OFFSETOF_MEMBER(art::Runtime, art::Runtime::callee_save_methods_[static_cast<size_t>(type)])
++    OFFSETOF_MEMBER(art::Runtime, callee_save_methods_[static_cast<size_t>(type)])
+ 
+   InstructionSet GetInstructionSet() const {
+     return instruction_set_;
+diff --git a/art/runtime/runtime_linux.cc b/art/runtime/runtime_linux.cc
+index cfa8ea63..7f914419 100644
+--- a/art/runtime/runtime_linux.cc
++++ b/art/runtime/runtime_linux.cc
+@@ -49,7 +49,7 @@ void HandleUnexpectedSignalLinux(int signal_number, siginfo_t* info, void* raw_c
+     while (true) {
+     }
+   }
+-#ifdef __linux__
++#if defined(__linux__) || defined(__APPLE__)
+   // Remove our signal handler for this signal...
+   struct sigaction action;
+   memset(&action, 0, sizeof(action));
+diff --git a/art/runtime/signal_catcher.cc b/art/runtime/signal_catcher.cc
+index 8da5feee..5058e64b 100644
+--- a/art/runtime/signal_catcher.cc
++++ b/art/runtime/signal_catcher.cc
+@@ -74,6 +74,23 @@ SignalCatcher::SignalCatcher()
+       thread_(nullptr) {
+   SetHaltFlag(false);
+ 
++#if defined(__APPLE__)
++  // Darwin discards a signal whose disposition is SIG_IGN even while it is blocked, so
++  // sigwait() never sees it. A non-interactive shell starts background jobs with SIGQUIT
++  // ignored, which made the shutdown SIGQUIT below vanish and DestroyJavaVM hang in
++  // pthread_join. Both signals are blocked in every thread (Runtime::BlockSignals), so the
++  // default action never runs; it only has to be something other than "ignore".
++  for (int signo : {SIGQUIT, SIGUSR1}) {
++    struct sigaction current;
++    if (sigaction(signo, nullptr, &current) == 0 && current.sa_handler == SIG_IGN) {
++      struct sigaction dfl = {};
++      dfl.sa_handler = SIG_DFL;
++      sigemptyset(&dfl.sa_mask);
++      sigaction(signo, &dfl, nullptr);
++    }
++  }
++#endif
++
+   // Create a raw pthread; its start routine will attach to the runtime.
+   CHECK_PTHREAD_CALL(pthread_create, (&pthread_, nullptr, &Run, this), "signal catcher thread");
+ 
+diff --git a/art/runtime/thread.cc b/art/runtime/thread.cc
+index b0b29bc6..6a760d06 100644
+--- a/art/runtime/thread.cc
++++ b/art/runtime/thread.cc
+@@ -22,6 +22,10 @@
+ #include <signal.h>
+ #include <sys/resource.h>
+ #include <sys/time.h>
++#if defined(__APPLE__)
++#include <os/clock.h>
++#include <os/os_sync_wait_on_address.h>
++#endif
+ 
+ #if __has_feature(hwaddress_sanitizer)
+ #include <sanitizer/hwasan_interface.h>
+@@ -383,6 +387,59 @@ void Thread::Park(bool is_absolute, int64_t time) {
+     // the fetch_add has consumed the permit. immediately return.
+     DCHECK_EQ(old_state, kPermitAvailable);
+   }
++#elif defined(__APPLE__)
++  // Same protocol as the futex version, on Darwin's wait-on-address primitive
++  // (os_sync_wait_on_address, macOS 14.4+): park_state_ is 0 (no permit),
++  // 1 (permit available) or 2 (no permit, waiter waiting).
++  int old_state = tls32_.park_state_.fetch_add(1, std::memory_order_relaxed);
++  if (old_state == kNoPermit) {
++    Runtime::Current()->GetRuntimeCallbacks()->ThreadParkStart(is_absolute, time);
++    bool timed_out = false;
++    void* addr = const_cast<int32_t*>(tls32_.park_state_.Address());
++    int result = 0;
++    if (!is_absolute && time == 0) {
++      ScopedThreadSuspension sts(this, ThreadState::kWaiting);
++      DCHECK_EQ(NumberOfHeldMutexes(), 0u);
++      result = os_sync_wait_on_address(addr, kNoPermitWaiterWaiting, sizeof(int32_t),
++                                       OS_SYNC_WAIT_ON_ADDRESS_NONE);
++    } else if (time > 0) {
++      ScopedThreadSuspension sts(this, ThreadState::kTimedWaiting);
++      DCHECK_EQ(NumberOfHeldMutexes(), 0u);
++      int64_t timeout_ns = time;  // Relative parks are in nanoseconds.
++      if (is_absolute) {
++        // Absolute parks are a wall-clock deadline in milliseconds.
++        timespec now;
++        clock_gettime(CLOCK_REALTIME, &now);
++        timeout_ns = time * INT64_C(1000000) -
++                     (static_cast<int64_t>(now.tv_sec) * INT64_C(1000000000) + now.tv_nsec);
++      }
++      if (timeout_ns <= 0) {
++        timed_out = true;
++      } else {
++        result = os_sync_wait_on_address_with_timeout(addr, kNoPermitWaiterWaiting,
++                                                      sizeof(int32_t),
++                                                      OS_SYNC_WAIT_ON_ADDRESS_NONE,
++                                                      OS_CLOCK_MACH_ABSOLUTE_TIME,
++                                                      static_cast<uint64_t>(timeout_ns));
++      }
++    }
++    if (result == -1) {
++      switch (errno) {
++        case ETIMEDOUT:
++          timed_out = true;
++          FALLTHROUGH_INTENDED;
++        case EINTR:
++        case EFAULT: break;  // park() is allowed to spuriously return
++        default: PLOG(FATAL) << "Failed to park";
++      }
++    }
++    // Mark as no longer waiting, and consume permit if there is one.
++    tls32_.park_state_.store(kNoPermit, std::memory_order_relaxed);
++    Runtime::Current()->GetRuntimeCallbacks()->ThreadParkFinished(timed_out);
++  } else {
++    // the fetch_add has consumed the permit. immediately return.
++    DCHECK_EQ(old_state, kPermitAvailable);
++  }
+ #else
+   #pragma clang diagnostic push
+   #pragma clang diagnostic warning "-W#warnings"
+@@ -410,6 +467,18 @@ void Thread::Unpark() {
+       PLOG(FATAL) << "Failed to unpark";
+     }
+   }
++#elif defined(__APPLE__)
++  if (tls32_.park_state_.exchange(kPermitAvailable, std::memory_order_relaxed)
++      == kNoPermitWaiterWaiting) {
++    void* addr = const_cast<int32_t*>(tls32_.park_state_.Address());
++    int result = os_sync_wake_by_address_any(addr, sizeof(int32_t),
++                                             OS_SYNC_WAKE_BY_ADDRESS_NONE);
++    // ENOENT: the parker set state 2 but has not reached the wait yet; it will
++    // see the permit (value no longer 2) and return immediately.
++    if (result == -1 && errno != ENOENT) {
++      PLOG(FATAL) << "Failed to unpark";
++    }
++  }
+ #else
+   UNIMPLEMENTED(WARNING);
+ #endif
+diff --git a/art/runtime/ti/agent.cc b/art/runtime/ti/agent.cc
+index d66f2c26..02b96509 100644
+--- a/art/runtime/ti/agent.cc
++++ b/art/runtime/ti/agent.cc
+@@ -120,7 +120,7 @@ std::unique_ptr<Agent> AgentSpec::DoDlOpen(JNIEnv* env,
+   bool needs_native_bridge = false;
+   void *dlopen_handle = bionic_dlopen(name_.c_str(), RTLD_NOW);
+   if (dlopen_handle == nullptr) {
+-    char* bionic_dlerror_msg = bionic_dlerror();
++    const char* bionic_dlerror_msg = bionic_dlerror();
+     *error_msg = StringPrintf("Unable to bionic_dlopen %s: %s",
+                               name_.c_str(),
+                               bionic_dlerror_msg);
+diff --git a/art/sigchainlib/sigchain.h b/art/sigchainlib/sigchain.h
+index fcb47c2f..ed0d2c27 100644
+--- a/art/sigchainlib/sigchain.h
++++ b/art/sigchainlib/sigchain.h
+@@ -34,6 +34,10 @@ struct SigchainAction {
+ extern "C" void AddSpecialSignalHandlerFn(int signal, SigchainAction* sa);
+ extern "C" void RemoveSpecialSignalHandlerFn(int signal, bool (*fn)(int, siginfo_t*, void*));
+ 
++#if defined(__APPLE__)
++typedef sig_t sighandler_t;
++#endif
++
+ extern "C" void EnsureFrontOfChain(int signal);
+ 
+ extern "C" int sigchain_sigaction(int signal, const struct sigaction* new_action, struct sigaction* old_action);
