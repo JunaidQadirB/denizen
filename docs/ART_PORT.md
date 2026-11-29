@@ -140,9 +140,38 @@ values. Before the fix `sumInts(1..10)` returned 36 instead of 55.
 - The signal catcher resets SIGQUIT/SIGUSR1 from `SIG_IGN`: Darwin drops ignored signals even when blocked, so a VM started from a non-interactive shell hung forever in `DestroyJavaVM`.
 - Fatal signals re-raise after the dump (crash reports work); native stack dumps work for the current thread (`backtrace(3)` + `dladdr`).
 - `dl_iterate_phdr` replaced by a dyld image walk; `execvpe` by `execvp` with a swapped environment; arm64 fault handler reads `mcontext` `__ss`/`__es`; thread and process CPU clocks enabled.
-- Defaults on macOS: no JIT (`-Xusejit:true` would need `MAP_JIT`), no boot image or app dex2oat (`-Ximage-dex2oat` turns both back on).
+- Defaults on macOS: no JIT (`-Xusejit:true` would need `MAP_JIT`); the runtime does not run dex2oat itself (the boot image and app odex files are made at build and install time, see below); the boot image is not relocated.
 - Default boot class path: only jars that exist; no crash when libart runs from a build tree.
 - libjavacore's `JNI_OnUnload` no longer aborts when ART unloads it after the last thread detached.
+
+**dex2oat, boot image and odex (J4).** `art/CMakeLists.txt` also builds
+dex2oat, libart-compiler (arm64 backend only), libart-dexlayout, VIXL
+(android12-release, A64, no simulator; `build-macos.sh` fetches it at a
+pinned commit) and libelffile. For how lane J uses them, see
+[LANE_J.md](LANE_J.md#j4-install-time-work-boot-image-ahead-of-time-verify).
+Patch changes:
+- **Image header addresses are window references.** The image writer stores
+  32-bit references. `ImageHeader`'s begin/end getters, `GetImageRoots`,
+  `GetImageMethod` (its methods are stored as 32-bit values) and
+  `ReserveBootImageMemory` add `kHeapReferenceBase`. Lock-word forwarding
+  addresses in `image_writer.cc` are bin offsets, so the base is subtracted
+  from them.
+- **No relocation in the window.** `kDefaultMustRelocate` is
+  `kHeapReferenceBase == 0`. The image is built for `--base=0x200070000000`
+  and mapped there unchanged.
+- **Oat files load with ART's own ELF loader.** `kUseDlopen` is false on Apple,
+  because dyld cannot load ELF. Darwin refuses `PROT_EXEC` on a file mapping
+  that is not code-signed (EPERM). So `ElfFileImpl::Load` maps an executable
+  segment as anonymous read-write memory, reads the segment into it, and
+  mprotects it to the segment's protection. No `MAP_JIT` is needed in a
+  process that is not hardened.
+- **JNI stubs off for quicken** when `kHeapReferenceBase != 0`, because
+  compiled code assumes references are addresses below 4 GiB. Full AOT
+  needs window-aware codegen first.
+- **dex2oat on Darwin:** the watchdog's condition variable is initialised;
+  `dladdr` gets a cast; `dex_ir.h` gets a const fix; SHA-1 comes from
+  CommonCrypto (`shims/include/openssl/sha.h`). The crash dump prints arm64
+  registers from the Darwin `ucontext`.
 
 **libcore natives.** A Darwin section in `Portability.h` (byte swap, `*64`
 aliases, `sendfile` emulation, xattr/`mincore` signatures, `posix_fallocate`,
@@ -159,9 +188,9 @@ libart; the seam for a future ELF loader), `backtrace_stub.cc`,
 
 ## Stubbed or not built
 
-- **JIT, dex2oat, libart-compiler**: not built. Execution is the C++ switch interpreter.
+- **JIT**: not built. dex2oat and libart-compiler are built since J4 but compile no machine code (`quicken`: verified, quickened dex). Execution is the C++ switch interpreter.
 - **mterp** (the arm64 assembly interpreter): not ported; `mterp_stub_darwin.S` traps if reached.
-- **Boot image**: none; every start initialises classes from dex.
+- **Boot image**: since J4, built by `lanej/build-j2.sh` for core-oj, core-libart and aom-framework (no compiled code). `dalvikvm64` from `art/build-macos.sh` alone still runs imageless.
 - **Jars**: only core-oj and core-libart. No Conscrypt/wolfSSL (TLS), Bouncy Castle, OkHttp, Apache HTTP/XML, JUnit.
 - **libbacktrace/libunwind, libcutils, adbd**: not built. libandroidfw (with the libutils pieces it needs) is built since J2; patch 0003 adds two calls to its C API, `ResXMLParser_getText` and `AssetManager_openNonAssetCookie` (J3: open a file in the APK a resource value came from).
 

@@ -1,3 +1,70 @@
+diff --git a/art/dex2oat/dex2oat.cc b/art/dex2oat/dex2oat.cc
+index 9e3beaf1..bffad8dd 100644
+--- a/art/dex2oat/dex2oat.cc
++++ b/art/dex2oat/dex2oat.cc
+@@ -611,6 +611,9 @@ class WatchDog {
+     CHECK_WATCH_DOG_PTHREAD_CALL(pthread_condattr_setclock, (&condattr, CLOCK_MONOTONIC), reason);
+     CHECK_WATCH_DOG_PTHREAD_CALL(pthread_cond_init, (&cond_, &condattr), reason);
+     CHECK_WATCH_DOG_PTHREAD_CALL(pthread_condattr_destroy, (&condattr), reason);
++#else
++    // Darwin has no pthread_condattr_setclock: a plain condition variable on CLOCK_REALTIME.
++    CHECK_WATCH_DOG_PTHREAD_CALL(pthread_cond_init, (&cond_, nullptr), reason);
+ #endif
+     CHECK_WATCH_DOG_PTHREAD_CALL(pthread_attr_init, (&attr_), reason);
+     CHECK_WATCH_DOG_PTHREAD_CALL(pthread_create, (&pthread_, &attr_, &CallBack, this), reason);
+@@ -920,7 +923,7 @@ class Dex2Oat final {
+       if(android_root_.empty()) {
+         Dl_info libart_so_dl_info;
+         // art_sigsegv_fault chosen arbitrarily, what matters is that it's a symbol exported by by libart.so
+-        dladdr(art_sigsegv_fault, &libart_so_dl_info);
++        dladdr(reinterpret_cast<const void*>(&art_sigsegv_fault), &libart_so_dl_info);
+         // make sure we didn't get NULL
+         if(libart_so_dl_info.dli_fname) {
+           // it's simpler if we can modify the string, so strdup it
+diff --git a/art/dex2oat/linker/image_writer.cc b/art/dex2oat/linker/image_writer.cc
+index 9626e212..f223b08d 100644
+--- a/art/dex2oat/linker/image_writer.cc
++++ b/art/dex2oat/linker/image_writer.cc
+@@ -948,7 +948,7 @@ size_t ImageWriter::GetImageOffset(mirror::Object* object) const {
+   DCHECK(object != nullptr);
+   DCHECK(IsImageOffsetAssigned(object));
+   LockWord lock_word = object->GetLockWord(false);
+-  size_t offset = lock_word.ForwardingAddress();
++  size_t offset = lock_word.ForwardingAddress() - kHeapReferenceBase;  // a bin offset, not a heap address
+   size_t oat_index = GetOatIndex(object);
+   const ImageInfo& image_info = GetImageInfo(oat_index);
+   DCHECK_LT(offset, image_info.image_end_);
+@@ -1237,7 +1237,7 @@ bool ImageWriter::IsImageBinSlotAssigned(mirror::Object* object) const {
+     return false;
+   } else if (kIsDebugBuild) {
+     LockWord lock_word = object->GetLockWord(false);
+-    size_t offset = lock_word.ForwardingAddress();
++    size_t offset = lock_word.ForwardingAddress() - kHeapReferenceBase;  // a bin offset, not a heap address
+     BinSlot bin_slot(offset);
+     size_t oat_index = GetOatIndex(object);
+     const ImageInfo& image_info = GetImageInfo(oat_index);
+@@ -1252,7 +1252,7 @@ ImageWriter::BinSlot ImageWriter::GetImageBinSlot(mirror::Object* object) const
+   DCHECK(IsImageBinSlotAssigned(object));
+ 
+   LockWord lock_word = object->GetLockWord(false);
+-  size_t offset = lock_word.ForwardingAddress();  // TODO: ForwardingAddress should be uint32_t
++  size_t offset = lock_word.ForwardingAddress() - kHeapReferenceBase;  // a bin offset, not a heap address  // TODO: ForwardingAddress should be uint32_t
+   DCHECK_LE(offset, std::numeric_limits<uint32_t>::max());
+ 
+   BinSlot bin_slot(static_cast<uint32_t>(offset));
+diff --git a/art/dexlayout/dex_ir.h b/art/dexlayout/dex_ir.h
+index de21722a..8e68eceb 100644
+--- a/art/dexlayout/dex_ir.h
++++ b/art/dexlayout/dex_ir.h
+@@ -197,7 +197,7 @@ template<class T> class Iterator : public std::iterator<std::random_access_itera
+   }
+ 
+   reference operator[](difference_type n) const {
+-    return (*vector_)[position_ + n];
++    return const_cast<reference>((*vector_)[position_ + n]);
+   }
+ 
+  private:
 diff --git a/art/libartbase/base/globals.h b/art/libartbase/base/globals.h
 index 97eae635..e4294b95 100644
 --- a/art/libartbase/base/globals.h
@@ -2165,6 +2232,23 @@ index d297fc42..a31d018f 100644
  #define ART_USE_FUTEXES 1
  #else
  #define ART_USE_FUTEXES 0
+diff --git a/art/runtime/compiler_filter.cc b/art/runtime/compiler_filter.cc
+index c0864901..86513f95 100644
+--- a/art/runtime/compiler_filter.cc
++++ b/art/runtime/compiler_filter.cc
+@@ -45,7 +45,11 @@ bool CompilerFilter::IsJniCompilationEnabled(Filter filter) {
+     case CompilerFilter::kExtract:
+     case CompilerFilter::kVerify: return false;
+ 
+-    case CompilerFilter::kQuicken:
++    // Compiled JNI stubs, like all compiled code, still assume references are low-4 GiB
++    // addresses. With the heap in a reference window (macOS), quicken leaves native methods to
++    // the generic JNI trampoline.
++    case CompilerFilter::kQuicken: return kHeapReferenceBase == 0;
++
+     case CompilerFilter::kSpaceProfile:
+     case CompilerFilter::kSpace:
+     case CompilerFilter::kSpeedProfile:
 diff --git a/art/runtime/debugger.cc b/art/runtime/debugger.cc
 index c5b111f8..580114c0 100644
 --- a/art/runtime/debugger.cc
@@ -2178,6 +2262,48 @@ index c5b111f8..580114c0 100644
        VLOG(jdwp) << "get " << tag << " object local " << vreg << " = " << o;
        if (!Runtime::Current()->GetHeap()->IsValidObjectAddress(o)) {
          LOG(FATAL) << StringPrintf("Found invalid object %#" PRIxPTR " in register v%u",
+diff --git a/art/runtime/elf_file.cc b/art/runtime/elf_file.cc
+index 12c33dea..b4afd621 100644
+--- a/art/runtime/elf_file.cc
++++ b/art/runtime/elf_file.cc
+@@ -1229,6 +1229,37 @@ bool ElfFileImpl<ElfTypes>::Load(File* file,
+                                 file->GetPath().c_str());
+       return false;
+     }
++#ifdef __APPLE__
++    // macOS on arm64 refuses executable file mappings of unsigned code (mmap fails with
++    // EPERM). Executable segments are read into anonymous memory instead, which may then be
++    // made read+execute (W^X: it is never writable and executable at once).
++    if (program_header->p_filesz != 0u && (prot & PROT_EXEC) != 0) {
++      MemMap segment = MemMap::MapAnonymous(file->GetPath().c_str(),
++                                            p_vaddr,
++                                            program_header->p_filesz,
++                                            PROT_READ | PROT_WRITE,
++                                            /* low_4gb= */ false,
++                                            /* reuse= */ true,
++                                            /* reservation= */ nullptr,
++                                            error_msg);
++      if (!segment.IsValid() || segment.Begin() != p_vaddr) {
++        *error_msg = StringPrintf("Failed to map executable ELF segment %d from %s: %s",
++                                  i, file->GetPath().c_str(), error_msg->c_str());
++        return false;
++      }
++      if (!file->PreadFully(segment.Begin(), program_header->p_filesz, program_header->p_offset)) {
++        *error_msg = StringPrintf("Failed to read executable ELF segment %d from %s",
++                                  i, file->GetPath().c_str());
++        return false;
++      }
++      if (!segment.Protect(prot)) {
++        *error_msg = StringPrintf("Failed to make ELF segment %d of %s executable",
++                                  i, file->GetPath().c_str());
++        return false;
++      }
++      segments_.push_back(std::move(segment));
++    } else
++#endif
+     if (program_header->p_filesz != 0u) {
+       MemMap segment =
+           MemMap::MapFileAtAddress(p_vaddr,
 diff --git a/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc b/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc
 index ecf6f670..e9c3560b 100644
 --- a/art/runtime/entrypoints/quick/quick_alloc_entrypoints.cc
@@ -2496,6 +2622,19 @@ index 7955ff92..d9996606 100644
    live_bitmap_->Clear();
    mark_bitmap_->Clear();
    SetEnd(Begin() + starting_size_);
+diff --git a/art/runtime/gc/space/image_space.cc b/art/runtime/gc/space/image_space.cc
+index 49678373..99bda579 100644
+--- a/art/runtime/gc/space/image_space.cc
++++ b/art/runtime/gc/space/image_space.cc
+@@ -1875,7 +1875,7 @@ class ImageSpace::BootImageLoader {
+     uint32_t addr = relocate_ ? ART_BASE_ADDRESS + ChooseRelocationOffsetDelta() : image_start;
+     *image_reservation =
+         MemMap::MapAnonymous("Boot image reservation",
+-                             reinterpret_cast32<uint8_t*>(addr),
++                             reinterpret_cast<uint8_t*>(HeapReferenceToAddress(addr)),
+                              total_size,
+                              PROT_NONE,
+                              /*low_4gb=*/ true,
 diff --git a/art/runtime/gc/space/large_object_space.cc b/art/runtime/gc/space/large_object_space.cc
 index 2c18888c..9f949210 100644
 --- a/art/runtime/gc/space/large_object_space.cc
@@ -2580,6 +2719,77 @@ index e7961eb2..32989b2c 100644
                                                             capacity));
    CHECK(mark_bitmap_.get() != nullptr);
  }
+diff --git a/art/runtime/image-inl.h b/art/runtime/image-inl.h
+index 0404e99b..594ad446 100644
+--- a/art/runtime/image-inl.h
++++ b/art/runtime/image-inl.h
+@@ -41,7 +41,7 @@ inline ObjPtr<mirror::ObjectArray<mirror::Object>> ImageHeader::GetImageRoots()
+   // rather than image_roots_ because it won't move (asserted below)
+   // and it's a const member.
+   mirror::ObjectArray<mirror::Object>* image_roots =
+-      reinterpret_cast<mirror::ObjectArray<mirror::Object>*>(image_roots_);
++      reinterpret_cast<mirror::ObjectArray<mirror::Object>*>(HeapReferenceToAddress(image_roots_));
+   mirror::ObjectArray<mirror::Object>* result =
+       ReadBarrier::BarrierForRoot<mirror::ObjectArray<mirror::Object>, kReadBarrierOption>(
+           &image_roots);
+diff --git a/art/runtime/image.cc b/art/runtime/image.cc
+index b6bb0b15..74803526 100644
+--- a/art/runtime/image.cc
++++ b/art/runtime/image.cc
+@@ -126,7 +126,10 @@ const char* ImageHeader::GetMagic() const {
+ 
+ ArtMethod* ImageHeader::GetImageMethod(ImageMethod index) const {
+   CHECK_LT(static_cast<size_t>(index), kImageMethodsCount);
+-  return reinterpret_cast<ArtMethod*>(image_methods_[index]);
++  // The image writer stores these as 32-bit image addresses: put the reference window back.
++  uint64_t method = image_methods_[index];
++  return reinterpret_cast<ArtMethod*>(method > UINT32_MAX ? method
++                                                          : HeapReferenceToAddress(static_cast<uint32_t>(method)));
+ }
+ 
+ std::ostream& operator<<(std::ostream& os, const ImageSection& section) {
+diff --git a/art/runtime/image.h b/art/runtime/image.h
+index 88bba13e..9804515e 100644
+--- a/art/runtime/image.h
++++ b/art/runtime/image.h
+@@ -151,7 +151,8 @@ class PACKED(8) ImageHeader {
+   }
+ 
+   uint8_t* GetImageBegin() const {
+-    return reinterpret_cast<uint8_t*>(image_begin_);
++    // Stored as the low 32 bits; the heap and its images live in the reference window.
++    return reinterpret_cast<uint8_t*>(HeapReferenceToAddress(image_begin_));
+   }
+ 
+   size_t GetImageSize() const {
+@@ -177,19 +178,23 @@ class PACKED(8) ImageHeader {
+   // The location that the oat file was expected to be when the image was created. The actual
+   // oat file may be at a different location for application images.
+   uint8_t* GetOatFileBegin() const {
+-    return reinterpret_cast<uint8_t*>(oat_file_begin_);
++    // Stored as the low 32 bits; the heap and its images live in the reference window.
++    return reinterpret_cast<uint8_t*>(HeapReferenceToAddress(oat_file_begin_));
+   }
+ 
+   uint8_t* GetOatDataBegin() const {
+-    return reinterpret_cast<uint8_t*>(oat_data_begin_);
++    // Stored as the low 32 bits; the heap and its images live in the reference window.
++    return reinterpret_cast<uint8_t*>(HeapReferenceToAddress(oat_data_begin_));
+   }
+ 
+   uint8_t* GetOatDataEnd() const {
+-    return reinterpret_cast<uint8_t*>(oat_data_end_);
++    // Stored as the low 32 bits; the heap and its images live in the reference window.
++    return reinterpret_cast<uint8_t*>(HeapReferenceToAddress(oat_data_end_));
+   }
+ 
+   uint8_t* GetOatFileEnd() const {
+-    return reinterpret_cast<uint8_t*>(oat_file_end_);
++    // Stored as the low 32 bits; the heap and its images live in the reference window.
++    return reinterpret_cast<uint8_t*>(HeapReferenceToAddress(oat_file_end_));
+   }
+ 
+   PointerSize GetPointerSize() const;
 diff --git a/art/runtime/indirect_reference_table.cc b/art/runtime/indirect_reference_table.cc
 index 361dccbd..a4b5489c 100644
 --- a/art/runtime/indirect_reference_table.cc
@@ -2996,6 +3206,34 @@ index 150fa782..f3f8b73a 100644
  }
  
  void DumpKernelStack(std::ostream& os ATTRIBUTE_UNUSED,
+diff --git a/art/runtime/oat_file.cc b/art/runtime/oat_file.cc
+index 05015e37..20166544 100644
+--- a/art/runtime/oat_file.cc
++++ b/art/runtime/oat_file.cc
+@@ -75,7 +75,12 @@ namespace art {
+ using android::base::StringPrintf;
+ 
+ // Whether OatFile::Open will try dlopen. Fallback is our own ELF loader.
++// Darwin cannot dlopen an ELF oat file: always use ART's own ELF loader there.
++#ifdef __APPLE__
++static constexpr bool kUseDlopen = false;
++#else
+ static constexpr bool kUseDlopen = true;
++#endif
+ 
+ // Whether OatFile::Open will try dlopen on the host. On the host we're not linking against
+ // bionic, so cannot take advantage of the support for changed semantics (loading the same soname
+@@ -962,9 +967,8 @@ std::unordered_set<void*> DlOpenOatFile::host_dlopen_handles_;
+ 
+ void DlOpenOatFile::PreLoad() {
+ #ifdef __APPLE__
++  // Load() refuses straight away on Darwin (kUseDlopen is false): nothing to count.
+   UNUSED(shared_objects_before_);
+-  LOG(FATAL) << "Should not reach here.";
+-  UNREACHABLE();
+ #else
+   // Count the entries in dl_iterate_phdr we get at this point in time.
+   struct dl_iterate_context {
 diff --git a/art/runtime/oat_file_assistant.cc b/art/runtime/oat_file_assistant.cc
 index 8645ef12..31ac3d7a 100644
 --- a/art/runtime/oat_file_assistant.cc
@@ -3016,17 +3254,18 @@ index 8645ef12..31ac3d7a 100644
      std::vector<std::string> arg_vector;
  
 diff --git a/art/runtime/parsed_options.cc b/art/runtime/parsed_options.cc
-index 1f893611..a1f1ac64 100644
+index 1f893611..d3f6b2c7 100644
 --- a/art/runtime/parsed_options.cc
 +++ b/art/runtime/parsed_options.cc
-@@ -567,6 +567,14 @@ bool ParsedOptions::DoParse(const RuntimeOptions& options,
+@@ -567,6 +567,15 @@ bool ParsedOptions::DoParse(const RuntimeOptions& options,
      args.Set(M::UseJitCompilation, false);
    }
  
 +#if defined(__APPLE__)
-+  // The macOS build is interpreter-only: no dex2oat, no libart-compiler, and no MAP_JIT code
-+  // cache. So by default do not try to generate a boot image or compile app dex files
-+  // (-Ximage-dex2oat turns both back on), and do not start the JIT (-Xusejit:true would).
++  // On macOS dex2oat runs at build and install time (the boot image, app odex files), never from
++  // the runtime: by default do not try to generate a boot image or compile app dex files
++  // (-Ximage-dex2oat turns both back on). There is no MAP_JIT code cache, so do not start the JIT
++  // (-Xusejit:true would).
 +  args.SetIfMissing(M::ImageDex2Oat, false);
 +  args.SetIfMissing(M::UseJitCompilation, false);
 +#endif
@@ -3034,7 +3273,7 @@ index 1f893611..a1f1ac64 100644
    // Set a default boot class path if we didn't get an explicit one via command line.
    const char* env_bcp = getenv("BOOTCLASSPATH");
    if (env_bcp != nullptr) {
-@@ -577,34 +585,43 @@ bool ParsedOptions::DoParse(const RuntimeOptions& options,
+@@ -577,34 +586,43 @@ bool ParsedOptions::DoParse(const RuntimeOptions& options,
    if(!args.Exists(M::BootClassPath)) {
      Dl_info libart_so_dl_info;
      // art_sigsegv_fault chosen arbitrarily, what matters is that it's a symbol exported by by libart.so
@@ -3092,7 +3331,7 @@ index 1f893611..a1f1ac64 100644
      } else {
        fprintf(stderr, "bootclasspath wasn't provided on cmdline, wasn't provided by env, and we failed "
                        "to get the full path to libart.so in order to construct the default bootclasspath;\n"
-@@ -692,7 +709,7 @@ bool ParsedOptions::DoParse(const RuntimeOptions& options,
+@@ -692,7 +710,7 @@ bool ParsedOptions::DoParse(const RuntimeOptions& options,
      if(!android_root) {
        Dl_info libart_so_dl_info;
        // art_sigsegv_fault chosen arbitrarily, what matters is that it's a symbol exported by by libart.so
@@ -3152,6 +3391,49 @@ index 5665edec..b50eb397 100644
  
    InstructionSet GetInstructionSet() const {
      return instruction_set_;
+diff --git a/art/runtime/runtime_common.cc b/art/runtime/runtime_common.cc
+index 5f47f6ff..ceed745c 100644
+--- a/art/runtime/runtime_common.cc
++++ b/art/runtime/runtime_common.cc
+@@ -282,6 +282,23 @@ void UContext::Dump(std::ostream& os) const {
+   DumpRegister64(os, "pstate", context.pstate);
+   DumpArmStatusRegister(os, context.pstate);
+   os << '\n';
++#elif defined(__APPLE__) && defined(__aarch64__)
++  for (size_t i = 0; i <= 28; ++i) {
++    std::string reg_name = "x" + std::to_string(i);
++    DumpRegister64(os, reg_name.c_str(), context->__ss.__x[i]);
++    if (i % 4 == 3) {
++      os << '\n';
++    }
++  }
++  DumpRegister64(os, "fp", context->__ss.__fp);
++  DumpRegister64(os, "lr", context->__ss.__lr);
++  os << '\n';
++  DumpRegister64(os, "sp", context->__ss.__sp);
++  DumpRegister64(os, "pc", context->__ss.__pc);
++  os << '\n';
++  DumpRegister64(os, "cpsr", context->__ss.__cpsr);
++  DumpArmStatusRegister(os, context->__ss.__cpsr);
++  os << '\n';
+ #else
+   // TODO: Add support for MIPS32 and MIPS64.
+   os << "Unknown architecture/word size/OS in ucontext dump";
+diff --git a/art/runtime/runtime_globals.h b/art/runtime/runtime_globals.h
+index 81d350b2..a5c36584 100644
+--- a/art/runtime/runtime_globals.h
++++ b/art/runtime/runtime_globals.h
+@@ -80,7 +80,9 @@ static constexpr TraceClockSource kDefaultTraceClockSource = TraceClockSource::k
+ static constexpr TraceClockSource kDefaultTraceClockSource = TraceClockSource::kWall;
+ #endif
+ 
+-static constexpr bool kDefaultMustRelocate = true;
++// With the heap in a reference window (macOS) the boot image is built for its place in the
++// window and mapped there: relocating would dirty every page, and is untested there.
++static constexpr bool kDefaultMustRelocate = kHeapReferenceBase == 0;
+ 
+ // Size of a heap reference.
+ static constexpr size_t kHeapReferenceSize = sizeof(uint32_t);
 diff --git a/art/runtime/runtime_linux.cc b/art/runtime/runtime_linux.cc
 index cfa8ea63..7f914419 100644
 --- a/art/runtime/runtime_linux.cc

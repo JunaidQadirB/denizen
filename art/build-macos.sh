@@ -6,7 +6,7 @@
 # Source: android_translation_layer's art_standalone (ART 10 + libcore), with
 # the patches in art/patches applied. Output layout (mirrors the Linux install):
 #
-#   <out>/bin/dalvikvm64
+#   <out>/bin/dalvikvm64, <out>/bin/dex2oat (boot image and ahead-of-time app compiles)
 #   <out>/lib/art/*.so              libart and the libraries it needs (Mach-O)
 #   <out>/lib/java/dex/art/*.jar    boot class path: core-oj, core-libart (dex)
 #
@@ -86,10 +86,23 @@ for patch in "$here"/patches/*.patch; do
   fi
 done
 
+# ------------------------------------------------------------------ vixl
+# dex2oat's arm64 backend assembles with VIXL. The compiler sources in
+# art_standalone use VIXL's 2020 register classes, first in android12-release.
+VIXL_SRC="$lane_root/vixl12"
+VIXL_COMMIT=04abb294be51e0a74716309c552dd95c7bc21a3a
+if [[ ! -f "$VIXL_SRC/src/aarch64/macro-assembler-aarch64.h" ]]; then
+  step "vixl: fetch android12-release"
+  git clone -q --depth 1 -b android12-release https://android.googlesource.com/platform/external/vixl "$VIXL_SRC" \
+    || die "could not fetch vixl"
+fi
+[[ "$(git -C "$VIXL_SRC" rev-parse HEAD)" == "$VIXL_COMMIT" ]] \
+  || die "$VIXL_SRC is not vixl $VIXL_COMMIT (android12-release)"
+
 # ------------------------------------------------------------------ native
 step "native: cmake + ninja ($BUILD_DIR)"
 mkdir -p "$BUILD_DIR"
-cmake -S "$here" -B "$BUILD_DIR" -G Ninja -DART_SRC="$ART_SRC" \
+cmake -S "$here" -B "$BUILD_DIR" -G Ninja -DART_SRC="$ART_SRC" -DVIXL_SRC="$VIXL_SRC" \
   -DHOMEBREW_PREFIX="$brew_prefix" > "$BUILD_DIR/cmake-configure.log" 2>&1 \
   || { cat "$BUILD_DIR/cmake-configure.log"; die "cmake configure failed"; }
 ninja -C "$BUILD_DIR"
@@ -171,7 +184,7 @@ dex_jar core-libart-hostdex "$jbuild/core-libart-classes.jar" "$jbuild/core-oj-c
 step "install -> $OUT_DIR"
 rm -rf "$OUT_DIR/bin" "$OUT_DIR/lib"
 mkdir -p "$OUT_DIR/bin" "$OUT_DIR/lib/art" "$OUT_DIR/lib/java/dex/art"
-cp -p "$BUILD_DIR/bin/dalvikvm64" "$OUT_DIR/bin/"
+cp -p "$BUILD_DIR/bin/dalvikvm64" "$BUILD_DIR/bin/dex2oat" "$OUT_DIR/bin/"
 ln -sf dalvikvm64 "$OUT_DIR/bin/dalvikvm"
 cp -p "$BUILD_DIR"/lib/art/*.so "$OUT_DIR/lib/art/"
 cp -p "$jbuild/core-oj-hostdex.jar" "$jbuild/core-libart-hostdex.jar" "$OUT_DIR/lib/java/dex/art/"

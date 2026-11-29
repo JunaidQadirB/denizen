@@ -418,3 +418,93 @@ target_include_directories(androidfw PRIVATE ${FW}/include ${FW}/include_pathuti
                            ${UT}/binder/include ${UT}/binder ${ART_SRC}/incfs/util/include)
 target_compile_definitions(androidfw PRIVATE INCFS_SUPPORT_DISABLED=1)
 target_link_libraries(androidfw PRIVATE ziparchive base log ZLIB::ZLIB)
+
+# ================================================================ the compiler (AOT and boot images)
+# dex2oat and libart-compiler with the arm64 backend only. The backend's
+# assembler is VIXL (AOSP external/vixl, android12-release), fetched next to
+# art_standalone by build-macos.sh.
+set(VIXL_SRC "${ART_SRC}/../vixl12" CACHE PATH "Path to AOSP external/vixl (android12-release)")
+if(NOT EXISTS "${VIXL_SRC}/src/aarch64/macro-assembler-aarch64.h")
+  message(FATAL_ERROR "VIXL_SRC=${VIXL_SRC} is not an external/vixl checkout (android12-release)")
+endif()
+
+# ---------------------------------------------------------------- libvixl (A64 assembler, no simulator)
+file(GLOB VIXL_SRCS ${VIXL_SRC}/src/*.cc ${VIXL_SRC}/src/aarch64/*.cc)
+list(FILTER VIXL_SRCS EXCLUDE REGEX "simulator|logic-aarch64")
+add_library(vixl STATIC ${VIXL_SRCS})
+target_include_directories(vixl PUBLIC ${VIXL_SRC}/src)
+target_compile_definitions(vixl PUBLIC VIXL_INCLUDE_TARGET_A64 VIXL_CODE_BUFFER_MALLOC
+                           VIXL_GENERATE_SIMULATOR_INSTRUCTIONS_VALUE=0)
+set_target_properties(vixl PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_STANDARD 17)
+
+# ---------------------------------------------------------------- libelffile
+add_library(elffile STATIC ${A}/libelffile/elf/xz_utils.cc
+  ${A}/libelffile/stream/buffered_output_stream.cc ${A}/libelffile/stream/file_output_stream.cc
+  ${A}/libelffile/stream/output_stream.cc ${A}/libelffile/stream/vector_output_stream.cc)
+art_lib(elffile)
+set_target_properties(elffile PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# ---------------------------------------------------------------- libart-compiler
+set(C ${A}/compiler)
+art_operator_out(COMPILER_OPS ${C} driver/compiler_options.h linker/linker_patch.h
+                 optimizing/locations.h optimizing/optimizing_compiler_stats.h)
+set(COMPILER_SRCS
+  compiled_method.cc debug/elf_debug_writer.cc dex/inline_method_analyser.cc dex/verified_method.cc
+  dex/verification_results.cc driver/compiled_method_storage.cc driver/compiler_options.cc
+  driver/dex_compilation_unit.cc jit/jit_compiler.cc jit/jit_logger.cc jni/quick/calling_convention.cc
+  jni/quick/jni_compiler.cc optimizing/block_builder.cc optimizing/bounds_check_elimination.cc
+  optimizing/builder.cc optimizing/cha_guard_optimization.cc optimizing/code_generator.cc
+  optimizing/code_generator_utils.cc optimizing/code_sinking.cc optimizing/constant_folding.cc
+  optimizing/constructor_fence_redundancy_elimination.cc optimizing/data_type.cc
+  optimizing/dead_code_elimination.cc optimizing/escape.cc optimizing/graph_checker.cc
+  optimizing/graph_visualizer.cc optimizing/gvn.cc optimizing/induction_var_analysis.cc
+  optimizing/induction_var_range.cc optimizing/inliner.cc optimizing/instruction_builder.cc
+  optimizing/instruction_simplifier.cc optimizing/intrinsic_objects.cc optimizing/intrinsics.cc
+  optimizing/licm.cc optimizing/linear_order.cc optimizing/load_store_analysis.cc
+  optimizing/load_store_elimination.cc optimizing/locations.cc optimizing/loop_analysis.cc
+  optimizing/loop_optimization.cc optimizing/nodes.cc optimizing/optimization.cc
+  optimizing/optimizing_compiler.cc optimizing/parallel_move_resolver.cc
+  optimizing/prepare_for_register_allocation.cc optimizing/reference_type_propagation.cc
+  optimizing/register_allocation_resolver.cc optimizing/register_allocator.cc
+  optimizing/register_allocator_graph_color.cc optimizing/register_allocator_linear_scan.cc
+  optimizing/select_generator.cc optimizing/scheduler.cc optimizing/sharpening.cc
+  optimizing/side_effects_analysis.cc optimizing/ssa_builder.cc optimizing/ssa_liveness_analysis.cc
+  optimizing/ssa_phi_elimination.cc optimizing/stack_map_stream.cc optimizing/superblock_cloner.cc
+  trampolines/trampoline_compiler.cc utils/assembler.cc utils/jni_macro_assembler.cc
+  utils/swap_space.cc compiler.cc
+  # arm64
+  jni/quick/arm64/calling_convention_arm64.cc optimizing/code_generator_arm64.cc
+  optimizing/code_generator_vector_arm64.cc optimizing/scheduler_arm64.cc
+  optimizing/instruction_simplifier_arm64.cc optimizing/intrinsics_arm64.cc
+  optimizing/instruction_simplifier_shared.cc optimizing/nodes_shared.cc
+  utils/arm64/assembler_arm64.cc utils/arm64/jni_macro_assembler_arm64.cc
+  utils/arm64/managed_register_arm64.cc)
+list(TRANSFORM COMPILER_SRCS PREPEND ${C}/)
+add_library(art-compiler SHARED ${COMPILER_SRCS} ${COMPILER_OPS})
+art_lib(art-compiler)
+add_dependencies(art-compiler asm_defines)
+target_include_directories(art-compiler PRIVATE ${C} ${A}/disassembler ${ART_SRC})
+target_link_libraries(art-compiler PRIVATE art artbase artpalette profile dexfile vixl elffile
+                      base log ziparchive ${LZMA_LIBRARY})
+
+# ---------------------------------------------------------------- libart-dexlayout
+set(DL ${A}/dexlayout)
+add_library(art-dexlayout SHARED ${DL}/compact_dex_writer.cc ${DL}/dexlayout.cc ${DL}/dex_ir.cc
+  ${DL}/dex_ir_builder.cc ${DL}/dex_verify.cc ${DL}/dex_visualize.cc ${DL}/dex_writer.cc)
+art_lib(art-dexlayout)
+target_link_libraries(art-dexlayout PRIVATE art artbase artpalette profile dexfile base log ziparchive)
+
+# ---------------------------------------------------------------- dex2oat
+set(D2 ${A}/dex2oat)
+art_operator_out(DEX2OAT_OPS ${D2} dex/dex_to_dex_compiler.h driver/compiler_driver.h linker/image_writer.h)
+add_executable(dex2oat ${D2}/dex2oat_options.cc ${D2}/dex2oat.cc
+  ${D2}/dex/dex_to_dex_compiler.cc ${D2}/dex/quick_compiler_callbacks.cc ${D2}/driver/compiler_driver.cc
+  ${D2}/linker/elf_writer.cc ${D2}/linker/elf_writer_quick.cc ${D2}/linker/image_writer.cc
+  ${D2}/linker/multi_oat_relative_patcher.cc ${D2}/linker/oat_writer.cc ${D2}/linker/relative_patcher.cc
+  ${D2}/linker/arm/relative_patcher_arm_base.cc ${D2}/linker/arm64/relative_patcher_arm64.cc ${DEX2OAT_OPS})
+art_lib(dex2oat)
+add_dependencies(dex2oat asm_defines)
+target_include_directories(dex2oat PRIVATE ${D2} ${D2}/include ${C} ${DL} ${ART_SRC})
+target_link_libraries(dex2oat PRIVATE art-compiler art-dexlayout art artbase artpalette profile dexfile
+                      elffile vixl sigchain base log ziparchive ZLIB::ZLIB ${LZ4_LIBRARY} ${LZMA_LIBRARY})
+set_target_properties(dex2oat PROPERTIES INSTALL_RPATH "@executable_path/../lib/art")
