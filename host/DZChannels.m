@@ -3,6 +3,7 @@
 #import "DZPermissions.h"
 #import "DZCameraX.h"
 #import "DZVideo.h"
+#import "DZLocalAuth.h"
 #import <Metal/Metal.h>
 #import "DZPlugin.h"
 #import "DZCamera.h"
@@ -17,6 +18,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   NSMutableDictionary* _prefs;
   NSMutableSet<NSString*>* _warned;
   DZCameraX* _cameraX;
+  DZLocalAuth* _localAuth;
   DZVideo* _video;
   NSMutableDictionary<NSString*, id<DZMethodPlugin>>* _plugins;
 }
@@ -113,6 +115,20 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   }
   if ([channel hasPrefix:@"dev.flutter.pigeon.image_picker_android.ImagePickerApi."]) {
     [self imagePicker:channel data:data handle:m->response_handle];
+    return;
+  }
+  static NSString* const kLocalAuth = @"dev.flutter.pigeon.local_auth_android.LocalAuthApi.";
+  if ([channel hasPrefix:kLocalAuth]) {
+    // authenticate answers after the Touch ID or password prompt, so it replies later.
+    if (!_localAuth) _localAuth = [DZLocalAuth new];
+    NSString* method = [[channel substringFromIndex:kLocalAuth.length] componentsSeparatedByString:@"."].firstObject;
+    id decoded = [DZStandardCodec decode:data];
+    const FlutterPlatformMessageResponseHandle* handle = m->response_handle;
+    [_localAuth handle:method
+                  args:[decoded isKindOfClass:[NSArray class]] ? decoded : @[]
+                 reply:^(NSData* out) {
+                   if (handle) FlutterEngineSendPlatformMessageResponse(self.engine, handle, out.bytes, out.length);
+                 }];
     return;
   }
   if ([channel hasPrefix:kPigeon]) {
@@ -279,9 +295,6 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
 #pragma mark - pigeon (Android plugins)
 
 static NSData* pigeonOK(id value) { return [DZStandardCodec encode:@[ value ?: [NSNull null] ]]; }
-static NSData* pigeonError(NSString* code, NSString* msg) {
-  return [DZStandardCodec encode:@[ code, msg ?: [NSNull null], [NSNull null] ]];
-}
 
 - (NSData*)pigeonReplyFor:(NSString*)channel data:(NSData*)data {
   return [self handlePigeon:channel data:data];
@@ -299,11 +312,6 @@ static NSData* pigeonError(NSString* code, NSString* msg) {
   if ([api isEqualToString:@"path_provider_android.PathProviderApi"]) return [self pathProvider:method];
   if ([api isEqualToString:@"shared_preferences_android.SharedPreferencesApi"]) return [self prefs:method args:args];
   if ([api isEqualToString:@"url_launcher_android.UrlLauncherApi"]) return [self urlLauncher:method args:args];
-  if ([api isEqualToString:@"local_auth_android.LocalAuthApi"]) {
-    if ([method isEqualToString:@"authenticate"]) return pigeonError(@"NotAvailable", @"No biometrics on this Mac host yet");
-    if ([method isEqualToString:@"getEnrolledBiometrics"]) return pigeonOK(@[]);
-    return pigeonOK(@NO);  // isDeviceSupported, deviceCanSupportBiometrics, stopAuthentication
-  }
   [self warnOnce:channel];
   return nil;
 }

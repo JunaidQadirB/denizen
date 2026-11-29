@@ -6,7 +6,6 @@ As of 2026-11-29 05:15 PKT. Ordered by value to you, then effort.
 
 | Gap | Effect today | Plan | Effort |
 |---|---|---|---|
-| `local_auth` | Note A Spend's app lock can't unlock (reports "no biometrics") | LAContext: Touch ID, with the Mac password as fallback; pigeon types already read (AuthResult tag 132) | 1 h |
 | `wakelock_plus` | Mac may sleep during video/reading | IOPMAssertion on toggle | 30 min |
 | Audio (`audioplayers`, `just_audio`) | No sound in apps that play audio files | AVPlayer per player id; events on their event channels | 2 h |
 | App-specific Java channels (e.g. Note A Spend `quick_capture`, `backup_folder`) | MissingPluginException; that feature is off | Needs lane J in general. For your own apps: a tiny per-app stand-in file (backup folder = NSOpenPanel dir) | 1 h per app |
@@ -41,7 +40,7 @@ As of 2026-11-29 05:15 PKT. Ordered by value to you, then effort.
 
 ## Recommended order
 
-1. P1 plugins tonight (local_auth, wakelock, audio).
-2. With you at noon: the unverified paths (prompts need your click).
-3. Next session: "other Flutter versions" automation. It's the biggest blocker for running *any* Flutter APK, not just ones built with 3.50.
-4. Then platform views (WebView), then lane J1.
+1. P1 plugins: wakelock, then audio. (`local_auth` is done: Touch ID with the Mac password as fallback.)
+2. "Other Flutter versions" automation. It's the biggest blocker for running *any* Flutter APK, not just ones built with 3.50.
+3. Distribution: one signed, notarized APK Installer with prebuilt engines, so it runs without the Flutter SDK.
+4. Lane J: DuckDuckGo's native libraries, then Compose (apps using it are refused with a reason until then).
