@@ -552,6 +552,26 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 
 #pragma mark - app
 
+// DENIZEN_HEADLESS=1 (Tests/flutter-gate.sh): no Dock icon, no focus, window off screen.
+static BOOL Headless(void) {
+  static int headless = -1;
+  if (headless < 0) {
+    const char* v = getenv("DENIZEN_HEADLESS");
+    headless = v != NULL && *v != 0 && strcmp(v, "0") != 0;
+  }
+  return headless;
+}
+
+// AppKit pulls a titled window back until part of it is on a screen; a headless window
+// keeps whatever frame it is given.
+@interface DZHeadlessWindow : NSWindow
+@end
+@implementation DZHeadlessWindow
+- (NSRect)constrainFrameRect:(NSRect)frameRect toScreen:(NSScreen*)screen {
+  return frameRect;
+}
+@end
+
 @interface DZAppDelegate : NSObject <NSApplicationDelegate, NSWindowDelegate>
 @property(nonatomic, strong) NSDictionary<NSString*, NSString*>* options;
 @property(nonatomic, strong) NSWindow* window;
@@ -570,7 +590,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
   _queue = [_device newCommandQueue];
 
   NSRect frame = NSMakeRect(0, 0, 412, 860);
-  _window = [[NSWindow alloc] initWithContentRect:frame
+  _window = [[(Headless() ? [DZHeadlessWindow class] : [NSWindow class]) alloc] initWithContentRect:frame
                                         styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
                                                   NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable
                                           backing:NSBackingStoreBuffered
@@ -599,11 +619,16 @@ static void onLog(const char* tag, const char* message, void* user_data) {
     [NSApp terminate:nil];
     return;
   }
-  [self restoreWindowFrame];
+  if (!Headless()) [self restoreWindowFrame];
   [_window makeKeyAndOrderFront:nil];
+  if (Headless()) {
+    NSRect all = NSZeroRect;
+    for (NSScreen* s in NSScreen.screens) all = NSUnionRect(all, s.frame);
+    [_window setFrameOrigin:NSMakePoint(NSMaxX(all) + 4000, NSMaxY(all) + 4000)];
+  }
   [self sendLifecycle:@"AppLifecycleState.resumed"];
   [_window makeFirstResponder:_view];
-  [NSApp activateIgnoringOtherApps:YES];
+  if (!Headless()) [NSApp activateIgnoringOtherApps:YES];
 }
 
 - (BOOL)startEngine {
@@ -783,6 +808,7 @@ static void onLog(const char* tag, const char* message, void* user_data) {
 }
 
 - (void)saveWindowFrame {
+  if (Headless()) return;  // an off-screen test frame must not become the app's remembered one
   NSString* f = [self frameFile];
   if (f && _window) [NSStringFromRect(_window.frame) writeToFile:f atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
@@ -923,6 +949,7 @@ int main(int argc, const char* argv[]) {
       }
     }
     NSApplication* app = NSApplication.sharedApplication;
+    if (Headless()) [app setActivationPolicy:NSApplicationActivationPolicyAccessory];
     // SIGTERM/SIGINT (logout, kill, Ctrl-C) quit through the normal path, so
     // the app gets its paused/detached lifecycle and can save state.
     static dispatch_source_t sigSources[2];
