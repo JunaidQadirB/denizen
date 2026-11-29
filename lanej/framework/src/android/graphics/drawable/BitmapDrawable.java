@@ -95,7 +95,7 @@ public class BitmapDrawable extends Drawable {
             return;
         }
         dst.set(getBounds().left, getBounds().top, getBounds().right, getBounds().bottom);
-        canvas.drawBitmapTinted(bitmap, null, dst, getAlpha(), tint == null ? 0 : tintColor);
+        canvas.drawBitmapTinted(bitmap, null, dst, getAlpha(), tint == null ? 0 : tintColor, tintMode());
     }
 
     @Override
@@ -131,5 +131,11 @@ public class BitmapDrawable extends Drawable {
                 return d;
             }
         };
+    }
+
+    /** Bitmaps may be transparent anywhere, so they cast no shadow. */
+    @Override
+    public void getOutline(android.graphics.Outline outline) {
+        outline.setEmpty();
     }
 }

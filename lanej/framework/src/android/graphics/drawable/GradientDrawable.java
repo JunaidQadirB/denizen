@@ -302,4 +302,20 @@ public class GradientDrawable extends Drawable {
             }
         }
     }
+
+    /** The shape (rectangle with its corner radius, or oval); a line or ring casts no shadow. */
+    @Override
+    public void getOutline(android.graphics.Outline outline) {
+        Rect b = getBounds();
+        if (shape == RECTANGLE) {
+            outline.setRoundRect(b, Math.min(radius, Math.min(b.width(), b.height()) / 2f));
+        } else if (shape == OVAL) {
+            outline.setOval(b);
+        } else {
+            outline.setEmpty();
+            return;
+        }
+        int c = solid != null ? solid.getColorForState(getState(), solid.getDefaultColor()) : gradientColors != null ? 0xFF000000 : 0;
+        outline.setAlpha(((c >>> 24) * getAlpha()) / (255f * 255f));
+    }
 }

@@ -128,4 +128,11 @@ public class StateListDrawable extends Drawable implements Drawable.Callback {
     @Override public void invalidateDrawable(Drawable who) { invalidateSelf(); }
     @Override public void scheduleDrawable(Drawable who, Runnable what, long when) {}
     @Override public void unscheduleDrawable(Drawable who, Runnable what) {}
+
+    @Override
+    public void getOutline(android.graphics.Outline outline) {
+        Drawable d = getCurrent();
+        if (d != null) d.getOutline(outline);
+        else outline.setEmpty();
+    }
 }

@@ -105,4 +105,10 @@ public class InsetDrawable extends Drawable implements Drawable.Callback {
     @Override public void invalidateDrawable(Drawable who) { invalidateSelf(); }
     @Override public void scheduleDrawable(Drawable who, Runnable what, long when) {}
     @Override public void unscheduleDrawable(Drawable who, Runnable what) {}
+
+    @Override
+    public void getOutline(android.graphics.Outline outline) {
+        if (drawable != null) drawable.getOutline(outline);
+        else outline.setEmpty();
+    }
 }

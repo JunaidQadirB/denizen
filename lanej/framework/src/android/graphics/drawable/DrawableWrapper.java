@@ -65,4 +65,10 @@ public abstract class DrawableWrapper extends Drawable implements Drawable.Callb
     @Override public void invalidateDrawable(Drawable who) { invalidateSelf(); }
     @Override public void scheduleDrawable(Drawable who, Runnable what, long when) { scheduleSelf(what, when); }
     @Override public void unscheduleDrawable(Drawable who, Runnable what) { unscheduleSelf(what); }
+
+    @Override
+    public void getOutline(android.graphics.Outline outline) {
+        if (mDrawable != null) mDrawable.getOutline(outline);
+        else outline.setEmpty();
+    }
 }

@@ -95,11 +95,13 @@ public abstract class Drawable {
     private android.graphics.ColorFilter mColorFilter;
     private int mChangingConfigurations;
 
-    /** A PorterDuff SRC_IN/SRC_ATOP/MULTIPLY filter draws as a tint; other filters are kept, not drawn. */
+    /** A PorterDuff filter draws as a tint in its mode; other filters are kept, not drawn. */
     public void setColorFilter(android.graphics.ColorFilter colorFilter) {
         mColorFilter = colorFilter;
         if (colorFilter instanceof android.graphics.PorterDuffColorFilter) {
-            setTintList(ColorStateList.valueOf(((android.graphics.PorterDuffColorFilter) colorFilter).getColor()));
+            android.graphics.PorterDuffColorFilter pd = (android.graphics.PorterDuffColorFilter) colorFilter;
+            setTintMode(pd.getMode());
+            setTintList(ColorStateList.valueOf(pd.getColor()));
         } else if (colorFilter == null) {
             setTintList(null);
         }
@@ -111,7 +113,16 @@ public abstract class Drawable {
 
     public android.graphics.ColorFilter getColorFilter() { return mColorFilter; }
     public void clearColorFilter() { setColorFilter(null); }
-    public void setTintMode(android.graphics.PorterDuff.Mode tintMode) {}
+    private android.graphics.PorterDuff.Mode mTintMode = android.graphics.PorterDuff.Mode.SRC_IN;
+
+    /** How the tint blends; bitmaps honour SRC_IN, MULTIPLY and SRC_ATOP. */
+    public void setTintMode(android.graphics.PorterDuff.Mode tintMode) {
+        mTintMode = tintMode == null ? android.graphics.PorterDuff.Mode.SRC_IN : tintMode;
+        invalidateSelf();
+    }
+
+    /** @hide */
+    android.graphics.PorterDuff.Mode tintMode() { return mTintMode; }
     public void setChangingConfigurations(int configs) { mChangingConfigurations = configs; }
     public int getChangingConfigurations() { return mChangingConfigurations; }
     public void setDither(boolean dither) {}

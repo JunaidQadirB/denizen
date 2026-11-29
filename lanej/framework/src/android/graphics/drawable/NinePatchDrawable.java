@@ -107,7 +107,7 @@ public class NinePatchDrawable extends Drawable {
                 }
                 src.set(sx[col], sy[row], sx[col + 1], sy[row + 1]);
                 dst.set(dx[col], dy[row], dx[col + 1], dy[row + 1]);
-                canvas.drawBitmapTinted(bitmap, src, dst, getAlpha(), t);
+                canvas.drawBitmapTinted(bitmap, src, dst, getAlpha(), t, tintMode());
             }
         }
     }
@@ -147,5 +147,11 @@ public class NinePatchDrawable extends Drawable {
                 return d;
             }
         };
+    }
+
+    /** Nine-patch backgrounds carry their own shadow; they cast none. */
+    @Override
+    public void getOutline(android.graphics.Outline outline) {
+        outline.setEmpty();
     }
 }

@@ -330,6 +330,35 @@ void Canvas_drawGradient(JNIEnv* env, jclass, jlong ctx, jint type, jfloat x0, j
   CGGradientRelease(gradient);
 }
 
+
+// A Material-style shadow for an elevated outline: a blurred shape offset
+// downwards, drawn only outside the shape (the view's own background covers
+// the inside, and may be translucent). elevation is in pixels.
+void Canvas_drawShadow(JNIEnv*, jclass, jlong ctx, jfloat l, jfloat t, jfloat r, jfloat b,
+                       jfloat radius, jfloat elevation, jfloat alpha) {
+  if (r <= l || b <= t || elevation <= 0 || alpha <= 0) return;
+  CGContextRef c = Ctx(ctx);
+  CGRect rect = CGRectMake(l, t, r - l, b - t);
+  CGFloat rad = fmin(radius, fmin(rect.size.width, rect.size.height) / 2);
+  CGPathRef shape = rad > 0 ? CGPathCreateWithRoundedRect(rect, rad, rad, nullptr) : CGPathCreateWithRect(rect, nullptr);
+  CGContextSaveGState(c);
+  CGMutablePathRef outside = CGPathCreateMutable();
+  CGPathAddRect(outside, nullptr, CGRectInset(rect, -4 * elevation, -4 * elevation));
+  CGPathAddPath(outside, nullptr, shape);
+  CGContextAddPath(c, outside);
+  CGContextEOClip(c);
+  CGPathRelease(outside);
+  // The shadow offset is in the context's base space, which is y-up; the CTM is flipped to y-down.
+  CGColorRef color = CreateColor(static_cast<int>(fmin(1.0, 0.26 * alpha) * 255) << 24);
+  CGContextSetShadowWithColor(c, CGSizeMake(0, -elevation * 0.5), elevation, color);
+  CGColorRelease(color);
+  CGContextAddPath(c, shape);
+  CGContextSetGrayFillColor(c, 0, 1);
+  CGContextFillPath(c);
+  CGContextRestoreGState(c);
+  CGPathRelease(shape);
+}
+
 void Canvas_drawLine(JNIEnv*, jclass, jlong ctx, jfloat x0, jfloat y0, jfloat x1, jfloat y1,
                      jint argb, jfloat width) {
   CGMutablePathRef path = CGPathCreateMutable();
@@ -437,33 +466,49 @@ void Canvas_drawText(JNIEnv* env, jclass, jlong ctx, jstring text, jfloat x, jfl
 
 CGImageRef Img(jlong p) { return reinterpret_cast<CGImageRef>(p); }
 
-// Tinted copies of bitmaps, made once per (bitmap, tint): the bitmap's alpha
-// filled with the tint (SRC_IN), as Android tints its alpha-mask assets.
+// Tinted copies of bitmaps, made once per (bitmap, tint, mode): SRC_IN fills the bitmap's alpha
+// with the tint, as Android tints its alpha-mask assets; MULTIPLY multiplies the colors (keeping
+// shadows in nine-patches such as AppCompat's popup background); SRC_ATOP paints over the opaque parts.
 // Rendering them ahead keeps transparency layers (a window-sized offscreen
 // buffer each on a layer-backed view) out of every frame.
-std::map<std::pair<CGImageRef, int>, CGImageRef>& TintCache() {
-  static std::map<std::pair<CGImageRef, int>, CGImageRef> cache;
+std::map<std::tuple<CGImageRef, int, int>, CGImageRef>& TintCache() {
+  static std::map<std::tuple<CGImageRef, int, int>, CGImageRef> cache;
   return cache;
 }
 
-CGImageRef TintedImage(CGImageRef image, int tint) {
-  auto key = std::make_pair(image, tint);
+CGImageRef TintedImage(CGImageRef image, int tint, int mode) {
+  auto key = std::make_tuple(image, tint, mode);
   auto it = TintCache().find(key);
   if (it != TintCache().end()) return it->second;
   size_t w = CGImageGetWidth(image);
   size_t h = CGImageGetHeight(image);
   CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-  CGContextRef bc = CGBitmapContextCreate(nullptr, w, h, 8, 0, space,
+  CGContextRef bc = CGBitmapContextCreate(nullptr, w, h, 8, w * 4, space,
                                           kCGImageAlphaPremultipliedLast);
   CGColorSpaceRelease(space);
   if (bc == nullptr) return nullptr;
   CGRect r = CGRectMake(0, 0, w, h);
   CGContextDrawImage(bc, r, image);
-  CGContextSetBlendMode(bc, kCGBlendModeSourceIn);
-  CGColorRef color = CreateColor(tint);
-  CGContextSetFillColorWithColor(bc, color);
-  CGContextFillRect(bc, r);
-  CGColorRelease(color);
+  if (mode == 1) {
+    // Porter-Duff MULTIPLY: [Sa * Da, Sc * Dc] on premultiplied pixels.
+    uint32_t a = (static_cast<uint32_t>(tint) >> 24) & 0xff;
+    uint32_t tr = ((tint >> 16) & 0xff) * a / 255;
+    uint32_t tg = ((tint >> 8) & 0xff) * a / 255;
+    uint32_t tb = (tint & 0xff) * a / 255;
+    uint8_t* p = static_cast<uint8_t*>(CGBitmapContextGetData(bc));
+    for (size_t i = 0; i < w * h; i++, p += 4) {
+      p[0] = static_cast<uint8_t>(p[0] * tr / 255);
+      p[1] = static_cast<uint8_t>(p[1] * tg / 255);
+      p[2] = static_cast<uint8_t>(p[2] * tb / 255);
+      p[3] = static_cast<uint8_t>(p[3] * a / 255);
+    }
+  } else {
+    CGContextSetBlendMode(bc, mode == 2 ? kCGBlendModeSourceAtop : kCGBlendModeSourceIn);
+    CGColorRef color = CreateColor(tint);
+    CGContextSetFillColorWithColor(bc, color);
+    CGContextFillRect(bc, r);
+    CGColorRelease(color);
+  }
   CGImageRef tinted = CGBitmapContextCreateImage(bc);
   CGContextRelease(bc);
   TintCache()[key] = tinted;
@@ -473,9 +518,9 @@ CGImageRef TintedImage(CGImageRef image, int tint) {
 // src in bitmap pixels, dst in canvas pixels; a non-zero tint draws the
 // bitmap's tinted copy.
 void Canvas_drawBitmap(JNIEnv*, jclass, jlong ctx, jlong image, jint sl, jint st, jint sr, jint sb,
-                       jfloat dl, jfloat dt, jfloat dr, jfloat db, jint alpha, jint tint) {
+                       jfloat dl, jfloat dt, jfloat dr, jfloat db, jint alpha, jint tint, jint tintMode) {
   CGContextRef c = Ctx(ctx);
-  CGImageRef full = tint != 0 ? TintedImage(Img(image), tint) : Img(image);
+  CGImageRef full = tint != 0 ? TintedImage(Img(image), tint, tintMode) : Img(image);
   if (full == nullptr || dr <= dl || db <= dt || sr <= sl || sb <= st) return;
   bool whole = sl == 0 && st == 0 && static_cast<size_t>(sr) == CGImageGetWidth(full) &&
                static_cast<size_t>(sb) == CGImageGetHeight(full);
@@ -511,8 +556,8 @@ jlong Bitmap_decode(JNIEnv* env, jclass, jbyteArray data, jint offset, jint leng
 void Bitmap_release(JNIEnv*, jclass, jlong image) {
   CGImageRef img = Img(image);
   auto& cache = TintCache();
-  for (auto it = cache.lower_bound(std::make_pair(img, INT_MIN));
-       it != cache.end() && it->first.first == img;) {
+  for (auto it = cache.lower_bound(std::make_tuple(img, INT_MIN, INT_MIN));
+       it != cache.end() && std::get<0>(it->first) == img;) {
     CGImageRelease(it->second);
     it = cache.erase(it);
   }
@@ -1474,10 +1519,11 @@ void RegisterNatives(JNIEnv* env) {
       NM("nativeDrawColor", "(JI)V", Canvas_drawColor),
       NM("nativeDrawRoundRect", "(JFFFFFFIIF)V", Canvas_drawRoundRect),
       NM("nativeDrawGradient", "(JIFFFFF[I[F)V", Canvas_drawGradient),
+      NM("nativeDrawShadow", "(JFFFFFFF)V", Canvas_drawShadow),
       NM("nativeDrawOval", "(JFFFFIIF)V", Canvas_drawOval),
       NM("nativeDrawLine", "(JFFFFIF)V", Canvas_drawLine),
       NM("nativeDrawText", "(JLjava/lang/String;FFFII)V", Canvas_drawText),
-      NM("nativeDrawBitmap", "(JJIIIIFFFFII)V", Canvas_drawBitmap),
+      NM("nativeDrawBitmap", "(JJIIIIFFFFIII)V", Canvas_drawBitmap),
   };
   static const JNINativeMethod bitmap[] = {
       NM("nativeDecode", "([BII[I)J", Bitmap_decode),

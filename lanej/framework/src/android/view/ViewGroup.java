@@ -49,6 +49,14 @@ public abstract class ViewGroup extends View implements ViewParent {
             height = a.getLayoutDimensionAttr(Attrs.layout_height, WRAP_CONTENT);
             a.recycle();
         }
+
+        /** Resolves start/end values for a layout direction; View calls it when the params are set. */
+        public void resolveLayoutDirection(int layoutDirection) {}
+
+        protected void setBaseAttributes(TypedArray a, int widthAttr, int heightAttr) {
+            width = a.getLayoutDimension(widthAttr, "layout_width");
+            height = a.getLayoutDimension(heightAttr, "layout_height");
+        }
     }
 
     /** LayoutParams with margins. */
@@ -101,7 +109,6 @@ public abstract class ViewGroup extends View implements ViewParent {
         public boolean isMarginRelative() { return false; }
         public void setLayoutDirection(int layoutDirection) {}
         public int getLayoutDirection() { return View.LAYOUT_DIRECTION_LTR; }
-        public void resolveLayoutDirection(int layoutDirection) {}
         public int getMarginStart() { return leftMargin; }
         public int getMarginEnd() { return rightMargin; }
     }
@@ -176,6 +183,7 @@ public abstract class ViewGroup extends View implements ViewParent {
         if (isAttachedToWindow()) {
             child.dispatchAttachedToWindow(true);
         }
+        dispatchViewAdded(child);
         requestLayout();
         invalidate();
     }
@@ -221,6 +229,35 @@ public abstract class ViewGroup extends View implements ViewParent {
         }
         child.dispatchAttachedToWindow(false);
         child.mParent = null;
+        dispatchViewRemoved(child);
+    }
+
+    /** Told when children are added to or removed from a ViewGroup. */
+    public interface OnHierarchyChangeListener {
+        void onChildViewAdded(View parent, View child);
+        void onChildViewRemoved(View parent, View child);
+    }
+
+    private OnHierarchyChangeListener mOnHierarchyChangeListener;
+
+    public void setOnHierarchyChangeListener(OnHierarchyChangeListener listener) {
+        mOnHierarchyChangeListener = listener;
+    }
+
+    /** Called after a child is added (ConstraintLayout and CoordinatorLayout track children here). */
+    public void onViewAdded(View child) {}
+
+    /** Called after a child is removed. */
+    public void onViewRemoved(View child) {}
+
+    void dispatchViewAdded(View child) {
+        onViewAdded(child);
+        if (mOnHierarchyChangeListener != null) mOnHierarchyChangeListener.onChildViewAdded(this, child);
+    }
+
+    void dispatchViewRemoved(View child) {
+        onViewRemoved(child);
+        if (mOnHierarchyChangeListener != null) mOnHierarchyChangeListener.onChildViewRemoved(this, child);
     }
 
     public void bringChildToFront(View child) {
@@ -395,6 +432,8 @@ public abstract class ViewGroup extends View implements ViewParent {
         canvas.save();
         canvas.translate(child.getLeft() + child.getTranslationX(), child.getTop() + child.getTranslationY());
         child.applyTransform(canvas);
+        float z = child.getZ();
+        if (z > 0) child.drawElevationShadow(canvas, z);
         canvas.clipRect(0, 0, child.getWidth(), child.getHeight());
         if (alpha < 1f) canvas.beginAlphaLayer(alpha);
         child.draw(canvas);
@@ -442,6 +481,7 @@ public abstract class ViewGroup extends View implements ViewParent {
         child.setLayoutParams(params);
         attachViewToParent(child, index, params);
         if (isAttachedToWindow()) child.dispatchAttachedToWindow(true);
+        dispatchViewAdded(child);
         return true;
     }
 
@@ -487,6 +527,7 @@ public abstract class ViewGroup extends View implements ViewParent {
     protected void removeDetachedView(View child, boolean animate) {
         if (mTouchTarget == child) mTouchTarget = null;
         child.dispatchAttachedToWindow(false);
+        dispatchViewRemoved(child);
     }
 
     protected void cleanupLayoutState(View child) {}

@@ -234,6 +234,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
             throw new NullPointerException("Layout parameters cannot be null");
         }
         mLayoutParams = params;
+        resolveLayoutParams();
         requestLayout();
     }
 
@@ -454,7 +455,16 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 
     // ---------------------------------------------------------------- measure
 
+    private boolean mLayoutParamsResolved;
+
+    /** Lets the params resolve start/end against this view's direction (ConstraintLayout depends on it). */
+    public void resolveLayoutParams() {
+        if (mLayoutParams != null) mLayoutParams.resolveLayoutDirection(getLayoutDirection());
+        mLayoutParamsResolved = true;
+    }
+
     public final void measure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (!mLayoutParamsResolved) resolveLayoutParams();
         onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
@@ -1612,4 +1622,18 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     }
 
     ViewOverlay mOverlay;
+
+    private static final android.graphics.Outline sShadowOutline = new android.graphics.Outline();
+
+    /** This view's elevation shadow from its outline provider, in its own coordinates (main thread only). */
+    void drawElevationShadow(Canvas canvas, float z) {
+        ViewOutlineProvider provider = getOutlineProvider();
+        if (provider == null) return;
+        android.graphics.Outline o = sShadowOutline;
+        o.setEmpty();
+        o.setAlpha(1f);
+        provider.getOutline(this, o);
+        if (o.isEmpty() || o.getAlpha() <= 0f) return;
+        canvas.drawShadow(o.mRect.left, o.mRect.top, o.mRect.right, o.mRect.bottom, o.getRadius(), z, o.getAlpha());
+    }
 }

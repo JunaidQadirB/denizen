@@ -42,6 +42,11 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
         void onScroll(AbsListView view, int firstVisibleItem, int visibleItemCount, int totalItemCount);
     }
 
+    /** Lets a list item shrink the area its selector is drawn in. */
+    public interface SelectionBoundsAdjuster {
+        void adjustListItemSelectionBounds(android.graphics.Rect bounds);
+    }
+
     /** Told when a view goes into the recycler. */
     public interface RecyclerListener {
         void onMovedToScrapHeap(View view);
@@ -269,6 +274,7 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
 
     /** Puts position at the top, offset by y pixels from the content top. */
     public void setSelectionFromTop(int position, int y) {
+        mSelectedPosition = position;
         if (mAdapter == null || position < 0 || position >= mItemCount) return;
         mFirstPosition = position;
         mFirstTop = y;
@@ -280,11 +286,6 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
     @Override
     public void setSelection(int position) {
         setSelectionFromTop(position, 0);
-    }
-
-    @Override
-    public View getSelectedView() {
-        return null;
     }
 
     @Override
@@ -383,6 +384,51 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
         mOnScrollListener = l;
         if (l != null) l.onScroll(this, mFirstPosition, getChildCount(), mItemCount);
     }
+
+    // ---------------------------------------------------------------- list padding and selection, for AndroidX's DropDownListView
+
+    private boolean mIsChildViewEnabled;  // read by AndroidX through reflection
+    private int mSelectedPosition = INVALID_POSITION;
+
+    public int getListPaddingTop() { return mPaddingTop; }
+    public int getListPaddingBottom() { return mPaddingBottom; }
+    public int getListPaddingLeft() { return mPaddingLeft; }
+    public int getListPaddingRight() { return mPaddingRight; }
+
+    @Override
+    public int getSelectedItemPosition() { return mSelectedPosition; }
+
+    @Override
+    public long getSelectedItemId() {
+        return mAdapter == null || mSelectedPosition < 0 ? INVALID_ROW_ID : mAdapter.getItemId(mSelectedPosition);
+    }
+
+    @Override
+    public View getSelectedView() {
+        int i = mSelectedPosition - mFirstPosition;
+        return mSelectedPosition >= 0 && i >= 0 && i < getChildCount() ? getChildAt(i) : null;
+    }
+
+    /** The position under (x, y), or INVALID_POSITION. */
+    public int pointToPosition(int x, int y) {
+        for (int i = getChildCount() - 1; i >= 0; i--) {
+            View c = getChildAt(i);
+            if (c.getVisibility() == VISIBLE && x >= c.getLeft() && x < c.getRight() && y >= c.getTop() && y < c.getBottom()) {
+                return mFirstPosition + i;
+            }
+        }
+        return INVALID_POSITION;
+    }
+
+    public long pointToRowId(int x, int y) {
+        int p = pointToPosition(x, y);
+        return p >= 0 && mAdapter != null ? mAdapter.getItemId(p) : INVALID_ROW_ID;
+    }
+
+    public void setSelectionAfterHeaderView() { setSelection(0); }
+
+    /** Where the list selector would be drawn for a child; the selector is not drawn here. */
+    void positionSelector(int position, View sel) {}
 
     // ---------------------------------------------------------------- choice
 

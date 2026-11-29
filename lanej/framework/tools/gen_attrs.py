@@ -55,7 +55,8 @@ minLevel maxLevel minWidth maxWidth maxHeight type centerX centerY gradientRadiu
 dialogPreferredPadding buttonBarButtonStyle buttonBarStyle windowTitleStyle listPreferredItemHeightSmall
 textAppearanceListItemSmall listChoiceIndicatorSingle listChoiceIndicatorMultiple textColorAlertDialogListItem
 inflatedId layout listViewStyle divider dividerHeight listSelector choiceMode entries checkMark checkMarkTint
-drawSelectorOnTop checkedTextViewStyle
+drawSelectorOnTop checkedTextViewStyle stretchColumns shrinkColumns collapseColumns layout_column layout_span
+firstDayOfWeek minDate maxDate popupWindowStyle spinnerStyle spinnerMode dropDownWidth prompt dropDownSelector paddingMode start end
 """.split()
 
 STYLES = """

@@ -42,6 +42,7 @@ public final class Attrs {
     public static final int progressBarStyleHorizontal = 0x01010078;
     public static final int radioButtonStyle = 0x0101007e;
     public static final int scrollViewStyle = 0x01010080;
+    public static final int spinnerStyle = 0x01010081;
     public static final int textViewStyle = 0x01010084;
     public static final int textSize = 0x01010095;
     public static final int typeface = 0x01010096;
@@ -109,6 +110,11 @@ public final class Attrs {
     public static final int minWidth = 0x0101013f;
     public static final int minHeight = 0x01010140;
     public static final int checkedButton = 0x01010148;
+    public static final int stretchColumns = 0x01010149;
+    public static final int shrinkColumns = 0x0101014a;
+    public static final int collapseColumns = 0x0101014b;
+    public static final int layout_column = 0x0101014c;
+    public static final int layout_span = 0x0101014d;
     public static final int text = 0x0101014f;
     public static final int hint = 0x01010150;
     public static final int cursorVisible = 0x01010152;
@@ -126,8 +132,10 @@ public final class Attrs {
     public static final int drawableLeft = 0x0101016f;
     public static final int drawableRight = 0x01010170;
     public static final int drawablePadding = 0x01010171;
+    public static final int dropDownSelector = 0x01010175;
     public static final int popupBackground = 0x01010176;
     public static final int fillViewport = 0x0101017a;
+    public static final int prompt = 0x0101017b;
     public static final int layout_weight = 0x01010181;
     public static final int layout_toLeftOf = 0x01010182;
     public static final int layout_toRightOf = 0x01010183;
@@ -197,6 +205,7 @@ public final class Attrs {
     public static final int versionName = 0x0101021c;
     public static final int backgroundDimEnabled = 0x0101021f;
     public static final int inputType = 0x01010220;
+    public static final int dropDownWidth = 0x01010262;
     public static final int imeOptions = 0x01010264;
     public static final int onClick = 0x0101026f;
     public static final int targetSdkVersion = 0x01010270;
@@ -208,6 +217,7 @@ public final class Attrs {
     public static final int showAsAction = 0x010102d9;
     public static final int windowActionBarOverlay = 0x010102e4;
     public static final int actionBarSize = 0x010102eb;
+    public static final int spinnerMode = 0x010102f1;
     public static final int titleTextStyle = 0x010102f8;
     public static final int state_activated = 0x010102fe;
     public static final int textColorAlertDialogListItem = 0x01010306;
@@ -221,6 +231,9 @@ public final class Attrs {
     public static final int rotation = 0x01010326;
     public static final int buttonBarStyle = 0x0101032e;
     public static final int buttonBarButtonStyle = 0x0101032f;
+    public static final int firstDayOfWeek = 0x0101033d;
+    public static final int minDate = 0x0101033f;
+    public static final int maxDate = 0x01010340;
     public static final int windowMinWidthMajor = 0x01010356;
     public static final int windowMinWidthMinor = 0x01010357;
     public static final int windowCloseOnTouchOutside = 0x0101035b;
@@ -266,6 +279,7 @@ public final class Attrs {
     public static final int colorPrimaryDark = 0x01010434;
     public static final int colorAccent = 0x01010435;
     public static final int elevation = 0x01010440;
+    public static final int paddingMode = 0x01010457;
     public static final int translateX = 0x0101045a;
     public static final int translateY = 0x0101045b;
     public static final int overlapAnchor = 0x01010462;
@@ -278,6 +292,8 @@ public final class Attrs {
     public static final int strokeAlpha = 0x010104cb;
     public static final int fillAlpha = 0x010104cc;
     public static final int dialogPreferredPadding = 0x010104d3;
+    public static final int start = 0x010104db;
+    public static final int end = 0x010104dc;
     public static final int fillType = 0x0101051e;
     public static final int min = 0x01010539;
 

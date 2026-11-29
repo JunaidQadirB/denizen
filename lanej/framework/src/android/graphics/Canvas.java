@@ -206,12 +206,17 @@ public class Canvas {
      * filled with the tint color (Android's SRC_IN tint on alpha-only assets).
      */
     public void drawBitmapTinted(Bitmap bitmap, Rect src, RectF dst, int alpha, int tint) {
+        drawBitmapTinted(bitmap, src, dst, alpha, tint, PorterDuff.Mode.SRC_IN);
+    }
+
+    /** @hide As above, blending the tint by mode: SRC_IN (fill the alpha), MULTIPLY or SRC_ATOP. */
+    public void drawBitmapTinted(Bitmap bitmap, Rect src, RectF dst, int alpha, int tint, PorterDuff.Mode mode) {
         int sl = src == null ? 0 : src.left;
         int st = src == null ? 0 : src.top;
         int sr = src == null ? bitmap.getWidth() : src.right;
         int sb = src == null ? bitmap.getHeight() : src.bottom;
         nativeDrawBitmap(context, bitmap.nativeHandle(), sl, st, sr, sb, dst.left, dst.top,
-                dst.right, dst.bottom, alpha, tint);
+                dst.right, dst.bottom, alpha, tint, tintModeCode(mode));
     }
 
     private static int styleCode(Paint paint) {
@@ -237,6 +242,13 @@ public class Canvas {
         nativeDrawGradient(context, type, x0, y0, x1, y1, radius, colors, positions);
     }
 
+    /** @hide The shadow of an outline raised by elevation pixels, drawn outside the outline. */
+    public void drawShadow(float l, float t, float r, float b, float radius, float elevation, float alpha) {
+        nativeDrawShadow(context, l, t, r, b, radius, elevation, alpha);
+    }
+
+    private static native void nativeDrawShadow(long ctx, float l, float t, float r, float b, float radius,
+            float elevation, float alpha);
     private static native void nativeDrawGradient(long ctx, int type, float x0, float y0, float x1, float y1,
             float radius, int[] colors, float[] positions);
     private static native void nativeDrawRoundRect(long ctx, float l, float t, float r, float b,
@@ -247,6 +259,12 @@ public class Canvas {
             int color, float width);
     private static native void nativeDrawText(long ctx, String text, float x, float y, float size,
             int style, int color);
+    private static int tintModeCode(PorterDuff.Mode mode) {
+        if (mode == PorterDuff.Mode.MULTIPLY) return 1;
+        if (mode == PorterDuff.Mode.SRC_ATOP) return 2;
+        return 0;
+    }
+
     private static native void nativeDrawBitmap(long ctx, long image, int sl, int st, int sr,
-            int sb, float dl, float dt, float dr, float db, int alpha, int tint);
+            int sb, float dl, float dt, float dr, float db, int alpha, int tint, int tintMode);
 }

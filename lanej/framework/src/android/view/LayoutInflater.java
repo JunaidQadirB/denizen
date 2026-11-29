@@ -16,7 +16,7 @@ import org.xmlpull.v1.XmlPullParserException;
  * Builds View trees from compiled layout XML. A tag without a dot is looked
  * up in android.widget, then android.view; a dotted tag is a class from the
  * app; &lt;view class="..."&gt; names one. &lt;merge&gt;, &lt;include&gt; and
- * android:theme on an element work as on Android; &lt;fragment&gt; does not.
+ * android:theme on an element work as on Android; &lt;fragment&gt; is inflated by the Activity's factory (AndroidX FragmentActivity).
  * Views are constructed with (Context, AttributeSet), as on Android.
  */
 public class LayoutInflater {
@@ -35,6 +35,8 @@ public class LayoutInflater {
 
     private final Context mContext;
     private Factory mFactory;
+    private boolean mFactorySet;  // not inherited by clones
+    private Factory2 mPrivateFactory;  // the Activity, asked after the app's factory (it inflates <fragment>)
 
     protected LayoutInflater(Context context) {
         mContext = context;
@@ -56,6 +58,7 @@ public class LayoutInflater {
     public LayoutInflater cloneInContext(Context newContext) {
         LayoutInflater li = new LayoutInflater(newContext);
         li.mFactory = mFactory;
+        li.mPrivateFactory = mPrivateFactory;
         return li;
     }
 
@@ -63,11 +66,48 @@ public class LayoutInflater {
     public final Factory getFactory() { return mFactory; }
     public final Factory2 getFactory2() { return mFactory instanceof Factory2 ? (Factory2) mFactory : null; }
 
+    /**
+     * Android's rule: one factory per inflater, but a clone (cloneInContext)
+     * inherits its parent's factory and may set its own, which is asked first.
+     */
     public void setFactory(Factory factory) {
-        if (mFactory != null) {
+        if (mFactorySet) {
             throw new IllegalStateException("A factory has already been set on this LayoutInflater");
         }
-        mFactory = factory;
+        if (factory == null) throw new NullPointerException("Given factory can not be null");
+        mFactorySet = true;
+        mFactory = mFactory == null ? factory : new FactoryMerger(factory, mFactory);
+    }
+
+    /** Asks the newer factory, then the inherited one. */
+    private static final class FactoryMerger implements Factory2 {
+        private final Factory mFirst;
+        private final Factory mSecond;
+
+        FactoryMerger(Factory first, Factory second) {
+            mFirst = first;
+            mSecond = second;
+        }
+
+        @Override
+        public View onCreateView(String name, Context context, AttributeSet attrs) {
+            View v = mFirst.onCreateView(name, context, attrs);
+            return v != null ? v : mSecond.onCreateView(name, context, attrs);
+        }
+
+        @Override
+        public View onCreateView(View parent, String name, Context context, AttributeSet attrs) {
+            View v = mFirst instanceof Factory2 ? ((Factory2) mFirst).onCreateView(parent, name, context, attrs)
+                    : mFirst.onCreateView(name, context, attrs);
+            if (v != null) return v;
+            return mSecond instanceof Factory2 ? ((Factory2) mSecond).onCreateView(parent, name, context, attrs)
+                    : mSecond.onCreateView(name, context, attrs);
+        }
+    }
+
+    /** @hide The Activity's own factory, consulted when the app's factory returns null. */
+    public void setPrivateFactory(Factory2 factory) {
+        mPrivateFactory = factory;
     }
 
     public void setFactory2(Factory2 factory) {
@@ -233,9 +273,6 @@ public class LayoutInflater {
                 throw new InflateException("<view> tag requires a 'class' attribute");
             }
         }
-        if ("fragment".equals(name)) {
-            throw new InflateException("<fragment> is not supported yet");
-        }
         TypedArray ta = context.obtainStyledAttributes(attrs, THEME_ATTRS);
         int themeResId = ta.getResourceId(0, 0);
         ta.recycle();
@@ -247,6 +284,13 @@ public class LayoutInflater {
                     ? ((Factory2) mFactory).onCreateView(parent, name, context, attrs)
                     : mFactory.onCreateView(name, context, attrs);
             if (v != null) return v;
+        }
+        if (mPrivateFactory != null) {
+            View v = mPrivateFactory.onCreateView(parent, name, context, attrs);
+            if (v != null) return v;
+        }
+        if ("fragment".equals(name)) {
+            throw new InflateException("<fragment> needs an Activity that hosts fragments (FragmentActivity)");
         }
         return createView(name, context, attrs);
     }

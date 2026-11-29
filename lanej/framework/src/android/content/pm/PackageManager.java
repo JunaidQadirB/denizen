@@ -64,6 +64,11 @@ public abstract class PackageManager {
     public abstract Intent getLaunchIntentForPackage(String packageName);
     public abstract Drawable getDrawable(String packageName, int resid, ApplicationInfo appInfo);
     public abstract CharSequence getApplicationLabel(ApplicationInfo info);
+    public abstract android.content.res.Resources getResourcesForApplication(ApplicationInfo app) throws NameNotFoundException;
+
+    public android.content.res.Resources getResourcesForApplication(String packageName) throws NameNotFoundException {
+        return getResourcesForApplication(getApplicationInfo(packageName, 0));
+    }
 
     public Drawable getApplicationIcon(ApplicationInfo info) { return getDrawable(info.packageName, info.icon, info); }
 

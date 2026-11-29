@@ -51,6 +51,9 @@ DADOSD_SHA256="fc5b2785dabae3b824bf309764d99441ea2365db00b664eed25d7eb9b51ad2f7"
 # J4 step 1: the smallest F-Droid AppCompat app with only activities, a Toolbar and plain widgets.
 MINDFUL_URL="https://f-droid.org/repo/biz.binarysolutions.mindfulscale_9.apk"
 MINDFUL_SHA256="af8db5fa8b4cdf385725f06033e2831740c5eaeba4606c7660896c354a38923b"
+# J4 step 2: an AppCompat app built on Fragments (two <fragment> tags, one replaced at run time).
+BMICALC_URL="https://f-droid.org/repo/com.ei.bmicalc_1.apk"
+BMICALC_SHA256="973d23867addd028431409b2d7d1c441954b10a0a060f3715d1cd2aee754873f"
 
 core_classes="$BUILD_DIR/java/core-oj-classes.jar:$BUILD_DIR/java/core-libart-classes.jar"
 for f in "$BUILD_DIR/java/core-oj-classes.jar" "$BUILD_DIR/java/core-libart-classes.jar" \
@@ -193,7 +196,7 @@ down:310,232;wait:80;wsnap:$proof/hello-2-pressed.png;up:310,232;wait:400;\
 wsnap:$proof/hello-3-second.png;key:back;wait:300;wsnap:$proof/hello-4-after.png;\
 click:310,232;wait:300;click:240,449;wait:300;quit"
   expect_log "$work/hello-run.err" \
-    "resumed work.aom.hello.MainActivity" " checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
+    "resumed work.aom.hello.MainActivity" "J4 selftest: 48 checks passed" "greet: Hello, Ada!" "touch down at" "touch up at" \
     "next clicked" "resumed work.aom.hello.SecondActivity" "destroyed work.aom.hello.SecondActivity" \
     "back button clicked" "destroyed work.aom.hello.MainActivity"
   [[ "$(grep -c 'resumed work.aom.hello.SecondActivity' "$work/hello-run.err")" == 2 ]] \
@@ -271,6 +274,43 @@ key:back;wait:300;wsnap:$proof/mindful-6-back.png;key:back;wait:400;quit"
   ! cmp -s "$proof/mindful-4-score.png" "$proof/mindful-5-about.png" || die "the About dialog did not show"
   check_budgets "Mindful scale" "$work/mindful-run.err" "$ff_mindful"
   idle_check "$mindful" "Mindful scale"
+
+  step "test: BmiCalc (unmodified F-Droid AppCompat APK): Fragments, ConstraintLayout, CalendarView, Spinner, menu, Up"
+  bmicalc="${AOM_BMICALC_APK:-$lane_root/fdroid/apks/com.ei.bmicalc_1.apk}"
+  if [[ ! -f "$bmicalc" ]]; then
+    mkdir -p "$(dirname "$bmicalc")"
+    curl -fsSL -o "$bmicalc.part" "$BMICALC_URL" || die "could not fetch $BMICALC_URL"
+    mv "$bmicalc.part" "$bmicalc"
+  fi
+  [[ "$(shasum -a 256 "$bmicalc" | cut -d' ' -f1)" == "$BMICALC_SHA256" ]] \
+    || die "$bmicalc does not match F-Droid's published SHA-256"
+  rm -rf "$apps_dir/com.ei.bmicalc"
+  ff_bmicalc=$(first_frame_median "$bmicalc")
+  rm -rf "$apps_dir/com.ei.bmicalc"
+  # Pick the 17th, enter 5 ft 9 in and 70 kg, Calculate (a row joins the table
+  # fragment); open the units Spinner and pick "metric" (the height fragment is
+  # replaced, 5 ft 9 in becomes 175 cm); open the overflow menu, "About BmiCalc",
+  # the Toolbar's Up arrow back, then Back leaves the app.
+  run_scripted "$bmicalc" "$work/bmicalc-run.err" "wait:900;wsnap:$proof/bmicalc-1-start.png;\
+click:173,302;click:98,479;type:5;click:235,479;type:9;click:230,529;type:70;click:50,607;wait:400;\
+wsnap:$proof/bmicalc-2-calculated.png;down:400,496;up:400,496;wait:500;wsnap:$proof/bmicalc-3-spinner.png;\
+click:383,557;wait:500;wsnap:$proof/bmicalc-4-metric.png;click:458,28;wait:500;wsnap:$proof/bmicalc-5-menu.png;\
+click:360,28;wait:600;wsnap:$proof/bmicalc-6-about.png;click:28,28;wait:600;wsnap:$proof/bmicalc-7-up.png;\
+key:back;wait:400;quit"
+  expect_log "$work/bmicalc-run.err" \
+    "resumed com.ei.bmicalc.MainActivity" "resumed com.ei.bmicalc.AboutActivity" \
+    "destroyed com.ei.bmicalc.AboutActivity" "destroyed com.ei.bmicalc.MainActivity"
+  ! grep -q "uncaught exception" "$work/bmicalc-run.err" || { cat "$work/bmicalc-run.err"; die "BmiCalc threw"; }
+  for s in 1-start 2-calculated 3-spinner 4-metric 5-menu 6-about 7-up; do
+    [[ -s "$proof/bmicalc-$s.png" ]] || die "no snapshot $proof/bmicalc-$s.png"
+  done
+  # Each step must change the screen: the new table row, the drop-down, the replaced fragment, the menu.
+  for pair in "1-start 2-calculated" "2-calculated 3-spinner" "3-spinner 4-metric" "4-metric 5-menu"; do
+    set -- $pair
+    ! cmp -s "$proof/bmicalc-$1.png" "$proof/bmicalc-$2.png" || die "BmiCalc: $2 did not change the screen"
+  done
+  check_budgets "BmiCalc" "$work/bmicalc-run.err" "$ff_bmicalc"
+  idle_check "$bmicalc" "BmiCalc"
 
   step "budgets: disk"
   disk_mb=$(du -sm "$OUT_DIR/bin" "$OUT_DIR/lib" | awk '{ s += $1 } END { print s }')

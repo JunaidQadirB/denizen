@@ -129,6 +129,8 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         }
         File dataDir = new File(args[1], manifest.pkg.packageName + "/data");
         manifest.app.dataDir = dataDir.getPath();
+        // The app's "external storage" (Environment.getExternalStorageDirectory) is beside its data, never the Mac's home.
+        System.setProperty(android.os.Environment.EXTERNAL_DIR_PROPERTY, new File(args[1], manifest.pkg.packageName + "/external").getPath());
         manifest.app.sourceDir = args[0];
         manifest.app.publicSourceDir = args[0];
         manifest.app.nativeLibraryDir = new File(dataDir, "lib").getPath();
@@ -298,6 +300,31 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
             return false;
         }
         nativeOpenUrl(url);
+        return true;
+    }
+
+    /** The parent activity's class name for component, from the manifest, or null. */
+    String parentActivityOf(ComponentName component) {
+        if (component == null) return null;
+        ActivityInfo info = mManifest.activities.get(component.getClassName());
+        return info == null ? null : info.parentActivityName;
+    }
+
+    /** Finishes from and everything above the nearest instance of up's activity below it; false if none. */
+    boolean navigateUpTo(Activity from, Intent up) {
+        ComponentName cn = up.getComponent();
+        int fromIndex = mStack.indexOf(from);
+        if (cn == null || fromIndex < 0) return false;
+        int target = -1;
+        for (int i = fromIndex - 1; i >= 0; i--) {
+            ComponentName c = mStack.get(i).getComponentName();
+            if (c != null && c.getClassName().equals(cn.getClassName())) {
+                target = i;
+                break;
+            }
+        }
+        if (target < 0) return false;
+        for (int i = mStack.size() - 1; i > target; i--) mStack.get(i).finish();
         return true;
     }
 
@@ -549,6 +576,12 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         @Override
         public CharSequence getApplicationLabel(ApplicationInfo info) {
             return info.nonLocalizedLabel != null ? info.nonLocalizedLabel : info.packageName;
+        }
+
+        @Override
+        public Resources getResourcesForApplication(ApplicationInfo app) throws NameNotFoundException {
+            check(app.packageName);
+            return mBase.getResources();
         }
     };
 

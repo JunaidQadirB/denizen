@@ -100,6 +100,13 @@ public class Resources {
         if (sSystem == null) sSystem = this;
     }
 
+    /** Resources over the same assets (AndroidX's ResourcesWrapper subclasses this). */
+    public Resources(AssetManager assets, DisplayMetrics metrics, Configuration config) {
+        this.assets = assets;
+        this.metrics = metrics;
+        if (config != null) configuration.setTo(config);
+    }
+
     public final AssetManager getAssets() { return assets; }
     public DisplayMetrics getDisplayMetrics() { return metrics; }
 

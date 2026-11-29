@@ -12,9 +12,10 @@ import java.util.Comparator;
 import java.util.List;
 
 /** An Adapter over a list of objects, each shown by toString() in a TextView of the given layout. */
-public class ArrayAdapter<T> extends BaseAdapter {
+public class ArrayAdapter<T> extends BaseAdapter implements ThemedSpinnerAdapter {
     private final Object mLock = new Object();
     private final LayoutInflater mInflater;
+    private LayoutInflater mDropDownInflater;  // null: mInflater
     private final Context mContext;
     private final int mResource;
     private int mDropDownResource;
@@ -151,8 +152,25 @@ public class ArrayAdapter<T> extends BaseAdapter {
     public void setDropDownViewResource(int resource) { mDropDownResource = resource; }
 
     @Override
+    public void setDropDownViewTheme(android.content.res.Resources.Theme theme) {
+        if (theme == null) {
+            mDropDownInflater = null;
+        } else if (theme == mInflater.getContext().getTheme()) {
+            mDropDownInflater = mInflater;
+        } else {
+            mDropDownInflater = LayoutInflater.from(new android.view.ContextThemeWrapper(mContext, theme));
+        }
+    }
+
+    @Override
+    public android.content.res.Resources.Theme getDropDownViewTheme() {
+        return mDropDownInflater == null ? null : mDropDownInflater.getContext().getTheme();
+    }
+
+    @Override
     public View getDropDownView(int position, View convertView, ViewGroup parent) {
-        return createViewFromResource(mInflater, position, convertView, parent, mDropDownResource);
+        return createViewFromResource(mDropDownInflater != null ? mDropDownInflater : mInflater, position, convertView,
+                parent, mDropDownResource);
     }
 
     @Override

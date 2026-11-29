@@ -275,6 +275,7 @@ public final class ViewRootImpl implements ViewParent {
             }
             canvas.save();
             canvas.translate(p.view.getLeft(), p.view.getTop());
+            if (p.view.getZ() > 0) p.view.drawElevationShadow(canvas, p.view.getZ());
             canvas.clipRect(0, 0, p.view.getWidth(), p.view.getHeight());
             p.view.draw(canvas);
             canvas.restore();

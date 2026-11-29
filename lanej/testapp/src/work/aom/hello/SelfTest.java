@@ -59,6 +59,11 @@ final class SelfTest {
         t.listView();
         t.compoundDrawables();
         t.themeOverlay();
+        t.tableColumns();
+        t.layerGravity();
+        t.multiplyTint();
+        t.inflaterClones();
+        t.calendar();
         if (t.failures.isEmpty()) {
             Log.i(TAG, "J4 selftest: " + t.checks + " checks passed");
         } else {
@@ -237,5 +242,78 @@ final class SelfTest {
         Context overlay = new ContextThemeWrapper(context, android.R.style.ThemeOverlay_Material_ActionBar);
         TypedValue v = new TypedValue();
         check("theme overlay keeps the base theme", overlay.getTheme().resolveAttribute(android.R.attr.windowBackground, v, true));
+    }
+
+    private void tableColumns() {
+        android.widget.TableLayout table = new android.widget.TableLayout(context);
+        int[][] widths = {{30, 80}, {60, 20}};
+        for (int[] row : widths) {
+            android.widget.TableRow r = new android.widget.TableRow(context);
+            for (int w : row) r.addView(new Fixed(context, w, 10));
+            table.addView(r);
+        }
+        table.measure(View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.AT_MOST),
+                View.MeasureSpec.makeMeasureSpec(500, View.MeasureSpec.AT_MOST));
+        table.layout(0, 0, table.getMeasuredWidth(), table.getMeasuredHeight());
+        android.widget.TableRow second = (android.widget.TableRow) table.getChildAt(1);
+        equal("table column 0 is its widest cell", 60, second.getChildAt(0).getWidth());
+        equal("table column 1 starts after column 0", 60, second.getChildAt(1).getLeft());
+        equal("table width is the column sum", 140, table.getMeasuredWidth());
+    }
+
+    private void layerGravity() {
+        ColorDrawable fill = new ColorDrawable(0xFF0000FF);
+        ColorDrawable arrow = new ColorDrawable(0xFFFF0000);
+        LayerDrawable layers = new LayerDrawable(new Drawable[] {fill, arrow});
+        layers.setLayerGravity(1, android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL);
+        layers.setLayerSize(1, 24, 10);
+        layers.setPadding(0, 0, 48, 0);
+        layers.setBounds(0, 0, 200, 50);
+        equal("layer with gravity END sits at the end", new android.graphics.Rect(176, 20, 200, 30), arrow.getBounds());
+        equal("layer without gravity fills", new android.graphics.Rect(0, 0, 200, 50), fill.getBounds());
+        android.graphics.Rect pad = new android.graphics.Rect();
+        layers.getPadding(pad);
+        equal("explicit layer-list padding", 48, pad.right);
+    }
+
+    private void multiplyTint() {
+        android.graphics.Bitmap src = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888);
+        src.eraseColor(0xFF808080);
+        android.graphics.drawable.BitmapDrawable d = new android.graphics.drawable.BitmapDrawable(context.getResources(), src);
+        d.setTint(0xFFFF0000);
+        d.setTintMode(android.graphics.PorterDuff.Mode.MULTIPLY);
+        android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(4, 4, android.graphics.Bitmap.Config.ARGB_8888);
+        d.setBounds(0, 0, 4, 4);
+        d.draw(new android.graphics.Canvas(out));
+        int p = out.getPixel(2, 2);
+        check("multiply tint keeps red, zeroes green and blue: " + Integer.toHexString(p),
+                Math.abs(((p >> 16) & 0xff) - 0x80) <= 2 && (p & 0xffff) == 0 && (p >>> 24) == 0xff);
+    }
+
+    private void inflaterClones() {
+        android.view.LayoutInflater base = android.view.LayoutInflater.from(context).cloneInContext(context);
+        final List<String> asked = new ArrayList<>();
+        base.setFactory2(new android.view.LayoutInflater.Factory2() {
+            @Override public View onCreateView(View parent, String name, Context c, android.util.AttributeSet a) { asked.add("first"); return null; }
+            @Override public View onCreateView(String name, Context c, android.util.AttributeSet a) { return null; }
+        });
+        android.view.LayoutInflater clone = base.cloneInContext(context);
+        clone.setFactory2(new android.view.LayoutInflater.Factory2() {
+            @Override public View onCreateView(View parent, String name, Context c, android.util.AttributeSet a) { asked.add("second"); return null; }
+            @Override public View onCreateView(String name, Context c, android.util.AttributeSet a) { return null; }
+        });
+        clone.inflate(R.layout.second, new android.widget.FrameLayout(context), false);
+        check("a clone's own factory is asked before the inherited one",
+                asked.size() >= 2 && "second".equals(asked.get(0)) && "first".equals(asked.get(1)));
+    }
+
+    private void calendar() {
+        android.widget.CalendarView cal = new android.widget.CalendarView(context);
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        c.set(2024, java.util.Calendar.FEBRUARY, 29, 12, 0, 0);
+        cal.setDate(c.getTimeInMillis());
+        equal("calendar keeps its date", c.getTimeInMillis(), cal.getDate());
+        cal.setMaxDate(c.getTimeInMillis() - 86_400_000L);
+        check("calendar clamps to its max date", cal.getDate() <= cal.getMaxDate());
     }
 }

@@ -57,4 +57,10 @@ public class ColorDrawable extends Drawable {
             }
         };
     }
+
+    @Override
+    public void getOutline(android.graphics.Outline outline) {
+        outline.setRect(getBounds());
+        outline.setAlpha(((color >>> 24) * getAlpha()) / (255f * 255f));
+    }
 }

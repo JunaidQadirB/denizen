@@ -70,6 +70,7 @@ public class Activity extends ContextThemeWrapper
         mTitle = title;
         setTheme(theme);
         mHandler = new Handler(Looper.getMainLooper());
+        LayoutInflater.from(this).setPrivateFactory(this);
         mWindow = new Window(this, () -> {
             mDecor = new DecorView(this, mNoTitle || mWindow.hasFeature(Window.FEATURE_NO_TITLE));
             mDecor.setTitle(mTitle);
@@ -91,7 +92,18 @@ public class Activity extends ContextThemeWrapper
     public Intent getIntent() { return mIntent; }
     public void setIntent(Intent newIntent) { mIntent = newIntent; }
     public ComponentName getComponentName() { return mComponent; }
-    public String getLocalClassName() { return getClass().getName().replace(getPackageName() + ".", ""); }
+    /** The class name without the package prefix, as Android computes it. */
+    public String getLocalClassName() {
+        String pkg = getPackageName();
+        String cls = mComponent != null ? mComponent.getClassName() : getClass().getName();
+        int n = pkg.length();
+        return cls.startsWith(pkg) && cls.length() > n && cls.charAt(n) == '.' ? cls.substring(n + 1) : cls;
+    }
+
+    /** Preferences private to this Activity (a file named after its class). */
+    public android.content.SharedPreferences getPreferences(int mode) {
+        return getSharedPreferences(getLocalClassName(), mode);
+    }
     public String getCallingPackage() { return mCaller != null ? getPackageName() : null; }
     public ComponentName getCallingActivity() { return mCaller != null ? mCaller.getComponentName() : null; }
     public Window getWindow() { return mWindow; }
@@ -306,7 +318,38 @@ public class Activity extends ContextThemeWrapper
     public boolean onPrepareOptionsMenu(Menu menu) { return true; }
     public boolean onOptionsItemSelected(MenuItem item) { return false; }
     public void onOptionsMenuClosed(Menu menu) {}
-    public boolean onNavigateUp() { finish(); return true; }
+    /** Up: to the manifest's parent activity when there is one, else finish (Android's onNavigateUp). */
+    public boolean onNavigateUp() {
+        Intent upIntent = getParentActivityIntent();
+        if (upIntent == null) return false;
+        navigateUpTo(upIntent);
+        return true;
+    }
+
+    public boolean onNavigateUpFromChild(Activity child) { return onNavigateUp(); }
+
+    /** An Intent for android:parentActivityName (or the PARENT_ACTIVITY meta-data), or null. */
+    public Intent getParentActivityIntent() {
+        String parent = mThread == null ? null : mThread.parentActivityOf(getComponentName());
+        return parent == null ? null : new Intent().setClassName(this, parent);
+    }
+
+    /** Everything runs in one task, so up never needs a new one. */
+    public boolean shouldUpRecreateTask(Intent targetIntent) { return false; }
+
+    /**
+     * Finishes this activity and everything above the nearest instance of
+     * upIntent's activity, which is kept (as with singleTop); with no such
+     * instance, starts it and finishes this one.
+     */
+    public boolean navigateUpTo(Intent upIntent) {
+        if (mThread != null && mThread.navigateUpTo(this, upIntent)) return true;
+        startActivity(upIntent);
+        finish();
+        return true;
+    }
+
+    public boolean navigateUpToFromChild(Activity child, Intent upIntent) { return navigateUpTo(upIntent); }
 
     // ---------------------------------------------------------------- Window.Callback
 
@@ -383,9 +426,11 @@ public class Activity extends ContextThemeWrapper
     @Override
     public View onCreateView(String name, Context context, android.util.AttributeSet attrs) { return null; }
 
+    /** Inflates nothing itself; AndroidX FragmentActivity overrides this to inflate <fragment> tags. */
     @Override
     public View onCreateView(View parent, String name, Context context, android.util.AttributeSet attrs) {
-        return null;
+        if (!"fragment".equals(name)) return onCreateView(name, context, attrs);
+        throw new android.view.InflateException("<fragment> of android.app.Fragment is not supported yet; AndroidX fragments are");
     }
 
     // ---------------------------------------------------------------- KeyEvent.Callback
