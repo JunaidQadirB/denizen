@@ -1,0 +1,1334 @@
+{
+  "env": {
+    "date": "2026-11-29 06:13:21 +0500",
+    "hw_model": "Mac16,8",
+    "chip": "Apple M4 Pro",
+    "cores_physical": "14",
+    "cores_logical": "14",
+    "ram_gb": 24.0,
+    "macos": "26.7.3",
+    "macos_build": "25G342",
+    "power": "Now drawing from 'AC Power'",
+    "displays": [
+      "Chipset Model: Apple M4 Pro",
+      "Total Number of Cores: 20",
+      "Resolution: 3024 x 1964 Retina"
+    ],
+    "aom_bin": "~/Code/JQ/SideProjects/apk-on-mac/.build/release/aom",
+    "aom_git": "ffe1305",
+    "emulator_version": "36.4.9.0",
+    "avd": "Pixel_9_Test",
+    "avd_config": {
+      "abi.type": "arm64-v8a",
+      "hw.cpu.ncore": "4",
+      "hw.gpu.enabled": "no",
+      "hw.gpu.mode": "auto",
+      "hw.lcd.density": "420",
+      "hw.lcd.height": "2424",
+      "hw.lcd.vsync": "60",
+      "hw.lcd.width": "1080",
+      "hw.ramSize": "2G",
+      "image.sysdir.1": "system-images/android-36/google_apis/arm64-v8a/",
+      "tag.id": "google_apis"
+    },
+    "load": {
+      "load1": 1.44,
+      "load5": 2.43
+    },
+    "apks": {
+      "note_a_spend": {
+        "path": "apk/base.apk",
+        "bytes": 155804637
+      },
+      "aom_bench": {
+        "path": "/Volumes/aom/testapps/bench/build/app/outputs/flutter-apk/app-release.apk",
+        "bytes": 15241803
+      },
+      "material_3_demo": {
+        "path": "/Volumes/aom/compat/samples/material_3_demo/build/app/outputs/flutter-apk/app-release.apk",
+        "bytes": 18677517
+      },
+      "wonderous": {
+        "path": "/Volumes/aom/compat/wonderous/build/app/outputs/flutter-apk/app-release.apk",
+        "bytes": 63458651
+      }
+    }
+  },
+  "emulator": {
+    "emulator_args": [
+      "~/Library/Android/sdk/emulator/emulator",
+      "-avd",
+      "Pixel_9_Test",
+      "-gpu",
+      "host",
+      "-no-snapshot",
+      "-read-only",
+      "-no-boot-anim",
+      "-no-audio",
+      "-verbose"
+    ],
+    "boot_to_boot_completed_s": 10.2,
+    "settle_s": 60,
+    "adb_root": false,
+    "guest": {
+      "model": "sdk_gphone64_arm64",
+      "android": "16",
+      "sdk": "36",
+      "abi": "arm64-v8a",
+      "build_tags": "dev-keys",
+      "nproc": "4",
+      "mem_total_kb": "2021944",
+      "wm_size": "Physical size: 1080x2424",
+      "wm_density": "Physical density: 420",
+      "gles": "------------RE GLES (Ganesh)------------"
+    },
+    "baseline_idle_no_app": {
+      "pids": [
+        91473,
+        91480
+      ],
+      "procs": {
+        "91473": "qemu-system-aarch64",
+        "91480": "netsimd"
+      },
+      "rss_kb": 4623312,
+      "top_by_pid": {
+        "91473": {
+          "mem_mib": 4587.0,
+          "cmprs_mib": 0.0
+        },
+        "91480": {
+          "mem_mib": 6.484375,
+          "cmprs_mib": 0.0
+        }
+      },
+      "top_mem_mib": 4593.5,
+      "top_cmprs_mib": 0,
+      "cpu_pct_5s": 17.97,
+      "footprint_by_pid": {
+        "91473": null
+      },
+      "footprint_bytes": null,
+      "quiet": {
+        "cpu_idle_pct": 93.23,
+        "waited_s": 2.3,
+        "load1": 2.07,
+        "load5": 2.38
+      }
+    }
+  },
+  "apps": {
+    "aom_bench": {
+      "package": "com.example.aom_bench",
+      "apk_bytes": 15241803,
+      "aom_cold_wall_ms": {
+        "n": 3,
+        "median": 2591.4,
+        "min": 2568.2,
+        "max": 2597.6,
+        "values": [
+          2591.4,
+          2568.2,
+          2597.6
+        ]
+      },
+      "aom_cold_host_ms": {
+        "n": 3,
+        "median": 121.0,
+        "min": 120.0,
+        "max": 150.0,
+        "values": [
+          121.0,
+          120.0,
+          150.0
+        ]
+      },
+      "aom_warm_wall_ms": {
+        "n": 3,
+        "median": 491.6,
+        "min": 465.2,
+        "max": 496.7,
+        "values": [
+          496.7,
+          491.6,
+          465.2
+        ]
+      },
+      "aom_warm_host_ms": {
+        "n": 3,
+        "median": 136.0,
+        "min": 121.0,
+        "max": 149.0,
+        "values": [
+          149.0,
+          136.0,
+          121.0
+        ]
+      },
+      "aom_rss_mb": {
+        "n": 3,
+        "median": 148.328125,
+        "min": 145.90625,
+        "max": 148.65625,
+        "values": [
+          148.65625,
+          148.328125,
+          145.90625
+        ]
+      },
+      "aom_footprint_mb": {
+        "n": 3,
+        "median": 104.45406341552734,
+        "min": 101.65718841552734,
+        "max": 104.70406341552734,
+        "values": [
+          104.70406341552734,
+          104.45406341552734,
+          101.65718841552734
+        ]
+      },
+      "aom_cpu_pct": {
+        "n": 3,
+        "median": 12.5,
+        "min": 11.32,
+        "max": 12.69,
+        "values": [
+          12.69,
+          12.5,
+          11.32
+        ]
+      },
+      "aom_renderer": [
+        "impeller"
+      ],
+      "aom_unpacked_mb": {
+        "n": 3,
+        "median": 3.5234375,
+        "min": 3.5234375,
+        "max": 3.5234375,
+        "values": [
+          3.5234375,
+          3.5234375,
+          3.5234375
+        ]
+      },
+      "emu_cold_total_ms": {
+        "n": 3,
+        "median": 1730,
+        "min": 1726,
+        "max": 1746,
+        "values": [
+          1746,
+          1726,
+          1730
+        ]
+      },
+      "emu_cold_drawn_ms": {
+        "n": 3,
+        "median": 1730,
+        "min": 1726,
+        "max": 1746,
+        "values": [
+          1746,
+          1726,
+          1730
+        ]
+      },
+      "emu_warm_total_ms": {
+        "n": 3,
+        "median": 1643,
+        "min": 1640,
+        "max": 1645,
+        "values": [
+          1640,
+          1643,
+          1645
+        ]
+      },
+      "emu_warm_drawn_ms": {
+        "n": 3,
+        "median": 1643,
+        "min": 1640,
+        "max": 1645,
+        "values": [
+          1640,
+          1643,
+          1645
+        ]
+      },
+      "emu_hot_total_ms": {
+        "n": 3,
+        "median": 36,
+        "min": 30,
+        "max": 42,
+        "values": [
+          42,
+          36,
+          30
+        ]
+      },
+      "emu_app_pss_mb": {
+        "n": 3,
+        "median": 124.8916015625,
+        "min": 124.6689453125,
+        "max": 126.533203125,
+        "values": [
+          124.8916015625,
+          126.533203125,
+          124.6689453125
+        ]
+      },
+      "emu_qemu_rss_mb": {
+        "n": 3,
+        "median": 3749.671875,
+        "min": 3738.609375,
+        "max": 3761.390625,
+        "values": [
+          3738.609375,
+          3749.671875,
+          3761.390625
+        ]
+      },
+      "emu_qemu_top_mem_mb": {
+        "n": 3,
+        "median": 4809.5,
+        "min": 4772.5,
+        "max": 4815.5,
+        "values": [
+          4809.5,
+          4772.5,
+          4815.5
+        ]
+      },
+      "emu_qemu_cmprs_mb": {
+        "n": 3,
+        "median": 660.6,
+        "min": 650.6,
+        "max": 671.6,
+        "values": [
+          671.6,
+          660.6,
+          650.6
+        ]
+      },
+      "emu_flutter_renderer": [
+        "impeller/OpenGLES"
+      ],
+      "emu_qemu_footprint_mb": null,
+      "emu_qemu_cpu_pct": {
+        "n": 3,
+        "median": 50.66,
+        "min": 49.63,
+        "max": 52.43,
+        "values": [
+          49.63,
+          52.43,
+          50.66
+        ]
+      },
+      "emu_guest_code_mb": 15.09765625,
+      "emu_install_s": 0.4,
+      "emu_launch_states": [
+        "COLD"
+      ],
+      "bench": {
+        "primes_to_200k": {
+          "unit": "runs/s",
+          "aom": {
+            "n": 3,
+            "median": 1266.0,
+            "min": 1250.67,
+            "max": 1274.67,
+            "values": [
+              1266.0,
+              1250.67,
+              1274.67
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 682.21,
+            "min": 674.67,
+            "max": 684.0,
+            "values": [
+              684.0,
+              682.21,
+              674.67
+            ]
+          }
+        },
+        "fib_27_recursive": {
+          "unit": "runs/s",
+          "aom": {
+            "n": 3,
+            "median": 1216.0,
+            "min": 1214.67,
+            "max": 1225.33,
+            "values": [
+              1225.33,
+              1214.67,
+              1216.0
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 1215.33,
+            "min": 1214.0,
+            "max": 1223.33,
+            "values": [
+              1214.0,
+              1223.33,
+              1215.33
+            ]
+          }
+        },
+        "sort_100k_doubles": {
+          "unit": "runs/s",
+          "aom": {
+            "n": 3,
+            "median": 39.4,
+            "min": 39.4,
+            "max": 44.58,
+            "values": [
+              39.4,
+              39.4,
+              44.58
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 40.29,
+            "min": 40.18,
+            "max": 42.52,
+            "values": [
+              42.52,
+              40.29,
+              40.18
+            ]
+          }
+        },
+        "json_roundtrip_2k": {
+          "unit": "runs/s",
+          "aom": {
+            "n": 3,
+            "median": 622.67,
+            "min": 610.67,
+            "max": 623.33,
+            "values": [
+              622.67,
+              623.33,
+              610.67
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 601.33,
+            "min": 595.6,
+            "max": 602.67,
+            "values": [
+              602.67,
+              601.33,
+              595.6
+            ]
+          }
+        },
+        "matmul_120": {
+          "unit": "runs/s",
+          "aom": {
+            "n": 3,
+            "median": 213.72,
+            "min": 174.67,
+            "max": 216.67,
+            "values": [
+              174.67,
+              213.72,
+              216.67
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 208.67,
+            "min": 208.0,
+            "max": 212.24,
+            "values": [
+              208.0,
+              212.24,
+              208.67
+            ]
+          }
+        },
+        "frames": {
+          "unit": "count",
+          "aom": {
+            "n": 3,
+            "median": 604.0,
+            "min": 575.0,
+            "max": 605.0,
+            "values": [
+              605.0,
+              575.0,
+              604.0
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 306.0,
+            "min": 305.0,
+            "max": 306.0,
+            "values": [
+              305.0,
+              306.0,
+              306.0
+            ]
+          }
+        },
+        "fps": {
+          "unit": "fps",
+          "aom": {
+            "n": 3,
+            "median": 119.38,
+            "min": 113.09,
+            "max": 119.57,
+            "values": [
+              119.57,
+              113.09,
+              119.38
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 59.79,
+            "min": 59.74,
+            "max": 59.79,
+            "values": [
+              59.74,
+              59.79,
+              59.79
+            ]
+          }
+        },
+        "frame_p50": {
+          "unit": "ms",
+          "aom": {
+            "n": 3,
+            "median": 12.05,
+            "min": 11.99,
+            "max": 12.06,
+            "values": [
+              12.06,
+              12.05,
+              11.99
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 21.17,
+            "min": 20.48,
+            "max": 21.55,
+            "values": [
+              20.48,
+              21.55,
+              21.17
+            ]
+          }
+        },
+        "frame_p95": {
+          "unit": "ms",
+          "aom": {
+            "n": 3,
+            "median": 14.93,
+            "min": 13.96,
+            "max": 20.7,
+            "values": [
+              13.96,
+              20.7,
+              14.93
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 23.88,
+            "min": 23.07,
+            "max": 24.51,
+            "values": [
+              23.07,
+              24.51,
+              23.88
+            ]
+          }
+        },
+        "build_p95": {
+          "unit": "ms",
+          "aom": {
+            "n": 3,
+            "median": 8.67,
+            "min": 8.63,
+            "max": 10.21,
+            "values": [
+              8.63,
+              10.21,
+              8.67
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 12.02,
+            "min": 11.97,
+            "max": 12.37,
+            "values": [
+              12.02,
+              12.37,
+              11.97
+            ]
+          }
+        },
+        "raster_p95": {
+          "unit": "ms",
+          "aom": {
+            "n": 3,
+            "median": 4.75,
+            "min": 4.56,
+            "max": 5.13,
+            "values": [
+              4.75,
+              5.13,
+              4.56
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 10.98,
+            "min": 10.61,
+            "max": 11.23,
+            "values": [
+              10.61,
+              11.23,
+              10.98
+            ]
+          }
+        },
+        "janky_over_16ms": {
+          "unit": "frames",
+          "aom": {
+            "n": 3,
+            "median": 15.0,
+            "min": 12.0,
+            "max": 75.0,
+            "values": [
+              12.0,
+              75.0,
+              15.0
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 306.0,
+            "min": 305.0,
+            "max": 306.0,
+            "values": [
+              305.0,
+              306.0,
+              306.0
+            ]
+          }
+        },
+        "total_wall_time": {
+          "unit": "s",
+          "aom": {
+            "n": 3,
+            "median": 13.16,
+            "min": 13.13,
+            "max": 13.16,
+            "values": [
+              13.16,
+              13.16,
+              13.13
+            ]
+          },
+          "emu": {
+            "n": 3,
+            "median": 13.14,
+            "min": 13.13,
+            "max": 13.15,
+            "values": [
+              13.13,
+              13.15,
+              13.14
+            ]
+          }
+        }
+      }
+    },
+    "material_3_demo": {
+      "package": "dev.aomcompat.material_3_demo",
+      "apk_bytes": 18677517,
+      "aom_cold_wall_ms": {
+        "n": 3,
+        "median": 2637.2,
+        "min": 2620.4,
+        "max": 2657.6,
+        "values": [
+          2657.6,
+          2620.4,
+          2637.2
+        ]
+      },
+      "aom_cold_host_ms": {
+        "n": 3,
+        "median": 154.0,
+        "min": 133.0,
+        "max": 162.0,
+        "values": [
+          154.0,
+          133.0,
+          162.0
+        ]
+      },
+      "aom_warm_wall_ms": {
+        "n": 3,
+        "median": 505.0,
+        "min": 495.3,
+        "max": 514.0,
+        "values": [
+          495.3,
+          505.0,
+          514.0
+        ]
+      },
+      "aom_warm_host_ms": {
+        "n": 3,
+        "median": 134.0,
+        "min": 128.0,
+        "max": 145.0,
+        "values": [
+          134.0,
+          128.0,
+          145.0
+        ]
+      },
+      "aom_rss_mb": {
+        "n": 3,
+        "median": 134.875,
+        "min": 134.8125,
+        "max": 134.984375,
+        "values": [
+          134.984375,
+          134.875,
+          134.8125
+        ]
+      },
+      "aom_footprint_mb": {
+        "n": 3,
+        "median": 77.93839263916016,
+        "min": 77.90716552734375,
+        "max": 78.06339263916016,
+        "values": [
+          78.06339263916016,
+          77.93839263916016,
+          77.90716552734375
+        ]
+      },
+      "aom_cpu_pct": {
+        "n": 3,
+        "median": 0.99,
+        "min": 0.79,
+        "max": 0.99,
+        "values": [
+          0.99,
+          0.79,
+          0.99
+        ]
+      },
+      "aom_renderer": [
+        "impeller"
+      ],
+      "aom_unpacked_mb": {
+        "n": 3,
+        "median": 6.78515625,
+        "min": 6.78515625,
+        "max": 6.78515625,
+        "values": [
+          6.78515625,
+          6.78515625,
+          6.78515625
+        ]
+      },
+      "emu_cold_total_ms": {
+        "n": 3,
+        "median": 270,
+        "min": 254,
+        "max": 1030,
+        "values": [
+          1030,
+          254,
+          270
+        ]
+      },
+      "emu_cold_drawn_ms": {
+        "n": 3,
+        "median": 270,
+        "min": 254,
+        "max": 1030,
+        "values": [
+          1030,
+          254,
+          270
+        ]
+      },
+      "emu_warm_total_ms": {
+        "n": 3,
+        "median": 181,
+        "min": 179,
+        "max": 234,
+        "values": [
+          179,
+          181,
+          234
+        ]
+      },
+      "emu_warm_drawn_ms": {
+        "n": 3,
+        "median": 181,
+        "min": 179,
+        "max": 234,
+        "values": [
+          179,
+          181,
+          234
+        ]
+      },
+      "emu_hot_total_ms": {
+        "n": 3,
+        "median": 33,
+        "min": 32,
+        "max": 38,
+        "values": [
+          33,
+          38,
+          32
+        ]
+      },
+      "emu_app_pss_mb": {
+        "n": 3,
+        "median": 84.2900390625,
+        "min": 82.7451171875,
+        "max": 85.1875,
+        "values": [
+          85.1875,
+          84.2900390625,
+          82.7451171875
+        ]
+      },
+      "emu_qemu_rss_mb": {
+        "n": 3,
+        "median": 3801.953125,
+        "min": 3798.984375,
+        "max": 3806.59375,
+        "values": [
+          3798.984375,
+          3801.953125,
+          3806.59375
+        ]
+      },
+      "emu_qemu_top_mem_mb": {
+        "n": 3,
+        "median": 4619.5,
+        "min": 4609.5,
+        "max": 4638.5,
+        "values": [
+          4638.5,
+          4619.5,
+          4609.5
+        ]
+      },
+      "emu_qemu_cmprs_mb": {
+        "n": 3,
+        "median": 616.6,
+        "min": 612.6,
+        "max": 620.6,
+        "values": [
+          620.6,
+          616.6,
+          612.6
+        ]
+      },
+      "emu_flutter_renderer": [
+        "impeller/OpenGLES"
+      ],
+      "emu_qemu_footprint_mb": null,
+      "emu_qemu_cpu_pct": {
+        "n": 3,
+        "median": 9.52,
+        "min": 9.24,
+        "max": 9.66,
+        "values": [
+          9.24,
+          9.52,
+          9.66
+        ]
+      },
+      "emu_guest_code_mb": 18.359375,
+      "emu_install_s": 0.4,
+      "emu_launch_states": [
+        "COLD"
+      ]
+    },
+    "note_a_spend": {
+      "package": "com.noteaspend.noteaspend",
+      "apk_bytes": 155804637,
+      "aom_cold_wall_ms": {
+        "n": 3,
+        "median": 2039.0,
+        "min": 2015.5,
+        "max": 2070.7,
+        "values": [
+          2070.7,
+          2015.5,
+          2039.0
+        ]
+      },
+      "aom_cold_host_ms": {
+        "n": 3,
+        "median": 166.0,
+        "min": 156.0,
+        "max": 182.0,
+        "values": [
+          182.0,
+          156.0,
+          166.0
+        ]
+      },
+      "aom_warm_wall_ms": {
+        "n": 3,
+        "median": 573.8,
+        "min": 571.4,
+        "max": 584.1,
+        "values": [
+          573.8,
+          571.4,
+          584.1
+        ]
+      },
+      "aom_warm_host_ms": {
+        "n": 3,
+        "median": 162.0,
+        "min": 157.0,
+        "max": 182.0,
+        "values": [
+          162.0,
+          157.0,
+          182.0
+        ]
+      },
+      "aom_rss_mb": {
+        "n": 3,
+        "median": 142.46875,
+        "min": 142.34375,
+        "max": 142.65625,
+        "values": [
+          142.34375,
+          142.46875,
+          142.65625
+        ]
+      },
+      "aom_footprint_mb": {
+        "n": 3,
+        "median": 88.14156341552734,
+        "min": 88.00091552734375,
+        "max": 88.28216552734375,
+        "values": [
+          88.00091552734375,
+          88.14156341552734,
+          88.28216552734375
+        ]
+      },
+      "aom_cpu_pct": {
+        "n": 3,
+        "median": 0.8,
+        "min": 0.79,
+        "max": 0.99,
+        "values": [
+          0.99,
+          0.79,
+          0.8
+        ]
+      },
+      "aom_renderer": [
+        "impeller"
+      ],
+      "aom_unpacked_mb": {
+        "n": 3,
+        "median": 11.91015625,
+        "min": 11.91015625,
+        "max": 11.91015625,
+        "values": [
+          11.91015625,
+          11.91015625,
+          11.91015625
+        ]
+      },
+      "emu_cold_total_ms": {
+        "n": 3,
+        "median": 348,
+        "min": 295,
+        "max": 385,
+        "values": [
+          385,
+          348,
+          295
+        ]
+      },
+      "emu_cold_drawn_ms": null,
+      "emu_warm_total_ms": {
+        "n": 3,
+        "median": 192,
+        "min": 170,
+        "max": 202,
+        "values": [
+          170,
+          192,
+          202
+        ]
+      },
+      "emu_warm_drawn_ms": null,
+      "emu_hot_total_ms": {
+        "n": 3,
+        "median": 38,
+        "min": 36,
+        "max": 88,
+        "values": [
+          88,
+          38,
+          36
+        ]
+      },
+      "emu_app_pss_mb": {
+        "n": 3,
+        "median": 93.0703125,
+        "min": 92.1533203125,
+        "max": 97.5888671875,
+        "values": [
+          97.5888671875,
+          93.0703125,
+          92.1533203125
+        ]
+      },
+      "emu_qemu_rss_mb": {
+        "n": 3,
+        "median": 3534.25,
+        "min": 3316.328125,
+        "max": 4653.515625,
+        "values": [
+          4653.515625,
+          3316.328125,
+          3534.25
+        ]
+      },
+      "emu_qemu_top_mem_mb": {
+        "n": 3,
+        "median": 4826.5,
+        "min": 4794.5,
+        "max": 4872.5,
+        "values": [
+          4826.5,
+          4872.5,
+          4794.5
+        ]
+      },
+      "emu_qemu_cmprs_mb": {
+        "n": 3,
+        "median": 860.7,
+        "min": 0,
+        "max": 1375.0,
+        "values": [
+          0,
+          1375.0,
+          860.7
+        ]
+      },
+      "emu_flutter_renderer": [
+        "impeller/OpenGLES"
+      ],
+      "emu_qemu_footprint_mb": null,
+      "emu_qemu_cpu_pct": {
+        "n": 3,
+        "median": 10.46,
+        "min": 6.74,
+        "max": 28.79,
+        "values": [
+          6.74,
+          10.46,
+          28.79
+        ]
+      },
+      "emu_guest_code_mb": 150.6640625,
+      "emu_install_s": 0.6,
+      "emu_launch_states": [
+        "COLD"
+      ]
+    },
+    "wonderous": {
+      "package": "dev.aomcompat.wonders",
+      "apk_bytes": 63458651,
+      "aom_cold_wall_ms": {
+        "n": 3,
+        "median": 3034.0,
+        "min": 3003.7,
+        "max": 3042.6,
+        "values": [
+          3042.6,
+          3003.7,
+          3034.0
+        ]
+      },
+      "aom_cold_host_ms": {
+        "n": 3,
+        "median": 157.0,
+        "min": 148.0,
+        "max": 163.0,
+        "values": [
+          148.0,
+          163.0,
+          157.0
+        ]
+      },
+      "aom_warm_wall_ms": {
+        "n": 3,
+        "median": 722.2,
+        "min": 712.3,
+        "max": 724.6,
+        "values": [
+          722.2,
+          724.6,
+          712.3
+        ]
+      },
+      "aom_warm_host_ms": {
+        "n": 3,
+        "median": 160.0,
+        "min": 152.0,
+        "max": 165.0,
+        "values": [
+          165.0,
+          160.0,
+          152.0
+        ]
+      },
+      "aom_rss_mb": {
+        "n": 3,
+        "median": 134.03125,
+        "min": 133.703125,
+        "max": 134.125,
+        "values": [
+          133.703125,
+          134.03125,
+          134.125
+        ]
+      },
+      "aom_footprint_mb": {
+        "n": 3,
+        "median": 93.92279052734375,
+        "min": 93.61026763916016,
+        "max": 94.07904052734375,
+        "values": [
+          93.61026763916016,
+          93.92279052734375,
+          94.07904052734375
+        ]
+      },
+      "aom_cpu_pct": {
+        "n": 3,
+        "median": 0.79,
+        "min": 0.79,
+        "max": 0.79,
+        "values": [
+          0.79,
+          0.79,
+          0.79
+        ]
+      },
+      "aom_renderer": [
+        "impeller"
+      ],
+      "aom_unpacked_mb": {
+        "n": 3,
+        "median": 51.5546875,
+        "min": 51.5546875,
+        "max": 51.5546875,
+        "values": [
+          51.5546875,
+          51.5546875,
+          51.5546875
+        ]
+      },
+      "emu_cold_total_ms": {
+        "n": 3,
+        "median": 264,
+        "min": 248,
+        "max": 290,
+        "values": [
+          264,
+          248,
+          290
+        ]
+      },
+      "emu_cold_drawn_ms": {
+        "n": 3,
+        "median": 264,
+        "min": 248,
+        "max": 290,
+        "values": [
+          264,
+          248,
+          290
+        ]
+      },
+      "emu_warm_total_ms": {
+        "n": 3,
+        "median": 168,
+        "min": 136,
+        "max": 182,
+        "values": [
+          182,
+          136,
+          168
+        ]
+      },
+      "emu_warm_drawn_ms": {
+        "n": 3,
+        "median": 168,
+        "min": 136,
+        "max": 182,
+        "values": [
+          182,
+          136,
+          168
+        ]
+      },
+      "emu_hot_total_ms": {
+        "n": 3,
+        "median": 42,
+        "min": 40,
+        "max": 44,
+        "values": [
+          44,
+          40,
+          42
+        ]
+      },
+      "emu_app_pss_mb": {
+        "n": 3,
+        "median": 87.9169921875,
+        "min": 87.8896484375,
+        "max": 92.392578125,
+        "values": [
+          92.392578125,
+          87.8896484375,
+          87.9169921875
+        ]
+      },
+      "emu_qemu_rss_mb": {
+        "n": 3,
+        "median": 3868.109375,
+        "min": 3866.671875,
+        "max": 3875.28125,
+        "values": [
+          3866.671875,
+          3868.109375,
+          3875.28125
+        ]
+      },
+      "emu_qemu_top_mem_mb": {
+        "n": 3,
+        "median": 4729.5,
+        "min": 4675.5,
+        "max": 4937.5,
+        "values": [
+          4675.5,
+          4937.5,
+          4729.5
+        ]
+      },
+      "emu_qemu_cmprs_mb": {
+        "n": 3,
+        "median": 556.6,
+        "min": 551.6,
+        "max": 558.6,
+        "values": [
+          558.6,
+          556.6,
+          551.6
+        ]
+      },
+      "emu_flutter_renderer": [
+        "impeller/OpenGLES"
+      ],
+      "emu_qemu_footprint_mb": null,
+      "emu_qemu_cpu_pct": {
+        "n": 3,
+        "median": 8.67,
+        "min": 8.09,
+        "max": 14.22,
+        "values": [
+          14.22,
+          8.67,
+          8.09
+        ]
+      },
+      "emu_guest_code_mb": 62.07421875,
+      "emu_install_s": 0.5,
+      "emu_launch_states": [
+        "COLD"
+      ]
+    }
+  },
+  "baseline_no_app": {
+    "qemu_rss_mb": 4515.0,
+    "qemu_footprint_mb": null,
+    "qemu_top_mem_mb": 4593.5,
+    "qemu_cmprs_mb": 0,
+    "qemu_cpu_pct": 17.97
+  },
+  "disk": {
+    "unit": "KiB (du -sk, allocated blocks)",
+    "aom": {
+      "runtime_dirs": {
+        "371f77202a73e8dff57a8b3bff75bca55c090aee": 31964
+      },
+      "runtime_total": 31964,
+      "substitutes": 18444,
+      "cli_binary": 416,
+      "per_app": {
+        "note_a_spend": {
+          "package": "com.noteaspend.noteaspend",
+          "apk_bytes": 155804637,
+          "unpacked_kb": 12196
+        },
+        "aom_bench": {
+          "package": "com.example.aom_bench",
+          "apk_bytes": 15241803,
+          "unpacked_kb": 3608
+        },
+        "material_3_demo": {
+          "package": "dev.aomcompat.material_3_demo",
+          "apk_bytes": 18677517,
+          "unpacked_kb": 6948
+        },
+        "wonderous": {
+          "package": "dev.aomcompat.wonders",
+          "apk_bytes": 63458651,
+          "unpacked_kb": 52792
+        }
+      }
+    },
+    "emulator": {
+      "emulator_dir": 1179364,
+      "system_image": 4467960,
+      "system_image_path": "~/Library/Android/sdk/system-images/android-36/google_apis/arm64-v8a",
+      "avd_total": 11833880,
+      "avd_snapshots": 1080404,
+      "avd_userdata": 10234176,
+      "note": "AVD size is whatever this AVD has accumulated (userdata, snapshots); a fresh AVD is smaller. Per-app guest sizes (installed code dir) are in emu/<label>/meta.json."
+    }
+  }
+}

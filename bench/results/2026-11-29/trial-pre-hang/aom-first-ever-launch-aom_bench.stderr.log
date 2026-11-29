@@ -1,0 +1,29 @@
+[aom] snapshot loaded at 134 ms
+[IMPORTANT:flutter/shell/platform/embedder/embedder_surface_metal_impeller.mm(55)] Using the Impeller rendering backend (Metal).
+[aom] engine running at 150 ms
+[aom] vsync: first request at 153 ms
+[aom] vsync: display link, 120 Hz screen
+[aom] lifecycle: AppLifecycleState.resumed
+[aom] vsync: first tick at 227 ms (pending=1)
+[flutter] BENCH primes_to_200k 1206.00 runs/s
+[aom] first frame presented at 1727 ms
+[flutter] BENCH fib_27_recursive 1157.33 runs/s
+[flutter] BENCH sort_100k_doubles 44.28 runs/s
+[flutter] BENCH json_roundtrip_2k 608.67 runs/s
+[flutter] BENCH matmul_120 206.92 runs/s
+[ERROR:flutter/lib/ui/window/platform_configuration.cc(475)] Reported frame time is older than the last one; clamping. 701091220653 < 701091224879 ~= 4226
+[flutter] BENCH frames 594.00 count
+[flutter] BENCH fps 117.60 fps
+[flutter] BENCH frame_p50 11.37 ms
+[flutter] BENCH frame_p95 14.62 ms
+[flutter] BENCH build_p95 9.28 ms
+[flutter] BENCH raster_p95 4.20 ms
+[flutter] BENCH janky_over_16ms 21.00 frames
+[flutter] BENCH total_wall_time 13.14 s
+[flutter] BENCH done
+[ERROR:flutter/lib/ui/window/platform_configuration.cc(475)] Reported frame time is older than the last one; clamping. 701097528953 < 701097533157 ~= 4204
+[ERROR:flutter/lib/ui/window/platform_configuration.cc(475)] Reported frame time is older than the last one; clamping. 701123553823 < 701123553860 ~= 37
+[aom] lifecycle: AppLifecycleState.paused
+[aom] lifecycle: AppLifecycleState.detached
+[aom] lifecycle: AppLifecycleState.inactive
+embedder.cc (3095): 'FlutterEngineSendPlatformMessage' returned 'kInternalInconsistency'. Could not send a message to the running Flutter application.

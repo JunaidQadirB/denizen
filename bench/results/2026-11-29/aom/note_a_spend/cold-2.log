@@ -1,0 +1,37 @@
+   1838.6  [aom] substituted: libllamadart.so, libtensorflowlite_jni.so
+   1955.3  [aom] snapshot loaded at 96 ms
+   1956.1  [IMPORTANT:flutter/shell/platform/embedder/embedder_surface_metal_impeller.mm(55)] Using the Impeller rendering backend (Metal).
+   1960.3  [aom] engine running at 101 ms
+   1965.5  [aom] vsync: display link, 120 Hz screen
+   1967.6  [aom] lifecycle: AppLifecycleState.resumed
+   1969.3  [aom] vsync: first request at 110 ms
+   1975.4  [flutter] .env file not found or could not be loaded: Instance of 'FileNotFoundError'
+   1975.5  [flutter] Falling back to --dart-define values if provided
+   1992.3  [aom] vsync: first tick at 133 ms (pending=0)
+   2013.2  [flutter] Supabase not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.
+   2013.5  2026-11-29 05:17:22.518 aom-host[74263:19899647] [aom] unhandled: com.jerboahq.noteaspend/quick_capture
+   2014.5  [flutter] share intake initial error: type 'List<Object?>' is not a subtype of type 'String'
+   2014.5  [flutter] widget quick capture initial error: MissingPluginException(No implementation found for method getPendingQuickCapture on channel com.jerboahq.noteaspend/quick_capture)
+   2014.7  [flutter] INFO | 2026-11-29 05:17:22.519634 | AppProvider | Model config loaded successfully.
+   2014.7  [flutter] INFO | 2026-11-29 05:17:22.519647 | AppProvider | Vocabulary size: 1513 words.
+   2014.7  [flutter] INFO | 2026-11-29 05:17:22.519650 | AppProvider | Number of categories: 80.
+   2014.7  [flutter] INFO | 2026-11-29 05:17:22.519652 | AppProvider | Sequence length: 30.
+   2015.5  [aom] first frame presented at 156 ms
+   2015.8  [flutter] INFO | 2026-11-29 05:17:22.520735 | AppProvider | TFLite model (personal_finance_classifier) loaded successfully.
+   2015.8  [flutter] INFO | 2026-11-29 05:17:22.520752 | AppProvider | DEBUG: Model output shape: [1, 80]. Number of labels provided: 80
+   2016.6  [flutter] INFO | 2026-11-29 05:17:22.521521 | AppProvider | AnalyticsService initialized. 0 corrections stored locally.
+   2016.6  [flutter] INFO | 2026-11-29 05:17:22.521525 | AppProvider | Supabase not configured - sync service will use custom backend if configured
+   2016.9  [flutter] INFO | 2026-11-29 05:17:22.521871 | AppProvider | Owed migration v1 complete
+   2017.0  [flutter] INFO | 2026-11-29 05:17:22.521911 | AppProvider | Paid-flag migration v1 complete
+   2017.1  [flutter] INFO | 2026-11-29 05:17:22.522008 | AppProvider | Migrated account opening balances for derived balance model
+   2018.5  2026-11-29 05:17:22.523 aom-host[74263:19899647] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+   2018.7  2026-11-29 05:17:22.523 aom-host[74263:19899647] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+   2019.0  2026-11-29 05:17:22.523 aom-host[74263:19899647] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+   2019.3  2026-11-29 05:17:22.524 aom-host[74263:19899647] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+   2022.7  2026-11-29 05:17:22.527 aom-host[74263:19899647] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+   2022.9  2026-11-29 05:17:22.527 aom-host[74263:19899647] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+   2023.7  2026-11-29 05:17:22.528 aom-host[74263:19899647] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+   3552.7  [aom] lifecycle: AppLifecycleState.paused
+   3552.7  [aom] lifecycle: AppLifecycleState.detached
+   3555.1  [aom] lifecycle: AppLifecycleState.inactive
+   3555.1  embedder.cc (3095): 'FlutterEngineSendPlatformMessage' returned 'kInternalInconsistency'. Could not send a message to the running Flutter application.

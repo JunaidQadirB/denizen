@@ -1,0 +1,90 @@
+{
+  "emulator_args": [
+    "~/Library/Android/sdk/emulator/emulator",
+    "-avd",
+    "Pixel_9_Test",
+    "-gpu",
+    "host",
+    "-no-snapshot",
+    "-read-only",
+    "-no-boot-anim",
+    "-no-audio",
+    "-verbose"
+  ],
+  "boot_to_boot_completed_s": 10.2,
+  "settle_s": 60,
+  "adb_root": false,
+  "guest": {
+    "model": "sdk_gphone64_arm64",
+    "android": "16",
+    "sdk": "36",
+    "abi": "arm64-v8a",
+    "build_tags": "dev-keys",
+    "nproc": "4",
+    "mem_total_kb": "2021944",
+    "wm_size": "Physical size: 1080x2424",
+    "wm_density": "Physical density: 420",
+    "gles": "------------RE GLES (Ganesh)------------"
+  },
+  "host_graphics_log_lines": [
+    "INFO         | Graphics backend: gfxstream",
+    "WARNING      | Please update the emulator to one that supports the feature(s): VulkanVirtualQueue",
+    "DEBUG   | emuglConfig_init: gpu_mode_requested: host, no_window: 0",
+    "INFO         | emuglConfig_init: vulkan_mode_selected:host gles_mode_selected:host",
+    "DEBUG   | setCurrentRenderer: host host gles:Host vulkan:Host",
+    "DEBUG   | emuglConfig_init: GPU emulation enabled using Vulkan:'host' GLES:'host' modes",
+    "DEBUG   | GPU emulation enabled using Vulkan:'host' GLES:'host' modes",
+    "INFO         |   Checking: hasSufficientHwGpu",
+    "INFO         |      Ok: Hardware GPU requirements to run avd: `Pixel_9_Test` are passed",
+    "INFO         | Initializing gfxstream backend",
+    "INFO         | android_startOpenglesRenderer: gpu info",
+    "DEBUG   | gfxstreamFeature:GlPipeChecksum = 1",
+    "DEBUG   | gfxstreamFeature:Vulkan = 1",
+    "DEBUG   | gfxstreamFeature:HasSharedSlotsHostMemoryAllocator = 1",
+    "DEBUG   | gfxstreamFeature:VulkanSnapshots = 0",
+    "DEBUG   | gfxstreamFeature:NoDelayCloseColorBuffer = 0",
+    "DEBUG   | gfxstreamFeature:VirtioGpuNativeSync = 0",
+    "DEBUG   | gfxstreamFeature:VulkanShaderFloat16Int8 = 1",
+    "DEBUG   | gfxstreamFeature:NativeTextureDecompression = 0",
+    "DEBUG   | gfxstreamFeature:VulkanNativeSwapchain = 0",
+    "DEBUG   | gfxstreamFeature:VirtioGpuFenceContexts = 0",
+    "DEBUG   | gfxstreamFeature:AsyncComposeSupport = 0",
+    "DEBUG   | gfxstreamFeature:ExternalBlob = 0",
+    "DEBUG   | gfxstreamFeature:SystemBlob = 0",
+    "DEBUG   | gfxstreamFeature:GrallocSync = 0"
+  ],
+  "baseline_idle_no_app": {
+    "pids": [
+      91473,
+      91480
+    ],
+    "procs": {
+      "91473": "qemu-system-aarch64",
+      "91480": "netsimd"
+    },
+    "rss_kb": 4623312,
+    "top_by_pid": {
+      "91473": {
+        "mem_mib": 4587.0,
+        "cmprs_mib": 0.0
+      },
+      "91480": {
+        "mem_mib": 6.484375,
+        "cmprs_mib": 0.0
+      }
+    },
+    "top_mem_mib": 4593.5,
+    "top_cmprs_mib": 0,
+    "cpu_pct_5s": 17.97,
+    "footprint_by_pid": {
+      "91473": null
+    },
+    "footprint_bytes": null,
+    "quiet": {
+      "cpu_idle_pct": 93.23,
+      "waited_s": 2.3,
+      "load1": 2.07,
+      "load5": 2.38
+    }
+  }
+}

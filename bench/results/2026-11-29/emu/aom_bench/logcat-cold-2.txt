@@ -1,0 +1,21 @@
+--------- beginning of system
+11-29 06:21:03.502   684  1687 W ActivityTaskManager: callingPackage for (uid=0, pid=6465) has no WPC
+11-29 06:21:03.506   684  1687 I ActivityTaskManager: START u0 {flg=0x10000000 xflg=0x4 cmp=com.example.aom_bench/.MainActivity} with LAUNCH_SINGLE_TOP from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+--------- beginning of main
+11-29 06:21:03.610  6469  6487 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 06:21:05.215  6469  6469 I flutter : BENCH primes_to_200k 682.21 runs/s
+11-29 06:21:05.233   684   706 I ActivityTaskManager: Displayed com.example.aom_bench/.MainActivity for user 0: +1s726ms
+11-29 06:21:05.233   684   706 I ActivityTaskManager: Fully drawn com.example.aom_bench/.MainActivity: +1s726ms
+11-29 06:21:06.767  6469  6469 I flutter : BENCH fib_27_recursive 1223.33 runs/s
+11-29 06:21:08.335  6469  6469 I flutter : BENCH sort_100k_doubles 40.29 runs/s
+11-29 06:21:09.889  6469  6469 I flutter : BENCH json_roundtrip_2k 601.33 runs/s
+11-29 06:21:11.445  6469  6469 I flutter : BENCH matmul_120 212.24 runs/s
+11-29 06:21:16.810  6469  6469 I flutter : BENCH frames 306.00 count
+11-29 06:21:16.810  6469  6469 I flutter : BENCH fps 59.79 fps
+11-29 06:21:16.810  6469  6469 I flutter : BENCH frame_p50 21.55 ms
+11-29 06:21:16.810  6469  6469 I flutter : BENCH frame_p95 24.51 ms
+11-29 06:21:16.810  6469  6469 I flutter : BENCH build_p95 12.37 ms
+11-29 06:21:16.810  6469  6469 I flutter : BENCH raster_p95 11.23 ms
+11-29 06:21:16.810  6469  6469 I flutter : BENCH janky_over_16ms 306.00 frames
+11-29 06:21:16.810  6469  6469 I flutter : BENCH total_wall_time 13.15 s
+11-29 06:21:16.810  6469  6469 I flutter : BENCH done

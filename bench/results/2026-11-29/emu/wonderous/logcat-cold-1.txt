@@ -1,0 +1,13 @@
+--------- beginning of system
+11-29 06:25:59.995   684   905 W ActivityTaskManager: callingPackage for (uid=0, pid=8056) has no WPC
+11-29 06:26:00.000   684   905 I ActivityTaskManager: START u0 {flg=0x10000000 xflg=0x4 cmp=dev.aomcompat.wonders/.MainActivity} with LAUNCH_SINGLE_TOP from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+--------- beginning of main
+11-29 06:26:00.125  8059  8079 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 06:26:00.191  8059  8059 I flutter : bootstrap start...
+11-29 06:26:00.195  8059  8059 I flutter : Navigate to: /
+11-29 06:26:00.221  8059  8059 I flutter : Saving...
+11-29 06:26:00.221  8059  8059 I flutter : setting discoveredCount for home widget 0
+11-29 06:26:00.222  8059  8059 I flutter : Shifting to intro screen
+11-29 06:26:00.223  8059  8059 I flutter : Navigate to: /welcome
+11-29 06:26:00.260   684   706 I ActivityTaskManager: Displayed dev.aomcompat.wonders/.MainActivity for user 0: +264ms
+11-29 06:26:00.260   684   706 I ActivityTaskManager: Fully drawn dev.aomcompat.wonders/.MainActivity: +264ms

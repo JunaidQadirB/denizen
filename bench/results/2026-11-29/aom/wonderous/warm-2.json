@@ -1,0 +1,23 @@
+{
+  "label": "wonderous",
+  "kind": "warm",
+  "run": 2,
+  "quiet": {
+    "cpu_idle_pct": 95.42,
+    "waited_s": 2.3,
+    "load1": 2.14,
+    "load5": 2.67
+  },
+  "wall_ms": 724.6,
+  "host_ms": 160.0,
+  "pre_host_ms": 564.6,
+  "pids": [
+    76459
+  ],
+  "rss_kb": 137248,
+  "footprint_bytes": 98485184,
+  "cpu_pct_5s": 0.79,
+  "renderer": "impeller",
+  "substituted": "libdartjni.so",
+  "apps_dir_kb": 52792
+}

@@ -1,0 +1,77 @@
+{
+  "label": "wonderous",
+  "run": 3,
+  "quiet": {
+    "cpu_idle_pct": 93.21,
+    "waited_s": 2.4,
+    "load1": 2.52,
+    "load5": 4.25
+  },
+  "cold": {
+    "am_start": {
+      "total_ms": 290,
+      "this_ms": null,
+      "wait_ms": 291,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=dev.aomcompat.wonders/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: dev.aomcompat.wonders/.MainActivity\nTotalTime: 290\nWaitTime: 291\nComplete"
+    },
+    "fully_drawn_ms": 290,
+    "flutter_renderer": "impeller/OpenGLES",
+    "app_pid": "8452",
+    "app_pss_kb": 90027,
+    "app_rss_kb": 171992,
+    "gfxinfo_frames": 1,
+    "gfxinfo_janky": 1,
+    "qemu": {
+      "pids": [
+        91473,
+        91480
+      ],
+      "procs": {
+        "91473": "qemu-system-aarch64",
+        "91480": "netsimd"
+      },
+      "rss_kb": 3968288,
+      "top_by_pid": {
+        "91473": {
+          "mem_mib": 4723.0,
+          "cmprs_mib": 549.0
+        },
+        "91480": {
+          "mem_mib": 6.515625,
+          "cmprs_mib": 2.5625
+        }
+      },
+      "top_mem_mib": 4729.5,
+      "top_cmprs_mib": 551.6,
+      "cpu_pct_5s": 8.09,
+      "footprint_by_pid": {
+        "91473": null
+      },
+      "footprint_bytes": null
+    },
+    "guest_data_kb": 540
+  },
+  "warm": {
+    "am_start": {
+      "total_ms": 168,
+      "this_ms": null,
+      "wait_ms": 169,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=dev.aomcompat.wonders/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: dev.aomcompat.wonders/.MainActivity\nTotalTime: 168\nWaitTime: 169\nComplete"
+    },
+    "fully_drawn_ms": 168
+  },
+  "hot": {
+    "am_start": {
+      "total_ms": 42,
+      "this_ms": null,
+      "wait_ms": 44,
+      "launch_state": "HOT",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=dev.aomcompat.wonders/.MainActivity }\nWarning: Activity not started, its current task has been brought to the front\nStatus: ok\nLaunchState: HOT\nActivity: dev.aomcompat.wonders/.MainActivity\nTotalTime: 42\nWaitTime: 44\nComplete"
+    }
+  }
+}

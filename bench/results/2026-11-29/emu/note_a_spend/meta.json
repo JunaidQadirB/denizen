@@ -1,0 +1,10 @@
+{
+  "label": "note_a_spend",
+  "apk": "apk/base.apk",
+  "package": "com.noteaspend.noteaspend",
+  "apk_bytes": 155804637,
+  "install_s": 0.6,
+  "install_output": "Performing Streamed Install\nSuccess",
+  "component": "com.noteaspend.noteaspend/.MainActivity",
+  "guest_code_dir_kb": 154280
+}

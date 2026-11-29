@@ -1,0 +1,23 @@
+{
+  "label": "note_a_spend",
+  "kind": "warm",
+  "run": 3,
+  "quiet": {
+    "cpu_idle_pct": 94.52,
+    "waited_s": 2.3,
+    "load1": 2.1,
+    "load5": 3.34
+  },
+  "wall_ms": 584.1,
+  "host_ms": 182.0,
+  "pre_host_ms": 402.1,
+  "pids": [
+    74656
+  ],
+  "rss_kb": 146080,
+  "footprint_bytes": 92570560,
+  "cpu_pct_5s": 0.8,
+  "renderer": "impeller",
+  "substituted": "libllamadart.so, libtensorflowlite_jni.so",
+  "apps_dir_kb": 12196
+}

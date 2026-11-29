@@ -1,0 +1,24 @@
+{
+  "label": "aom_bench",
+  "kind": "cold",
+  "run": 2,
+  "quiet": {
+    "cpu_idle_pct": 95.0,
+    "waited_s": 2.3,
+    "load1": 1.6,
+    "load5": 3.12
+  },
+  "wall_ms": 2568.2,
+  "host_ms": 120.0,
+  "pre_host_ms": 2448.2,
+  "renderer": "impeller",
+  "substituted": null,
+  "bench": {
+    "primes_to_200k": {
+      "value": 1255.33,
+      "unit": "runs/s"
+    }
+  },
+  "bench_done": false,
+  "apps_dir_kb": 3608
+}

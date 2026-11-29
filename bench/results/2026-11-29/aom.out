@@ -1,0 +1,28 @@
+[aom] note_a_spend (com.noteaspend.noteaspend)
+  cold 1: wall 2070.7 ms, host 182.0 ms 
+  cold 2: wall 2015.5 ms, host 156.0 ms 
+  cold 3: wall 2039.0 ms, host 166.0 ms 
+  warm 1: wall 573.8 ms, host 162.0 ms, rss 145760 KB, footprint 92275648, cpu 0.99% 
+  warm 2: wall 571.4 ms, host 157.0 ms, rss 145888 KB, footprint 92423128, cpu 0.79% 
+  warm 3: wall 584.1 ms, host 182.0 ms, rss 146080 KB, footprint 92570560, cpu 0.8% 
+[aom] aom_bench (com.example.aom_bench)
+  cold 1: wall 2591.4 ms, host 121.0 ms 
+  cold 2: wall 2568.2 ms, host 120.0 ms 
+  cold 3: wall 2597.6 ms, host 150.0 ms 
+  warm 1: wall 496.7 ms, host 149.0 ms, rss 152224 KB, footprint 109790168, cpu 12.69% 
+  warm 2: wall 491.6 ms, host 136.0 ms, rss 151888 KB, footprint 109528024, cpu 12.5% 
+  warm 3: wall 465.2 ms, host 121.0 ms, rss 149408 KB, footprint 106595288, cpu 11.32% 
+[aom] material_3_demo (dev.aomcompat.material_3_demo)
+  cold 1: wall 2657.6 ms, host 154.0 ms 
+  cold 2: wall 2620.4 ms, host 133.0 ms 
+  cold 3: wall 2637.2 ms, host 162.0 ms 
+  warm 1: wall 495.3 ms, host 134.0 ms, rss 138224 KB, footprint 81855400, cpu 0.99% 
+  warm 2: wall 505.0 ms, host 128.0 ms, rss 138112 KB, footprint 81724328, cpu 0.79% 
+  warm 3: wall 514.0 ms, host 145.0 ms, rss 138048 KB, footprint 81691584, cpu 0.99% 
+[aom] wonderous (dev.aomcompat.wonders)
+  cold 1: wall 3042.6 ms, host 148.0 ms 
+  cold 2: wall 3003.7 ms, host 163.0 ms 
+  cold 3: wall 3034.0 ms, host 157.0 ms 
+  warm 1: wall 722.2 ms, host 165.0 ms, rss 136912 KB, footprint 98157480, cpu 0.79% 
+  warm 2: wall 724.6 ms, host 160.0 ms, rss 137248 KB, footprint 98485184, cpu 0.79% 
+  warm 3: wall 712.3 ms, host 152.0 ms, rss 137344 KB, footprint 98649024, cpu 0.79% 

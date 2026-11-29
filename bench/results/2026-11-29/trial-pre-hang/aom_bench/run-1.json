@@ -1,0 +1,167 @@
+{
+  "label": "aom_bench",
+  "run": 1,
+  "quiet": {
+    "cpu_idle_pct": 89.38,
+    "waited_s": 2.3,
+    "load1": 1.58,
+    "load5": 3.28
+  },
+  "cold": {
+    "am_start": {
+      "total_ms": 1862,
+      "this_ms": null,
+      "wait_ms": 1866,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=com.example.aom_bench/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: com.example.aom_bench/.MainActivity\nTotalTime: 1862\nWaitTime: 1866\nComplete"
+    },
+    "fully_drawn_ms": 1862,
+    "bench": {
+      "primes_to_200k": {
+        "value": 698.0,
+        "unit": "runs/s"
+      },
+      "fib_27_recursive": {
+        "value": 1130.67,
+        "unit": "runs/s"
+      },
+      "sort_100k_doubles": {
+        "value": 39.6,
+        "unit": "runs/s"
+      },
+      "json_roundtrip_2k": {
+        "value": 573.9,
+        "unit": "runs/s"
+      },
+      "matmul_120": {
+        "value": 203.86,
+        "unit": "runs/s"
+      },
+      "frames": {
+        "value": 306.0,
+        "unit": "count"
+      },
+      "fps": {
+        "value": 59.78,
+        "unit": "fps"
+      },
+      "frame_p50": {
+        "value": 21.7,
+        "unit": "ms"
+      },
+      "frame_p95": {
+        "value": 24.85,
+        "unit": "ms"
+      },
+      "build_p95": {
+        "value": 13.8,
+        "unit": "ms"
+      },
+      "raster_p95": {
+        "value": 11.3,
+        "unit": "ms"
+      },
+      "janky_over_16ms": {
+        "value": 306.0,
+        "unit": "frames"
+      },
+      "total_wall_time": {
+        "value": 13.14,
+        "unit": "s"
+      }
+    },
+    "bench_done": true,
+    "app_pid": "4162",
+    "app_pss_kb": 130408,
+    "app_rss_kb": 203852,
+    "gfxinfo_frames": 1,
+    "gfxinfo_janky": 1,
+    "qemu": {
+      "pids": [
+        71949,
+        71958
+      ],
+      "rss_kb": 4138240,
+      "footprint_bytes": 3028064088,
+      "cpu_pct_5s": 51.53
+    },
+    "guest_data_kb": 188
+  },
+  "warm": {
+    "am_start": {
+      "total_ms": 1645,
+      "this_ms": null,
+      "wait_ms": 1646,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=com.example.aom_bench/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: com.example.aom_bench/.MainActivity\nTotalTime: 1645\nWaitTime: 1646\nComplete"
+    },
+    "fully_drawn_ms": 1645,
+    "bench": {
+      "primes_to_200k": {
+        "value": 693.33,
+        "unit": "runs/s"
+      },
+      "fib_27_recursive": {
+        "value": 1191.33,
+        "unit": "runs/s"
+      },
+      "sort_100k_doubles": {
+        "value": 40.24,
+        "unit": "runs/s"
+      },
+      "json_roundtrip_2k": {
+        "value": 590.67,
+        "unit": "runs/s"
+      },
+      "matmul_120": {
+        "value": 207.58,
+        "unit": "runs/s"
+      },
+      "frames": {
+        "value": 306.0,
+        "unit": "count"
+      },
+      "fps": {
+        "value": 59.77,
+        "unit": "fps"
+      },
+      "frame_p50": {
+        "value": 22.32,
+        "unit": "ms"
+      },
+      "frame_p95": {
+        "value": 25.27,
+        "unit": "ms"
+      },
+      "build_p95": {
+        "value": 14.21,
+        "unit": "ms"
+      },
+      "raster_p95": {
+        "value": 10.82,
+        "unit": "ms"
+      },
+      "janky_over_16ms": {
+        "value": 306.0,
+        "unit": "frames"
+      },
+      "total_wall_time": {
+        "value": 13.14,
+        "unit": "s"
+      }
+    },
+    "bench_done": true
+  },
+  "hot": {
+    "am_start": {
+      "total_ms": 268,
+      "this_ms": null,
+      "wait_ms": 273,
+      "launch_state": "HOT",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=com.example.aom_bench/.MainActivity }\nWarning: Activity not started, its current task has been brought to the front\nStatus: ok\nLaunchState: HOT\nActivity: com.example.aom_bench/.MainActivity\nTotalTime: 268\nWaitTime: 273\nComplete"
+    }
+  }
+}

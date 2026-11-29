@@ -1,0 +1,10 @@
+{
+  "label": "wonderous",
+  "apk": "/Volumes/aom/compat/wonderous/build/app/outputs/flutter-apk/app-release.apk",
+  "package": "dev.aomcompat.wonders",
+  "apk_bytes": 63458651,
+  "install_s": 0.5,
+  "install_output": "Performing Streamed Install\nSuccess",
+  "component": "dev.aomcompat.wonders/.MainActivity",
+  "guest_code_dir_kb": 63564
+}

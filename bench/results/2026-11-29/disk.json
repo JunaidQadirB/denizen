@@ -1,0 +1,42 @@
+{
+  "unit": "KiB (du -sk, allocated blocks)",
+  "aom": {
+    "runtime_dirs": {
+      "371f77202a73e8dff57a8b3bff75bca55c090aee": 31964
+    },
+    "runtime_total": 31964,
+    "substitutes": 18444,
+    "cli_binary": 416,
+    "per_app": {
+      "note_a_spend": {
+        "package": "com.noteaspend.noteaspend",
+        "apk_bytes": 155804637,
+        "unpacked_kb": 12196
+      },
+      "aom_bench": {
+        "package": "com.example.aom_bench",
+        "apk_bytes": 15241803,
+        "unpacked_kb": 3608
+      },
+      "material_3_demo": {
+        "package": "dev.aomcompat.material_3_demo",
+        "apk_bytes": 18677517,
+        "unpacked_kb": 6948
+      },
+      "wonderous": {
+        "package": "dev.aomcompat.wonders",
+        "apk_bytes": 63458651,
+        "unpacked_kb": 52792
+      }
+    }
+  },
+  "emulator": {
+    "emulator_dir": 1179364,
+    "system_image": 4467960,
+    "system_image_path": "~/Library/Android/sdk/system-images/android-36/google_apis/arm64-v8a",
+    "avd_total": 11833880,
+    "avd_snapshots": 1080404,
+    "avd_userdata": 10234176,
+    "note": "AVD size is whatever this AVD has accumulated (userdata, snapshots); a fresh AVD is smaller. Per-app guest sizes (installed code dir) are in emu/<label>/meta.json."
+  }
+}

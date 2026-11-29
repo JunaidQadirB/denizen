@@ -1,0 +1,47 @@
+[emu] boot_completed after 10.2 s; settling 60 s
+[emu] baseline qemu (no app): {'pids': [91473, 91480], 'procs': {'91473': 'qemu-system-aarch64', '91480': 'netsimd'}, 'rss_kb': 4623312, 'top_by_pid': {'91473': {'mem_mib': 4587.0, 'cmprs_mib': 0.0}, '91480': {'mem_mib': 6.484375, 'cmprs_mib': 0.0}}, 'top_mem_mib': 4593.5, 'top_cmprs_mib': 0, 'cpu_pct_5s': 17.97, 'footprint_by_pid': {'91473': None}, 'footprint_bytes': None, 'quiet': {'cpu_idle_pct': 93.23, 'waited_s': 2.3, 'load1': 2.07, 'load5': 2.38}}
+[emu] note_a_spend (com.noteaspend.noteaspend) install: rming Streamed Install
+Success in 0.6 s
+  cold 1: TotalTime 385 ms, fully drawn None ms, PSS 99931 KB, qemu rss 4765200 KB, cpu 6.74%
+  warm 1: TotalTime 170 ms, fully drawn None ms
+  hot  1: TotalTime 88 ms (HOT)
+  cold 2: TotalTime 348 ms, fully drawn None ms, PSS 95304 KB, qemu rss 3395920 KB, cpu 10.46%
+  warm 2: TotalTime 192 ms, fully drawn None ms
+  hot  2: TotalTime 38 ms (HOT)
+  cold 3: TotalTime 295 ms, fully drawn None ms, PSS 94365 KB, qemu rss 3619072 KB, cpu 28.79%
+  warm 3: TotalTime 202 ms, fully drawn None ms
+  hot  3: TotalTime 36 ms (HOT)
+[emu] aom_bench (com.example.aom_bench) install: rming Streamed Install
+Success in 0.4 s
+  cold 1: TotalTime 1746 ms, fully drawn 1746 ms, PSS 127889 KB, qemu rss 3828336 KB, cpu 49.63%
+  warm 1: TotalTime 1640 ms, fully drawn 1640 ms
+  hot  1: TotalTime 42 ms (HOT)
+  cold 2: TotalTime 1726 ms, fully drawn 1726 ms, PSS 129570 KB, qemu rss 3839664 KB, cpu 52.43%
+  warm 2: TotalTime 1643 ms, fully drawn 1643 ms
+  hot  2: TotalTime 36 ms (HOT)
+  cold 3: TotalTime 1730 ms, fully drawn 1730 ms, PSS 127661 KB, qemu rss 3851664 KB, cpu 50.66%
+  warm 3: TotalTime 1645 ms, fully drawn 1645 ms
+  hot  3: TotalTime 30 ms (HOT)
+[emu] material_3_demo (dev.aomcompat.material_3_demo) install: rming Streamed Install
+Success in 0.4 s
+  cold 1: TotalTime 1030 ms, fully drawn 1030 ms, PSS 87232 KB, qemu rss 3890160 KB, cpu 9.24%
+  warm 1: TotalTime 179 ms, fully drawn 179 ms
+  hot  1: TotalTime 33 ms (HOT)
+  cold 2: TotalTime 254 ms, fully drawn 254 ms, PSS 86313 KB, qemu rss 3893200 KB, cpu 9.52%
+  warm 2: TotalTime 181 ms, fully drawn 181 ms
+  hot  2: TotalTime 38 ms (HOT)
+  cold 3: TotalTime 270 ms, fully drawn 270 ms, PSS 84731 KB, qemu rss 3897952 KB, cpu 9.66%
+  warm 3: TotalTime 234 ms, fully drawn 234 ms
+  hot  3: TotalTime 32 ms (HOT)
+[emu] wonderous (dev.aomcompat.wonders) install: rming Streamed Install
+Success in 0.5 s
+  cold 1: TotalTime 264 ms, fully drawn 264 ms, PSS 94610 KB, qemu rss 3959472 KB, cpu 14.22%
+  warm 1: TotalTime 182 ms, fully drawn 182 ms
+  hot  1: TotalTime 44 ms (HOT)
+  cold 2: TotalTime 248 ms, fully drawn 248 ms, PSS 89999 KB, qemu rss 3960944 KB, cpu 8.67%
+  warm 2: TotalTime 136 ms, fully drawn 136 ms
+  hot  2: TotalTime 40 ms (HOT)
+  cold 3: TotalTime 290 ms, fully drawn 290 ms, PSS 90027 KB, qemu rss 3968288 KB, cpu 8.09%
+  warm 3: TotalTime 168 ms, fully drawn 168 ms
+  hot  3: TotalTime 42 ms (HOT)
+[emu] emulator stopped

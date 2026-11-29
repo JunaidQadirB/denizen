@@ -1,0 +1,77 @@
+{
+  "label": "note_a_spend",
+  "run": 2,
+  "quiet": {
+    "cpu_idle_pct": 89.5,
+    "waited_s": 40.5,
+    "load1": 11.22,
+    "load5": 4.96
+  },
+  "cold": {
+    "am_start": {
+      "total_ms": 348,
+      "this_ms": null,
+      "wait_ms": 352,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=com.noteaspend.noteaspend/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: com.noteaspend.noteaspend/com.jerboahq.noteaspend.MainActivity\nTotalTime: 348\nWaitTime: 352\nComplete"
+    },
+    "fully_drawn_ms": null,
+    "flutter_renderer": "impeller/OpenGLES",
+    "app_pid": "4884",
+    "app_pss_kb": 95304,
+    "app_rss_kb": 173284,
+    "gfxinfo_frames": 1,
+    "gfxinfo_janky": 1,
+    "qemu": {
+      "pids": [
+        91473,
+        91480
+      ],
+      "procs": {
+        "91473": "qemu-system-aarch64",
+        "91480": "netsimd"
+      },
+      "rss_kb": 3395920,
+      "top_by_pid": {
+        "91473": {
+          "mem_mib": 4866.0,
+          "cmprs_mib": 1372.0
+        },
+        "91480": {
+          "mem_mib": 6.484375,
+          "cmprs_mib": 3.0
+        }
+      },
+      "top_mem_mib": 4872.5,
+      "top_cmprs_mib": 1375.0,
+      "cpu_pct_5s": 10.46,
+      "footprint_by_pid": {
+        "91473": null
+      },
+      "footprint_bytes": null
+    },
+    "guest_data_kb": 508
+  },
+  "warm": {
+    "am_start": {
+      "total_ms": 192,
+      "this_ms": null,
+      "wait_ms": 194,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=com.noteaspend.noteaspend/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: com.noteaspend.noteaspend/com.jerboahq.noteaspend.MainActivity\nTotalTime: 192\nWaitTime: 194\nComplete"
+    },
+    "fully_drawn_ms": null
+  },
+  "hot": {
+    "am_start": {
+      "total_ms": 38,
+      "this_ms": null,
+      "wait_ms": 40,
+      "launch_state": "HOT",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=com.noteaspend.noteaspend/.MainActivity }\nWarning: Activity not started, its current task has been brought to the front\nStatus: ok\nLaunchState: HOT\nActivity: com.noteaspend.noteaspend/com.jerboahq.noteaspend.MainActivity\nTotalTime: 38\nWaitTime: 40\nComplete"
+    }
+  }
+}

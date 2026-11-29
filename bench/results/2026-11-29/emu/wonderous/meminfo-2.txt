@@ -1,0 +1,74 @@
+Applications Memory Usage (in Kilobytes):
+Uptime: 819230 Realtime: 819230
+
+** MEMINFO in pid 8280 [dev.aomcompat.wonders] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    25236    25180       20       55    26112    42460    36907     1813
+  Dalvik Heap     1726     1692        8      157     2256     4846     2423     2423
+ Dalvik Other      712      692        8       89      916                           
+        Stack      672      672        0        0      676                           
+       Ashmem       98        0        0        0      464                           
+    Other dev       26        8       12        0      252                           
+     .so mmap     8418      284     4584       14    33084                           
+    .jar mmap     3916        0      488        0    31516                           
+    .apk mmap    16453      396    15816        0    17356                           
+    .ttf mmap    10594        0    10260        0    11172                           
+    .dex mmap     1671        0     1660        0     2448                           
+    .oat mmap     1120        0      100        0    11040                           
+    .art mmap     1805     1024      196      296    16476                           
+   Other mmap     4626        4     4468        0     5500                           
+      Unknown    12314    12224       84        1    12788                           
+        TOTAL    89999    42176    37704      612   172056    47306    39330     4236
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     2912                          18732
+         Native Heap:    25180                          26112
+                Code:    33588                         106640
+               Stack:      672                            676
+            Graphics:        0                              0
+       Private Other:    17528
+              System:    10119
+             Unknown:                                   19896
+ 
+           TOTAL PSS:    89999            TOTAL RSS:   172056       TOTAL SWAP PSS:      612
+ 
+ Objects
+               Views:        6         ViewRootImpl:        1
+         AppContexts:        7           Activities:        1
+              Assets:       27        AssetManagers:        0
+       Local Binders:       21        Proxy Binders:       64
+       Parcel memory:       10         Parcel count:       35
+    Death Recipients:        0             WebViews:        0
+ 
+ Native Allocations
+                         Count                       Total(kB)
+                        ------                         ------
+    Other (malloced):      318                             28
+ Other (nonmalloced):       83                             61
+ 
+ SQL
+         MEMORY_USED:      296
+  PAGECACHE_OVERFLOW:       79          MALLOC_SIZE:       46
+ 
+ DATABASES
+      pgsz     dbsz   Lookaside(b) cache hits cache misses cache size  Dbname
+PER CONNECTION STATS
+         4      104            123    11    54    12  /data/user/0/dev.aomcompat.wonders/no_backup/androidx.work.workdb
+         4        8                    0     0     0    (attached) temp
+         4      104             56     7    24     6  /data/user/0/dev.aomcompat.wonders/no_backup/androidx.work.workdb (1)
+POOL STATS
+     cache hits  cache misses    cache size  Dbname
+             18            82           100  /data/user/0/dev.aomcompat.wonders/no_backup/androidx.work.workdb
+ 
+ Asset Allocations
+    : 35K
+    : 102K
+    : 160K
+    : 158K
+    : 160K
+    : 159K
+    : 160K

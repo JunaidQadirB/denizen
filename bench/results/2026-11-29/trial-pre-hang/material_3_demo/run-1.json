@@ -1,0 +1,57 @@
+{
+  "label": "material_3_demo",
+  "run": 1,
+  "quiet": {
+    "cpu_idle_pct": 95.36,
+    "waited_s": 31.0,
+    "load1": 10.99,
+    "load5": 5.24
+  },
+  "cold": {
+    "am_start": {
+      "total_ms": 359,
+      "this_ms": null,
+      "wait_ms": 362,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=dev.aomcompat.material_3_demo/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: dev.aomcompat.material_3_demo/.MainActivity\nTotalTime: 359\nWaitTime: 362\nComplete"
+    },
+    "fully_drawn_ms": 359,
+    "app_pid": "4956",
+    "app_pss_kb": 87889,
+    "app_rss_kb": 162792,
+    "gfxinfo_frames": 1,
+    "gfxinfo_janky": 1,
+    "qemu": {
+      "pids": [
+        71949,
+        71958
+      ],
+      "rss_kb": 3445472,
+      "footprint_bytes": 2806667168,
+      "cpu_pct_5s": 15.19
+    },
+    "guest_data_kb": 192
+  },
+  "warm": {
+    "am_start": {
+      "total_ms": 176,
+      "this_ms": null,
+      "wait_ms": 178,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=dev.aomcompat.material_3_demo/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: dev.aomcompat.material_3_demo/.MainActivity\nTotalTime: 176\nWaitTime: 178\nComplete"
+    },
+    "fully_drawn_ms": 176
+  },
+  "hot": {
+    "am_start": {
+      "total_ms": 41,
+      "this_ms": null,
+      "wait_ms": 44,
+      "launch_state": "HOT",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=dev.aomcompat.material_3_demo/.MainActivity }\nWarning: Activity not started, its current task has been brought to the front\nStatus: ok\nLaunchState: HOT\nActivity: dev.aomcompat.material_3_demo/.MainActivity\nTotalTime: 41\nWaitTime: 44\nComplete"
+    }
+  }
+}

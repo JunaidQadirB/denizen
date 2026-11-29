@@ -1,0 +1,13 @@
+   2566.4  [aom] snapshot loaded at 96 ms
+   2567.0  [IMPORTANT:flutter/shell/platform/embedder/embedder_surface_metal_impeller.mm(55)] Using the Impeller rendering backend (Metal).
+   2571.2  [aom] engine running at 101 ms
+   2573.7  [aom] vsync: display link, 120 Hz screen
+   2575.3  [aom] lifecycle: AppLifecycleState.resumed
+   2581.6  [aom] vsync: first request at 111 ms
+   2591.4  [aom] first frame presented at 121 ms
+   2597.1  [aom] vsync: first tick at 127 ms (pending=0)
+   4117.7  [aom] lifecycle: AppLifecycleState.paused
+   4117.7  [aom] lifecycle: AppLifecycleState.detached
+   4140.9  [flutter] BENCH primes_to_200k 1268.00 runs/s
+   4144.3  [aom] lifecycle: AppLifecycleState.inactive
+   4144.3  embedder.cc (3095): 'FlutterEngineSendPlatformMessage' returned 'kInternalInconsistency'. Could not send a message to the running Flutter application.

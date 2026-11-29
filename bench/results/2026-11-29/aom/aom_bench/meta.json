@@ -1,0 +1,6 @@
+{
+  "label": "aom_bench",
+  "apk": "/Volumes/aom/testapps/bench/build/app/outputs/flutter-apk/app-release.apk",
+  "package": "com.example.aom_bench",
+  "apk_bytes": 15241803
+}

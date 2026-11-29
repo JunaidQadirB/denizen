@@ -1,0 +1,187 @@
+{
+  "label": "aom_bench",
+  "run": 2,
+  "quiet": {
+    "cpu_idle_pct": 88.1,
+    "waited_s": 23.3,
+    "load1": 3.43,
+    "load5": 3.64
+  },
+  "cold": {
+    "am_start": {
+      "total_ms": 1726,
+      "this_ms": null,
+      "wait_ms": 1731,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=com.example.aom_bench/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: com.example.aom_bench/.MainActivity\nTotalTime: 1726\nWaitTime: 1731\nComplete"
+    },
+    "fully_drawn_ms": 1726,
+    "bench": {
+      "primes_to_200k": {
+        "value": 682.21,
+        "unit": "runs/s"
+      },
+      "fib_27_recursive": {
+        "value": 1223.33,
+        "unit": "runs/s"
+      },
+      "sort_100k_doubles": {
+        "value": 40.29,
+        "unit": "runs/s"
+      },
+      "json_roundtrip_2k": {
+        "value": 601.33,
+        "unit": "runs/s"
+      },
+      "matmul_120": {
+        "value": 212.24,
+        "unit": "runs/s"
+      },
+      "frames": {
+        "value": 306.0,
+        "unit": "count"
+      },
+      "fps": {
+        "value": 59.79,
+        "unit": "fps"
+      },
+      "frame_p50": {
+        "value": 21.55,
+        "unit": "ms"
+      },
+      "frame_p95": {
+        "value": 24.51,
+        "unit": "ms"
+      },
+      "build_p95": {
+        "value": 12.37,
+        "unit": "ms"
+      },
+      "raster_p95": {
+        "value": 11.23,
+        "unit": "ms"
+      },
+      "janky_over_16ms": {
+        "value": 306.0,
+        "unit": "frames"
+      },
+      "total_wall_time": {
+        "value": 13.15,
+        "unit": "s"
+      }
+    },
+    "bench_done": true,
+    "flutter_renderer": "impeller/OpenGLES",
+    "app_pid": "6469",
+    "app_pss_kb": 129570,
+    "app_rss_kb": 206624,
+    "gfxinfo_frames": 1,
+    "gfxinfo_janky": 1,
+    "qemu": {
+      "pids": [
+        91473,
+        91480
+      ],
+      "procs": {
+        "91473": "qemu-system-aarch64",
+        "91480": "netsimd"
+      },
+      "rss_kb": 3839664,
+      "top_by_pid": {
+        "91473": {
+          "mem_mib": 4766.0,
+          "cmprs_mib": 658.0
+        },
+        "91480": {
+          "mem_mib": 6.515625,
+          "cmprs_mib": 2.578125
+        }
+      },
+      "top_mem_mib": 4772.5,
+      "top_cmprs_mib": 660.6,
+      "cpu_pct_5s": 52.43,
+      "footprint_by_pid": {
+        "91473": null
+      },
+      "footprint_bytes": null
+    },
+    "guest_data_kb": 188
+  },
+  "warm": {
+    "am_start": {
+      "total_ms": 1643,
+      "this_ms": null,
+      "wait_ms": 1643,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=com.example.aom_bench/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: com.example.aom_bench/.MainActivity\nTotalTime: 1643\nWaitTime: 1643\nComplete"
+    },
+    "fully_drawn_ms": 1643,
+    "bench": {
+      "primes_to_200k": {
+        "value": 672.67,
+        "unit": "runs/s"
+      },
+      "fib_27_recursive": {
+        "value": 1232.0,
+        "unit": "runs/s"
+      },
+      "sort_100k_doubles": {
+        "value": 35.03,
+        "unit": "runs/s"
+      },
+      "json_roundtrip_2k": {
+        "value": 602.27,
+        "unit": "runs/s"
+      },
+      "matmul_120": {
+        "value": 212.52,
+        "unit": "runs/s"
+      },
+      "frames": {
+        "value": 306.0,
+        "unit": "count"
+      },
+      "fps": {
+        "value": 59.78,
+        "unit": "fps"
+      },
+      "frame_p50": {
+        "value": 21.1,
+        "unit": "ms"
+      },
+      "frame_p95": {
+        "value": 24.11,
+        "unit": "ms"
+      },
+      "build_p95": {
+        "value": 12.65,
+        "unit": "ms"
+      },
+      "raster_p95": {
+        "value": 10.68,
+        "unit": "ms"
+      },
+      "janky_over_16ms": {
+        "value": 306.0,
+        "unit": "frames"
+      },
+      "total_wall_time": {
+        "value": 13.14,
+        "unit": "s"
+      }
+    },
+    "bench_done": true
+  },
+  "hot": {
+    "am_start": {
+      "total_ms": 36,
+      "this_ms": null,
+      "wait_ms": 38,
+      "launch_state": "HOT",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=com.example.aom_bench/.MainActivity }\nWarning: Activity not started, its current task has been brought to the front\nStatus: ok\nLaunchState: HOT\nActivity: com.example.aom_bench/.MainActivity\nTotalTime: 36\nWaitTime: 38\nComplete"
+    }
+  }
+}

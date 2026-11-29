@@ -1,0 +1,78 @@
+{
+  "label": "aom_bench",
+  "kind": "warm",
+  "run": 1,
+  "quiet": {
+    "cpu_idle_pct": 89.16,
+    "waited_s": 2.3,
+    "load1": 1.5,
+    "load5": 3.05
+  },
+  "wall_ms": 496.7,
+  "host_ms": 149.0,
+  "pre_host_ms": 347.7,
+  "pids": [
+    75102
+  ],
+  "rss_kb": 152224,
+  "footprint_bytes": 109790168,
+  "cpu_pct_5s": 12.69,
+  "renderer": "impeller",
+  "substituted": null,
+  "bench": {
+    "primes_to_200k": {
+      "value": 1266.0,
+      "unit": "runs/s"
+    },
+    "fib_27_recursive": {
+      "value": 1225.33,
+      "unit": "runs/s"
+    },
+    "sort_100k_doubles": {
+      "value": 39.4,
+      "unit": "runs/s"
+    },
+    "json_roundtrip_2k": {
+      "value": 622.67,
+      "unit": "runs/s"
+    },
+    "matmul_120": {
+      "value": 174.67,
+      "unit": "runs/s"
+    },
+    "frames": {
+      "value": 605.0,
+      "unit": "count"
+    },
+    "fps": {
+      "value": 119.57,
+      "unit": "fps"
+    },
+    "frame_p50": {
+      "value": 12.06,
+      "unit": "ms"
+    },
+    "frame_p95": {
+      "value": 13.96,
+      "unit": "ms"
+    },
+    "build_p95": {
+      "value": 8.63,
+      "unit": "ms"
+    },
+    "raster_p95": {
+      "value": 4.75,
+      "unit": "ms"
+    },
+    "janky_over_16ms": {
+      "value": 12.0,
+      "unit": "frames"
+    },
+    "total_wall_time": {
+      "value": 13.16,
+      "unit": "s"
+    }
+  },
+  "bench_done": true,
+  "apps_dir_kb": 3608
+}

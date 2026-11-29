@@ -1,0 +1,10 @@
+{
+  "label": "material_3_demo",
+  "apk": "/Volumes/aom/compat/samples/material_3_demo/build/app/outputs/flutter-apk/app-release.apk",
+  "package": "dev.aomcompat.material_3_demo",
+  "apk_bytes": 18677517,
+  "install_s": 0.4,
+  "install_output": "Performing Streamed Install\nSuccess",
+  "component": "dev.aomcompat.material_3_demo/.MainActivity",
+  "guest_code_dir_kb": 18800
+}

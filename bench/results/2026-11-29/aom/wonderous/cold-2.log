@@ -1,0 +1,20 @@
+   2801.3  [aom] substituted: libdartjni.so
+   2945.5  [aom] snapshot loaded at 105 ms
+   2946.2  [IMPORTANT:flutter/shell/platform/embedder/embedder_surface_metal_impeller.mm(55)] Using the Impeller rendering backend (Metal).
+   2950.5  [aom] engine running at 110 ms
+   2956.0  [aom] vsync: display link, 120 Hz screen
+   2958.8  [aom] lifecycle: AppLifecycleState.resumed
+   2960.1  [aom] vsync: first request at 119 ms
+   2965.0  [flutter] bootstrap start...
+   2965.6  [flutter] Navigate to: /
+   2997.4  2026-11-29 05:21:42.996 aom-host[76360:19911878] [aomjni] fake JVM ready (data /private/tmp/aom-bench-apps/dev.aomcompat.wonders/data)
+   2997.6  [flutter] Saving...
+   2998.1  [flutter] setting discoveredCount for home widget 0
+   2999.4  [aom] vsync: first tick at 159 ms (pending=0)
+   3000.7  [flutter] Shifting to intro screen
+   3000.7  [flutter] Navigate to: /welcome
+   3003.7  [aom] first frame presented at 163 ms
+   4536.3  [aom] lifecycle: AppLifecycleState.paused
+   4536.3  [aom] lifecycle: AppLifecycleState.detached
+   4539.3  [aom] lifecycle: AppLifecycleState.inactive
+   4539.3  embedder.cc (3095): 'FlutterEngineSendPlatformMessage' returned 'kInternalInconsistency'. Could not send a message to the running Flutter application.

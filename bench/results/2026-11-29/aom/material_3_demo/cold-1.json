@@ -1,0 +1,17 @@
+{
+  "label": "material_3_demo",
+  "kind": "cold",
+  "run": 1,
+  "quiet": {
+    "cpu_idle_pct": 95.23,
+    "waited_s": 2.3,
+    "load1": 2.44,
+    "load5": 2.92
+  },
+  "wall_ms": 2657.6,
+  "host_ms": 154.0,
+  "pre_host_ms": 2503.6,
+  "renderer": "impeller",
+  "substituted": null,
+  "apps_dir_kb": 6948
+}

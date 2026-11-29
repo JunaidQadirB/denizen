@@ -1,0 +1,17 @@
+--------- beginning of system
+11-29 06:18:15.473   684  1984 W ActivityTaskManager: callingPackage for (uid=0, pid=5344) has no WPC
+11-29 06:18:15.477   684  1984 I ActivityTaskManager: START u0 {flg=0x10000000 xflg=0x4 cmp=com.noteaspend.noteaspend/.MainActivity} with LAUNCH_SINGLE_TOP from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+--------- beginning of main
+11-29 06:18:15.590  5347  5366 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 06:18:15.642  5347  5347 I flutter : .env file not found or could not be loaded: Instance of 'FileNotFoundError'
+11-29 06:18:15.642  5347  5347 I flutter : Falling back to --dart-define values if provided
+11-29 06:18:15.724  5347  5347 I flutter : Supabase not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.
+11-29 06:18:15.737  5347  5347 I flutter : INFO | 2026-11-29 06:18:15.735845 | AppProvider | Model config loaded successfully.
+11-29 06:18:15.737  5347  5347 I flutter : INFO | 2026-11-29 06:18:15.737205 | AppProvider | Vocabulary size: 1513 words.
+11-29 06:18:15.737  5347  5347 I flutter : INFO | 2026-11-29 06:18:15.737220 | AppProvider | Number of categories: 80.
+11-29 06:18:15.737  5347  5347 I flutter : INFO | 2026-11-29 06:18:15.737230 | AppProvider | Sequence length: 30.
+11-29 06:18:15.753  5347  5347 I flutter : INFO | 2026-11-29 06:18:15.753358 | AppProvider | TFLite model (personal_finance_classifier) loaded successfully.
+11-29 06:18:15.753  5347  5347 I flutter : INFO | 2026-11-29 06:18:15.753422 | AppProvider | DEBUG: Model output shape: [1, 80]. Number of labels provided: 80
+11-29 06:18:15.770   684   706 I ActivityTaskManager: Displayed com.noteaspend.noteaspend/.MainActivity for user 0: +295ms
+11-29 06:18:15.772  5347  5347 I flutter : INFO | 2026-11-29 06:18:15.772643 | AppProvider | AnalyticsService initialized. 0 corrections stored locally.
+11-29 06:18:15.772  5347  5347 I flutter : INFO | 2026-11-29 06:18:15.772676 | AppProvider | Supabase not configured - sync service will use custom backend if configured

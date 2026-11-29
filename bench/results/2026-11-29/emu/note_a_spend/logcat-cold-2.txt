@@ -1,0 +1,17 @@
+--------- beginning of system
+11-29 06:17:00.598   684  1987 W ActivityTaskManager: callingPackage for (uid=0, pid=4881) has no WPC
+11-29 06:17:00.601   684  1987 I ActivityTaskManager: START u0 {flg=0x10000000 xflg=0x4 cmp=com.noteaspend.noteaspend/.MainActivity} with LAUNCH_SINGLE_TOP from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+--------- beginning of main
+11-29 06:17:00.752  4884  4910 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 06:17:00.805  4884  4884 I flutter : .env file not found or could not be loaded: Instance of 'FileNotFoundError'
+11-29 06:17:00.805  4884  4884 I flutter : Falling back to --dart-define values if provided
+11-29 06:17:00.895  4884  4884 I flutter : Supabase not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.
+11-29 06:17:00.909  4884  4884 I flutter : INFO | 2026-11-29 06:17:00.907614 | AppProvider | Model config loaded successfully.
+11-29 06:17:00.909  4884  4884 I flutter : INFO | 2026-11-29 06:17:00.909579 | AppProvider | Vocabulary size: 1513 words.
+11-29 06:17:00.909  4884  4884 I flutter : INFO | 2026-11-29 06:17:00.909589 | AppProvider | Number of categories: 80.
+11-29 06:17:00.909  4884  4884 I flutter : INFO | 2026-11-29 06:17:00.909593 | AppProvider | Sequence length: 30.
+11-29 06:17:00.927  4884  4884 I flutter : INFO | 2026-11-29 06:17:00.927277 | AppProvider | TFLite model (personal_finance_classifier) loaded successfully.
+11-29 06:17:00.927  4884  4884 I flutter : INFO | 2026-11-29 06:17:00.927342 | AppProvider | DEBUG: Model output shape: [1, 80]. Number of labels provided: 80
+11-29 06:17:00.946  4884  4884 I flutter : INFO | 2026-11-29 06:17:00.946469 | AppProvider | AnalyticsService initialized. 0 corrections stored locally.
+11-29 06:17:00.946  4884  4884 I flutter : INFO | 2026-11-29 06:17:00.946505 | AppProvider | Supabase not configured - sync service will use custom backend if configured
+11-29 06:17:00.948   684   706 I ActivityTaskManager: Displayed com.noteaspend.noteaspend/.MainActivity for user 0: +348ms

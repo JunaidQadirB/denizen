@@ -1,0 +1,34 @@
+    382.5  [aom] substituted: libllamadart.so, libtensorflowlite_jni.so
+    529.5  [aom] snapshot loaded at 127 ms
+    530.2  [IMPORTANT:flutter/shell/platform/embedder/embedder_surface_metal_impeller.mm(55)] Using the Impeller rendering backend (Metal).
+    534.3  [aom] engine running at 132 ms
+    539.6  [aom] vsync: display link, 120 Hz screen
+    542.0  [aom] lifecycle: AppLifecycleState.resumed
+    543.5  [aom] vsync: first request at 141 ms
+    549.5  [flutter] .env file not found or could not be loaded: Instance of 'FileNotFoundError'
+    549.6  [flutter] Falling back to --dart-define values if provided
+    578.5  [aom] vsync: first tick at 176 ms (pending=0)
+    581.6  [flutter] Supabase not configured. Set SUPABASE_URL and SUPABASE_ANON_KEY environment variables.
+    582.1  2026-11-29 05:18:09.065 aom-host[74656:19902088] [aom] unhandled: com.jerboahq.noteaspend/quick_capture
+    583.3  [flutter] INFO | 2026-11-29 05:18:09.066859 | AppProvider | Model config loaded successfully.
+    583.3  [flutter] INFO | 2026-11-29 05:18:09.066879 | AppProvider | Vocabulary size: 1513 words.
+    583.3  [flutter] INFO | 2026-11-29 05:18:09.066883 | AppProvider | Number of categories: 80.
+    583.3  [flutter] INFO | 2026-11-29 05:18:09.066885 | AppProvider | Sequence length: 30.
+    583.4  [flutter] share intake initial error: type 'List<Object?>' is not a subtype of type 'String'
+    583.4  [flutter] widget quick capture initial error: MissingPluginException(No implementation found for method getPendingQuickCapture on channel com.jerboahq.noteaspend/quick_capture)
+    584.1  [aom] first frame presented at 182 ms
+    584.5  [flutter] INFO | 2026-11-29 05:18:09.068099 | AppProvider | TFLite model (personal_finance_classifier) loaded successfully.
+    584.5  [flutter] INFO | 2026-11-29 05:18:09.068123 | AppProvider | DEBUG: Model output shape: [1, 80]. Number of labels provided: 80
+    585.1  [flutter] INFO | 2026-11-29 05:18:09.068726 | AppProvider | AnalyticsService initialized. 0 corrections stored locally.
+    585.1  [flutter] INFO | 2026-11-29 05:18:09.068733 | AppProvider | Supabase not configured - sync service will use custom backend if configured
+    586.6  2026-11-29 05:18:09.070 aom-host[74656:19902088] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+    586.9  2026-11-29 05:18:09.070 aom-host[74656:19902088] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+    587.5  2026-11-29 05:18:09.071 aom-host[74656:19902088] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+    591.6  2026-11-29 05:18:09.075 aom-host[74656:19902088] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+    591.8  2026-11-29 05:18:09.075 aom-host[74656:19902088] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+    592.0  2026-11-29 05:18:09.075 aom-host[74656:19902088] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+    592.2  2026-11-29 05:18:09.075 aom-host[74656:19902088] [aom] notification (not shown: run as an installed .app): <null> — Spent anything today? Note it before you forget.
+  15740.8  [aom] lifecycle: AppLifecycleState.paused
+  15740.8  [aom] lifecycle: AppLifecycleState.detached
+  15743.9  [aom] lifecycle: AppLifecycleState.inactive
+  15743.9  embedder.cc (3095): 'FlutterEngineSendPlatformMessage' returned 'kInternalInconsistency'. Could not send a message to the running Flutter application.

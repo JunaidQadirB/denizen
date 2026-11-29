@@ -1,0 +1,7 @@
+--------- beginning of system
+11-29 06:23:27.337   684  1312 W ActivityTaskManager: callingPackage for (uid=0, pid=7469) has no WPC
+11-29 06:23:27.340   684  1312 I ActivityTaskManager: START u0 {flg=0x10000000 xflg=0x4 cmp=dev.aomcompat.material_3_demo/.MainActivity} with LAUNCH_SINGLE_TOP from uid 0 (BAL_ALLOW_ALLOWLISTED_UID) result code=0
+--------- beginning of main
+11-29 06:23:27.919  7473  7491 I flutter : [IMPORTANT:flutter/shell/platform/android/android_context_gl_impeller.cc(105)] Using the Impeller rendering backend (OpenGLES).
+11-29 06:23:28.371   684   706 I ActivityTaskManager: Displayed dev.aomcompat.material_3_demo/.MainActivity for user 0: +1s30ms
+11-29 06:23:28.371   684   706 I ActivityTaskManager: Fully drawn dev.aomcompat.material_3_demo/.MainActivity: +1s30ms

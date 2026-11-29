@@ -1,0 +1,77 @@
+{
+  "label": "material_3_demo",
+  "run": 2,
+  "quiet": {
+    "cpu_idle_pct": 89.12,
+    "waited_s": 2.4,
+    "load1": 9.44,
+    "load5": 4.89
+  },
+  "cold": {
+    "am_start": {
+      "total_ms": 254,
+      "this_ms": null,
+      "wait_ms": 256,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=dev.aomcompat.material_3_demo/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: dev.aomcompat.material_3_demo/.MainActivity\nTotalTime: 254\nWaitTime: 256\nComplete"
+    },
+    "fully_drawn_ms": 254,
+    "flutter_renderer": "impeller/OpenGLES",
+    "app_pid": "7641",
+    "app_pss_kb": 86313,
+    "app_rss_kb": 163608,
+    "gfxinfo_frames": 1,
+    "gfxinfo_janky": 1,
+    "qemu": {
+      "pids": [
+        91473,
+        91480
+      ],
+      "procs": {
+        "91473": "qemu-system-aarch64",
+        "91480": "netsimd"
+      },
+      "rss_kb": 3893200,
+      "top_by_pid": {
+        "91473": {
+          "mem_mib": 4613.0,
+          "cmprs_mib": 614.0
+        },
+        "91480": {
+          "mem_mib": 6.515625,
+          "cmprs_mib": 2.578125
+        }
+      },
+      "top_mem_mib": 4619.5,
+      "top_cmprs_mib": 616.6,
+      "cpu_pct_5s": 9.52,
+      "footprint_by_pid": {
+        "91473": null
+      },
+      "footprint_bytes": null
+    },
+    "guest_data_kb": 192
+  },
+  "warm": {
+    "am_start": {
+      "total_ms": 181,
+      "this_ms": null,
+      "wait_ms": 182,
+      "launch_state": "COLD",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=dev.aomcompat.material_3_demo/.MainActivity }\nStatus: ok\nLaunchState: COLD\nActivity: dev.aomcompat.material_3_demo/.MainActivity\nTotalTime: 181\nWaitTime: 182\nComplete"
+    },
+    "fully_drawn_ms": 181
+  },
+  "hot": {
+    "am_start": {
+      "total_ms": 38,
+      "this_ms": null,
+      "wait_ms": 40,
+      "launch_state": "HOT",
+      "status": "ok",
+      "raw": "Starting: Intent { cmp=dev.aomcompat.material_3_demo/.MainActivity }\nWarning: Activity not started, its current task has been brought to the front\nStatus: ok\nLaunchState: HOT\nActivity: dev.aomcompat.material_3_demo/.MainActivity\nTotalTime: 38\nWaitTime: 40\nComplete"
+    }
+  }
+}
