@@ -298,20 +298,38 @@ public class Path {
     public enum Op { DIFFERENCE, INTERSECT, UNION, XOR, REVERSE_DIFFERENCE }
 
     /**
-     * Combines this path with another. Exact boolean geometry isn't implemented: UNION and XOR
-     * are kept as both contours (filled with even-odd for XOR), which draws the same; the
-     * others report failure, so callers fall back to clipping.
+     * Combines this path with another, as exact geometry (Core Graphics' boolean path
+     * operations). The result is stored in this path; either argument may be this path.
      */
     public boolean op(Path path, Op op) { return op(this, path, op); }
 
     public boolean op(Path path1, Path path2, Op op) {
-        if (op != Op.UNION && op != Op.XOR) return false;
-        Path out = new Path(path1);
-        out.addPath(path2);
-        if (op == Op.XOR) out.setFillType(FillType.EVEN_ODD);
-        set(out);
+        boolean evenOdd = path1.fillType == FillType.EVEN_ODD || path1.fillType == FillType.INVERSE_EVEN_ODD;
+        float[] r = nativeOp(path1.verbArray(), path1.pointArray(), path2.verbArray(), path2.pointArray(), evenOdd,
+                op.ordinal());
+        if (r == null) return false;
+        FillType keep = path1.fillType;
+        reset();
+        for (int i = 0; i < r.length; ) {
+            int verb = (int) r[i++];
+            int n = pointsFor(verb);
+            if (i + n > r.length) break;
+            switch (verb) {
+                case VERB_MOVE: moveTo(r[i], r[i + 1]); break;
+                case VERB_LINE: lineTo(r[i], r[i + 1]); break;
+                case VERB_QUAD: quadTo(r[i], r[i + 1], r[i + 2], r[i + 3]); break;
+                case VERB_CUBIC: cubicTo(r[i], r[i + 1], r[i + 2], r[i + 3], r[i + 4], r[i + 5]); break;
+                case VERB_CLOSE: close(); break;
+                default: break;
+            }
+            i += n;
+        }
+        fillType = keep == FillType.INVERSE_WINDING || keep == FillType.INVERSE_EVEN_ODD ? FillType.WINDING : keep;
         return true;
     }
+
+    private static native float[] nativeOp(int[] verbs1, float[] points1, int[] verbs2, float[] points2,
+            boolean evenOdd, int op);
 
     public void addPath(Path src) {
         for (int i = 0, p = 0; i < src.verbCount; i++) {

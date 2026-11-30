@@ -622,6 +622,50 @@ CGPathRef CreatePath(JNIEnv* env, jintArray verbs, jfloatArray points) {
   return path;
 }
 
+// Path.op: Core Graphics' boolean path operations (macOS 14). The result comes back as one
+// float stream, each element its verb (0 move .. 4 close) followed by that verb's points.
+// op: 0 DIFFERENCE, 1 INTERSECT, 2 UNION, 3 XOR, 4 REVERSE_DIFFERENCE. Compose hit-tests a
+// non-simple rounded shape (e.g. a bottom sheet's top-only corners) by intersecting it with a
+// tiny square at the touch, so INTERSECT has to be real for taps inside such shapes.
+jfloatArray Path_op(JNIEnv* env, jclass, jintArray v1, jfloatArray p1, jintArray v2, jfloatArray p2, jboolean evenOdd,
+                    jint op) {
+  CGPathRef a = CreatePath(env, v1, p1);
+  CGPathRef b = CreatePath(env, v2, p2);
+  CGPathRef r = nullptr;
+  switch (op) {
+    case 0: r = CGPathCreateCopyBySubtractingPath(a, b, evenOdd); break;
+    case 1: r = CGPathCreateCopyByIntersectingPath(a, b, evenOdd); break;
+    case 2: r = CGPathCreateCopyByUnioningPath(a, b, evenOdd); break;
+    case 3: r = CGPathCreateCopyBySymmetricDifferenceOfPath(a, b, evenOdd); break;
+    case 4: r = CGPathCreateCopyBySubtractingPath(b, a, evenOdd); break;
+    default: break;
+  }
+  CGPathRelease(a);
+  CGPathRelease(b);
+  if (!r) return nullptr;
+  std::vector<float> out;
+  std::vector<float>* o = &out;  // blocks capture C++ objects by const copy
+  CGPathApplyWithBlock(r, ^(const CGPathElement* e) {
+    const CGPoint* q = e->points;
+    switch (e->type) {
+      case kCGPathElementMoveToPoint: o->insert(o->end(), {0, (float)q[0].x, (float)q[0].y}); break;
+      case kCGPathElementAddLineToPoint: o->insert(o->end(), {1, (float)q[0].x, (float)q[0].y}); break;
+      case kCGPathElementAddQuadCurveToPoint:
+        o->insert(o->end(), {2, (float)q[0].x, (float)q[0].y, (float)q[1].x, (float)q[1].y});
+        break;
+      case kCGPathElementAddCurveToPoint:
+        o->insert(o->end(), {3, (float)q[0].x, (float)q[0].y, (float)q[1].x, (float)q[1].y, (float)q[2].x,
+                             (float)q[2].y});
+        break;
+      case kCGPathElementCloseSubpath: o->push_back(4); break;
+    }
+  });
+  CGPathRelease(r);
+  jfloatArray arr = env->NewFloatArray((jsize)out.size());
+  if (arr && !out.empty()) env->SetFloatArrayRegion(arr, 0, (jsize)out.size(), out.data());
+  return arr;
+}
+
 void Canvas_clipPath(JNIEnv* env, jclass, jlong ctx, jintArray verbs, jfloatArray points, jint fillType) {
   CGPathRef path = CreatePath(env, verbs, points);
   CGContextAddPath(Ctx(ctx), path);
@@ -1001,6 +1045,17 @@ jintArray AssetManager_getArray(JNIEnv* env, jclass, jlong ptr, jint resid) {
   }
   jintArray arr = env->NewIntArray(static_cast<jsize>(out.size()));
   env->SetIntArrayRegion(arr, 0, static_cast<jsize>(out.size()), out.data());
+  return arr;
+}
+
+// The keys of a bag (e.g. plurals: ^attr-private/quantity ids), in getArray's order.
+jintArray AssetManager_getBagKeys(JNIEnv* env, jclass, jlong ptr, jint resid) {
+  const ResolvedBag* bag = AssetManager_getBag(Am(ptr), static_cast<uint32_t>(resid));
+  if (bag == nullptr) return nullptr;
+  std::vector<jint> keys;
+  for (uint32_t i = 0; i < bag->entry_count; i++) keys.push_back(static_cast<jint>(bag->entries[i].key));
+  jintArray arr = env->NewIntArray(static_cast<jsize>(keys.size()));
+  if (!keys.empty()) env->SetIntArrayRegion(arr, 0, static_cast<jsize>(keys.size()), keys.data());
   return arr;
 }
 
@@ -2146,6 +2201,7 @@ void RegisterNatives(JNIEnv* env) {
          AssetManager_getResourceIdentifier),
       NM("nativeGetResourceName", "(JI)Ljava/lang/String;", AssetManager_getResourceName),
       NM("nativeGetArray", "(JI)[I", AssetManager_getArray),
+      NM("nativeGetBagKeys", "(JI)[I", AssetManager_getBagKeys),
       NM("nativeReadFile", "(JILjava/lang/String;)[B", AssetManager_readFile),
       NM("nativeThemeCreate", "(J)J", AssetManager_themeCreate),
       NM("nativeThemeApplyStyle", "(JIZ)V", AssetManager_themeApplyStyle),
@@ -2191,6 +2247,10 @@ void RegisterNatives(JNIEnv* env) {
   static const JNINativeMethod looper[] = {
       NM("nativeScheduleWake", "(J)V", Looper_scheduleWake),
   };
+  static const JNINativeMethod path[] = {
+      NM("nativeOp", "([I[F[I[FZI)[F", Path_op),
+  };
+  REGISTER("android/graphics/Path", path);
   REGISTER("android/graphics/Paint", paint);
   REGISTER("android/graphics/Canvas", canvas);
   REGISTER("android/graphics/Bitmap", bitmap);

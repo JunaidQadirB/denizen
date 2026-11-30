@@ -50,6 +50,11 @@ public class Resources {
             return Resources.this;
         }
 
+        /** Re-resolves the theme after a configuration change; ours never goes stale. */
+        public void rebase() {}
+
+        public int getChangingConfigurations() { return 0; }
+
         public TypedArray obtainStyledAttributes(int[] attrs) {
             return obtainStyledAttributes(null, attrs, 0, 0);
         }
@@ -155,6 +160,42 @@ public class Resources {
 
     public String getString(int id) {
         return getText(id).toString();
+    }
+
+    // ^attr-private/quantity keys of a <plurals> bag.
+    private static final int QUANTITY_OTHER = 0x01000004;
+    private static final int QUANTITY_ZERO = 0x01000005;
+    private static final int QUANTITY_ONE = 0x01000006;
+
+    /**
+     * A plurals string for a quantity. The choice follows English rules ("one" for 1, else
+     * "other"), which also covers languages without a separate singular; zero/two/few/many
+     * aren't distinguished yet.
+     */
+    public CharSequence getQuantityText(int id, int quantity) {
+        TypedValue[] values = assets.getArrayValues(id);
+        int[] keys = assets.getBagKeys(id);
+        if (values == null || keys == null) {
+            throw new NotFoundException("Plural resource ID #0x" + Integer.toHexString(id));
+        }
+        int want = quantity == 1 ? QUANTITY_ONE : QUANTITY_OTHER;
+        CharSequence other = null;
+        for (int i = 0; i < keys.length && i < values.length; i++) {
+            CharSequence s = values[i].string;
+            if (keys[i] == want && s != null) return s;
+            if (keys[i] == QUANTITY_OTHER) other = s;
+        }
+        if (other != null) return other;
+        for (TypedValue v : values) if (v.string != null) return v.string;
+        throw new NotFoundException("Plural resource ID #0x" + Integer.toHexString(id) + " quantity=" + quantity);
+    }
+
+    public String getQuantityString(int id, int quantity) {
+        return getQuantityText(id, quantity).toString();
+    }
+
+    public String getQuantityString(int id, int quantity, Object... formatArgs) {
+        return String.format(getQuantityString(id, quantity), formatArgs);
     }
 
     public String getString(int id, Object... formatArgs) {

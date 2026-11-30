@@ -68,6 +68,9 @@ import Testing
         #expect(ApkProbe.unsupportedReason(lane: .java, entryNames: ["classes.dex"]) == nil)
         // Flutter apps never run Compose UI, whatever libraries they bundle.
         #expect(ApkProbe.unsupportedReason(lane: .flutter, entryNames: compose) == nil)
+        // Compose apps verified to work are let through.
+        #expect(ApkProbe.unsupportedReason(lane: .java, entryNames: compose, package: "com.chmouel.noisetimer") == nil)
+        #expect(ApkProbe.unsupportedReason(lane: .java, entryNames: compose, package: "com.example.other") != nil)
     }
 
     @Test func rejectsNonELF() {

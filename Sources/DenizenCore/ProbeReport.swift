@@ -3,7 +3,7 @@ import Foundation
 public enum ProbeReport {
     public static func text(_ p: ApkProbe) -> String {
         var lines: [String] = []
-        let laneName = p.lane == .flutter ? "F (Flutter: Dart snapshot on our macOS engine)" : "J (Java/Kotlin: ART with our framework, early: Activity + TextView/LinearLayout)"
+        let laneName = p.lane == .flutter ? "F (Flutter: Dart snapshot on our macOS engine)" : "J (Java/Kotlin: ART with our framework; classic views and AppCompat, Compose for verified apps)"
         lines.append("apk:      \(p.apkPath)")
         lines.append("lane:     \(laneName)")
         lines.append("abis:     \(p.abis.joined(separator: ", "))")

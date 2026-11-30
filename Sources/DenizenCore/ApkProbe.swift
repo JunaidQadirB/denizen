@@ -40,8 +40,15 @@ public struct ApkProbe {
         entryNames.contains { $0.hasPrefix("META-INF/androidx.compose.") }
     }
 
-    public static func unsupportedReason(lane: Lane, entryNames: [String]) -> String? {
+    /// Compose apps verified to run on Denizen (first screen, input, their main features), so
+    /// they install without "Try Anyway" while Compose support as a whole is unfinished.
+    public static let verifiedComposeApps: Set<String> = [
+        "com.chmouel.noisetimer",  // Noise Timer (F-Droid): noise, sleep timer sheet, volume, About
+    ]
+
+    public static func unsupportedReason(lane: Lane, entryNames: [String], package: String? = nil) -> String? {
         guard lane == .java, usesCompose(entryNames: entryNames) else { return nil }
+        if let package, verifiedComposeApps.contains(package) { return nil }
         return "This app is built with Jetpack Compose, which Denizen can't run yet. "
             + "Apps built with classic Android views, and Flutter apps, work. Compose support is planned."
     }
@@ -54,7 +61,9 @@ public struct ApkProbe {
         let isDebugFlutter = names.contains("assets/flutter_assets/kernel_blob.bin")
         let isFlutter = names.contains("lib/\(ApkProbe.preferredABI)/libapp.so") || isDebugFlutter
         usesCompose = ApkProbe.usesCompose(entryNames: names)
-        unsupportedReason = ApkProbe.unsupportedReason(lane: isFlutter ? .flutter : .java, entryNames: names)
+        // Only a Compose app needs its package (to check the verified list): aapt2 is slow-ish.
+        let pkg = !isFlutter && ApkProbe.usesCompose(entryNames: names) ? ApkIdentity.read(apk: path).package : nil
+        unsupportedReason = ApkProbe.unsupportedReason(lane: isFlutter ? .flutter : .java, entryNames: names, package: pkg)
 
         dexCount = entries.filter { $0.name.hasPrefix("classes") && $0.name.hasSuffix(".dex") }.count
 

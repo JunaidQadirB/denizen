@@ -141,6 +141,11 @@ public class Window {
     public void setSharedElementsUseOverlay(boolean sharedElementsUseOverlay) {}
     public void setColorMode(int colorMode) {}
     public void setDecorFitsSystemWindows(boolean decorFitsSystemWindows) {}
+    /** System-bar scrims (API 29): a Mac window has no system bars to tint. */
+    public void setStatusBarContrastEnforced(boolean ensureContrast) {}
+    public void setNavigationBarContrastEnforced(boolean enforceContrast) {}
+    public boolean isStatusBarContrastEnforced() { return false; }
+    public boolean isNavigationBarContrastEnforced() { return false; }
 
     public boolean requestFeature(int featureId) {
         mFeatures |= 1 << featureId;

@@ -240,6 +240,10 @@ public final class AssetManager {
             String defPackage);
     private static native String nativeGetResourceName(long ptr, int resid);
     private static native int[] nativeGetArray(long ptr, int resid);
+    private static native int[] nativeGetBagKeys(long ptr, int resid);
+
+    /** The keys of a bag resource (a plurals' quantity attributes), in getArrayValues' order. */
+    int[] getBagKeys(int resid) { return nativeGetBagKeys(nativePtr, resid); }
     private static native byte[] nativeReadFile(long ptr, int cookie, String fileName);
     private static native long nativeThemeCreate(long ptr);
     private static native void nativeThemeApplyStyle(long theme, int resid, boolean force);
