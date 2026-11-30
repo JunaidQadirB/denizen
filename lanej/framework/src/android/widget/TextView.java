@@ -1052,7 +1052,7 @@ public class TextView extends View {
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         if (mEditable) {
             return keyCode != KeyEvent.KEYCODE_BACK && keyCode != KeyEvent.KEYCODE_ESCAPE
-                    && keyCode != KeyEvent.KEYCODE_TAB;
+                    && keyCode != KeyEvent.KEYCODE_TAB && keyCode != KeyEvent.KEYCODE_MENU;
         }
         return super.onKeyUp(keyCode, event);
     }

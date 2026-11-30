@@ -228,6 +228,7 @@ public final class Attrs {
     public static final int spinnerMode = 0x010102f1;
     public static final int titleTextStyle = 0x010102f8;
     public static final int state_activated = 0x010102fe;
+    public static final int popupMenuStyle = 0x01010300;
     public static final int textColorAlertDialogListItem = 0x01010306;
     public static final int dialogTheme = 0x01010308;
     public static final int alertDialogTheme = 0x01010309;
@@ -302,6 +303,7 @@ public final class Attrs {
     public static final int dialogPreferredPadding = 0x010104d3;
     public static final int start = 0x010104db;
     public static final int end = 0x010104dc;
+    public static final int colorBackgroundFloating = 0x010104e2;
     public static final int fillType = 0x0101051e;
     public static final int min = 0x01010539;
 
