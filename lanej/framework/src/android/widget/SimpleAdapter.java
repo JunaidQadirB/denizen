@@ -16,7 +16,7 @@ import java.util.Map;
  * a TextView text, an ImageView a resource id or a URI string; a ViewBinder may bind
  * any view itself first.
  */
-public class SimpleAdapter extends BaseAdapter implements ThemedSpinnerAdapter {
+public class SimpleAdapter extends BaseAdapter implements Filterable, ThemedSpinnerAdapter {
     /** Binds one value to one view; return true when it did. */
     public interface ViewBinder {
         boolean setViewValue(View view, Object data, String textRepresentation);
@@ -29,7 +29,9 @@ public class SimpleAdapter extends BaseAdapter implements ThemedSpinnerAdapter {
     private final int[] mTo;
     private final String[] mFrom;
     private ViewBinder mViewBinder;
-    private final List<? extends Map<String, ?>> mData;
+    private List<? extends Map<String, ?>> mData;
+    private java.util.ArrayList<Map<String, ?>> mUnfilteredData;
+    private SimpleFilter mFilter;
 
     public SimpleAdapter(Context context, List<? extends Map<String, ?>> data, int resource, String[] from,
             int[] to) {
@@ -125,4 +127,57 @@ public class SimpleAdapter extends BaseAdapter implements ThemedSpinnerAdapter {
     }
 
     public void setViewText(TextView v, String text) { v.setText(text); }
+
+    @Override
+    public Filter getFilter() {
+        if (mFilter == null) mFilter = new SimpleFilter();
+        return mFilter;
+    }
+
+    /** Keeps the rows where a word of some bound value starts with the constraint, ignoring case. */
+    private final class SimpleFilter extends Filter {
+        @Override
+        protected FilterResults performFiltering(CharSequence prefix) {
+            FilterResults results = new FilterResults();
+            if (mUnfilteredData == null) mUnfilteredData = new java.util.ArrayList<>(mData);
+            if (prefix == null || prefix.length() == 0) {
+                java.util.ArrayList<Map<String, ?>> list = mUnfilteredData;
+                results.values = list;
+                results.count = list.size();
+                return results;
+            }
+            String prefixString = prefix.toString().toLowerCase();
+            java.util.ArrayList<Map<String, ?>> unfiltered = mUnfilteredData;
+            java.util.ArrayList<Map<String, ?>> newValues = new java.util.ArrayList<>(unfiltered.size());
+            for (Map<String, ?> h : unfiltered) {
+                if (h == null) continue;
+                boolean match = false;
+                for (int j = 0; j < mTo.length && !match; j++) {
+                    Object value = h.get(mFrom[j]);
+                    if (value == null) continue;
+                    for (String word : value.toString().split(" ")) {
+                        if (word.toLowerCase().startsWith(prefixString)) {
+                            match = true;
+                            break;
+                        }
+                    }
+                }
+                if (match) newValues.add(h);
+            }
+            results.values = newValues;
+            results.count = newValues.size();
+            return results;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        protected void publishResults(CharSequence constraint, FilterResults results) {
+            mData = (List<Map<String, ?>>) results.values;
+            if (results.count > 0) {
+                notifyDataSetChanged();
+            } else {
+                notifyDataSetInvalidated();
+            }
+        }
+    }
 }

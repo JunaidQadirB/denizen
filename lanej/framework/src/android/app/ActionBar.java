@@ -5,11 +5,13 @@ import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.SpinnerAdapter;
+import android.widget.Toolbar;
 
 /**
- * The Activity's action bar: title, Up arrow, the options menu's action items and overflow,
- * visibility, background and a custom view. Navigation tabs and list navigation are
- * accepted and not drawn.
+ * The Activity's action bar, drawn by a platform Toolbar (the decor's, or the app's from
+ * setActionBar): title, subtitle, Up arrow, logo, the options menu's action items and
+ * overflow, visibility, background and a custom view. Navigation tabs show in a strip under
+ * the decor's bar; list navigation is accepted and not drawn.
  */
 public class ActionBar {
     public static final int NAVIGATION_MODE_STANDARD = 0;
@@ -70,24 +72,59 @@ public class ActionBar {
         void onTabReselected(Tab tab, FragmentTransaction ft);
     }
 
-    private final DecorView.ActionBarView mView;
+    private final Toolbar mView;  // the decor's android:id/action_bar, or the app's (setActionBar)
     private final Activity mActivity;
-    private CharSequence mSubtitle;
-    private int mOptions = DISPLAY_SHOW_HOME | DISPLAY_SHOW_TITLE;
+    private int mOptions;
+    private boolean mTitleSet;
+    private CharSequence mTitle;
+    private Drawable mUpIndicator;
+    private Drawable mIcon;
+    private Drawable mLogo;
+    private View mCustomView;
     private int mNavigationMode = NAVIGATION_MODE_STANDARD;
     private final java.util.List<OnMenuVisibilityListener> mMenuListeners = new java.util.ArrayList<>();
 
-    ActionBar(DecorView.ActionBarView view, Activity activity) {
-        mView = view;
+    /**
+     * A bar on a Toolbar: the window decor's (windowDecor), or one the app passed to
+     * setActionBar, which keeps the title it was given and whose navigation button now
+     * sends android.R.id.home, as Android's ToolbarActionBar does.
+     */
+    ActionBar(Toolbar toolbar, CharSequence windowTitle, Activity activity, boolean windowDecor) {
+        mView = toolbar;
         mActivity = activity;
+        mTitle = windowDecor ? null : toolbar.getTitle();
+        mTitleSet = mTitle != null;
+        mOptions = windowDecor ? DISPLAY_SHOW_HOME | DISPLAY_SHOW_TITLE
+                : DISPLAY_SHOW_TITLE | (toolbar.getNavigationIcon() != null ? DISPLAY_HOME_AS_UP : 0);
+        toolbar.setNavigationOnClickListener(v -> mActivity.navigateHome());
+        setWindowTitle(windowTitle);
     }
 
-    public void setTitle(CharSequence title) { mView.setTitle(title); }
-    public void setTitle(int resId) { mView.setTitle(mView.getContext().getText(resId)); }
-    public CharSequence getTitle() { return mView.getTitle(); }
-    public void setSubtitle(CharSequence subtitle) { mSubtitle = subtitle; }
-    public void setSubtitle(int resId) { mSubtitle = mView.getContext().getText(resId); }
-    public CharSequence getSubtitle() { return mSubtitle; }
+    /** @hide The Toolbar this bar drives. */
+    Toolbar toolbar() { return mView; }
+
+    /** The activity's title, shown unless the app set a title on the bar (or its own Toolbar). */
+    void setWindowTitle(CharSequence title) {
+        if (mTitleSet) return;
+        mTitle = title;
+        applyTitle();
+    }
+
+    private void applyTitle() {
+        mView.setTitle((mOptions & DISPLAY_SHOW_TITLE) != 0 ? mTitle : null);
+    }
+
+    public void setTitle(CharSequence title) {
+        mTitleSet = true;
+        mTitle = title;
+        applyTitle();
+    }
+
+    public void setTitle(int resId) { setTitle(mView.getContext().getText(resId)); }
+    public CharSequence getTitle() { return mTitle; }
+    public void setSubtitle(CharSequence subtitle) { mView.setSubtitle(subtitle); }
+    public void setSubtitle(int resId) { setSubtitle(mView.getContext().getText(resId)); }
+    public CharSequence getSubtitle() { return mView.getSubtitle(); }
     public void show() { mView.setVisibility(View.VISIBLE); }
     public void hide() { mView.setVisibility(View.GONE); }
     public boolean isShowing() { return mView.getVisibility() == View.VISIBLE; }
@@ -95,18 +132,31 @@ public class ActionBar {
     public void setBackgroundDrawable(Drawable d) { mView.setBackground(d); }
     public void setStackedBackgroundDrawable(Drawable d) {}
     public void setSplitBackgroundDrawable(Drawable d) {}
-    public void setElevation(float elevation) {}
-    public float getElevation() { return 0; }
+    public void setElevation(float elevation) { mView.setElevation(elevation); }
+    public float getElevation() { return mView.getElevation(); }
     public Context getThemedContext() { return mView.getContext(); }
 
     public void setDisplayOptions(int options) {
-        mOptions = options;
-        apply();
+        setDisplayOptions(options, 0xFFFFFFFF);
     }
 
     public void setDisplayOptions(int options, int mask) {
+        int old = mOptions;
         mOptions = (mOptions & ~mask) | (options & mask);
-        apply();
+        int changed = old ^ mOptions;
+        if ((changed & DISPLAY_HOME_AS_UP) != 0) {
+            if ((mOptions & DISPLAY_HOME_AS_UP) != 0) {
+                if (mUpIndicator == null) mUpIndicator = Toolbar.upIndicatorFor(mView);
+                mView.setNavigationIcon(mUpIndicator);
+            } else {
+                mView.setNavigationIcon(null);
+            }
+        }
+        if ((changed & (DISPLAY_SHOW_HOME | DISPLAY_USE_LOGO)) != 0) updateLogo();
+        if ((changed & DISPLAY_SHOW_TITLE) != 0) applyTitle();
+        if ((changed & DISPLAY_SHOW_CUSTOM) != 0 && mCustomView != null) {
+            mCustomView.setVisibility((mOptions & DISPLAY_SHOW_CUSTOM) != 0 ? View.VISIBLE : View.GONE);
+        }
     }
 
     public int getDisplayOptions() { return mOptions; }
@@ -119,34 +169,57 @@ public class ActionBar {
     public void setDisplayShowCustomEnabled(boolean showCustom) { flag(DISPLAY_SHOW_CUSTOM, showCustom); }
     public void setDisplayUseLogoEnabled(boolean useLogo) { flag(DISPLAY_USE_LOGO, useLogo); }
     public void setHomeButtonEnabled(boolean enabled) {}
-    public void setHomeAsUpIndicator(Drawable indicator) {}
-    public void setHomeAsUpIndicator(int resId) {}
-    public void setHomeActionContentDescription(CharSequence description) {}
-    public void setHomeActionContentDescription(int resId) {}
-    public void setIcon(int resId) {}
-    public void setIcon(Drawable icon) {}
-    public void setLogo(int resId) {}
-    public void setLogo(Drawable logo) {}
 
-    private void apply() {
-        mView.setHomeAsUp((mOptions & DISPLAY_HOME_AS_UP) != 0, mActivity::navigateHome);
-        mView.setTitleVisible((mOptions & DISPLAY_SHOW_TITLE) != 0);
-        View custom = mView.getCustomView();
-        if (custom != null) custom.setVisibility((mOptions & DISPLAY_SHOW_CUSTOM) != 0 ? View.VISIBLE : View.GONE);
+    public void setHomeAsUpIndicator(Drawable indicator) {
+        mUpIndicator = indicator != null ? indicator : Toolbar.upIndicatorFor(mView);
+        if ((mOptions & DISPLAY_HOME_AS_UP) != 0) mView.setNavigationIcon(mUpIndicator);
     }
+
+    public void setHomeAsUpIndicator(int resId) {
+        setHomeAsUpIndicator(resId == 0 ? null : mView.getContext().getDrawable(resId));
+    }
+
+    public void setHomeActionContentDescription(CharSequence description) { mView.setNavigationContentDescription(description); }
+    public void setHomeActionContentDescription(int resId) { mView.setNavigationContentDescription(resId); }
+
+    /**
+     * The logo (DISPLAY_USE_LOGO) or icon at the start, set by the app. The decor shows
+     * none until then: Material's action bar shows no app icon by default.
+     */
+    private void updateLogo() {
+        Drawable d = null;
+        if ((mOptions & DISPLAY_SHOW_HOME) != 0) d = (mOptions & DISPLAY_USE_LOGO) != 0 && mLogo != null ? mLogo : mIcon;
+        mView.setLogo(d);
+    }
+
+    public void setIcon(int resId) { setIcon(resId == 0 ? null : mView.getContext().getDrawable(resId)); }
+    public void setIcon(Drawable icon) { mIcon = icon; updateLogo(); }
+    public void setLogo(int resId) { setLogo(resId == 0 ? null : mView.getContext().getDrawable(resId)); }
+    public void setLogo(Drawable logo) { mLogo = logo; updateLogo(); }
 
     public void setCustomView(View view) {
-        mView.setCustomView(view);
-        apply();
+        if (mCustomView != null) mView.removeView(mCustomView);
+        mCustomView = view;
+        if (view != null) {
+            if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+            ViewGroup.LayoutParams lp = view.getLayoutParams();
+            Toolbar.LayoutParams tlp = lp instanceof LayoutParams ? new Toolbar.LayoutParams((LayoutParams) lp)
+                    : new Toolbar.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            mView.addView(view, tlp);
+            view.setVisibility((mOptions & DISPLAY_SHOW_CUSTOM) != 0 ? View.VISIBLE : View.GONE);
+        }
     }
 
-    public void setCustomView(View view, LayoutParams layoutParams) { setCustomView(view); }
+    public void setCustomView(View view, LayoutParams layoutParams) {
+        if (view != null) view.setLayoutParams(layoutParams);
+        setCustomView(view);
+    }
 
     public void setCustomView(int resId) {
         setCustomView(android.view.LayoutInflater.from(getThemedContext()).inflate(resId, mView, false));
     }
 
-    public View getCustomView() { return mView.getCustomView(); }
+    public View getCustomView() { return mCustomView; }
 
     // ---- navigation tabs: a strip under the bar; selecting one runs its TabListener in a transaction
 

@@ -15,7 +15,7 @@ import android.view.ViewGroup;
  * column (the item ids). With FLAG_REGISTER_CONTENT_OBSERVER the adapter follows
  * the cursor's content changes; with FLAG_AUTO_REQUERY it requeries on each.
  */
-public abstract class CursorAdapter extends BaseAdapter implements ThemedSpinnerAdapter {
+public abstract class CursorAdapter extends BaseAdapter implements Filterable, ThemedSpinnerAdapter {
     @Deprecated
     public static final int FLAG_AUTO_REQUERY = 0x01;
     public static final int FLAG_REGISTER_CONTENT_OBSERVER = 0x02;
@@ -28,6 +28,8 @@ public abstract class CursorAdapter extends BaseAdapter implements ThemedSpinner
     protected int mRowIDColumn;
     protected ChangeObserver mChangeObserver;
     protected DataSetObserver mDataSetObserver;
+    protected FilterQueryProvider mFilterQueryProvider;
+    private Filter mCursorFilter;
 
     @Deprecated
     public CursorAdapter(Context context, Cursor c) {
@@ -180,6 +182,43 @@ public abstract class CursorAdapter extends BaseAdapter implements ThemedSpinner
     /** The cursor's row as text (an AutoCompleteTextView's completion). */
     public CharSequence convertToString(Cursor cursor) {
         return cursor == null ? "" : cursor.toString();
+    }
+
+    /** The filter query provider's cursor for the constraint, or the current cursor without one. */
+    public Cursor runQueryOnBackgroundThread(CharSequence constraint) {
+        return mFilterQueryProvider != null ? mFilterQueryProvider.runQuery(constraint) : mCursor;
+    }
+
+    @Override
+    public Filter getFilter() {
+        if (mCursorFilter == null) mCursorFilter = new CursorFilter();
+        return mCursorFilter;
+    }
+
+    public FilterQueryProvider getFilterQueryProvider() { return mFilterQueryProvider; }
+    public void setFilterQueryProvider(FilterQueryProvider filterQueryProvider) { mFilterQueryProvider = filterQueryProvider; }
+
+    /** Runs runQueryOnBackgroundThread off the main thread and swaps in its cursor. */
+    private final class CursorFilter extends Filter {
+        @Override
+        public CharSequence convertResultToString(Object resultValue) {
+            return convertToString((Cursor) resultValue);
+        }
+
+        @Override
+        protected FilterResults performFiltering(CharSequence constraint) {
+            Cursor cursor = runQueryOnBackgroundThread(constraint);
+            FilterResults results = new FilterResults();
+            results.count = cursor != null ? cursor.getCount() : 0;
+            results.values = cursor;
+            return results;
+        }
+
+        @Override
+        protected void publishResults(CharSequence constraint, FilterResults results) {
+            Cursor old = mCursor;
+            if (results.values != null && results.values != old) changeCursor((Cursor) results.values);
+        }
     }
 
     /** The cursor's content changed: requery when asked to. */

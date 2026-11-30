@@ -259,8 +259,8 @@ public class Toolbar extends ViewGroup {
         if (mSubtitleTextView != null) mSubtitleTextView.setTextColor(color);
     }
 
-    /** The color glyphs (overflow dots, the collapse arrow) are drawn in: the title's. */
-    int glyphColor() {
+    /** @hide The color glyphs (overflow dots, the collapse arrow, decor tabs) are drawn in: the title's. */
+    public int glyphColor() {
         if (mTitleTextColor != null) return mTitleTextColor.getDefaultColor();
         if (mTitleTextView != null) return mTitleTextView.getCurrentTextColor();
         TypedValue v = new TypedValue();
