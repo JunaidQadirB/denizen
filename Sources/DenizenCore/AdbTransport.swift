@@ -2,9 +2,8 @@ import Foundation
 
 /// The device side of adb's wire protocol (what adbd speaks), over TCP on localhost.
 ///
-/// adb's server looks for emulators by connecting to localhost ports 5555-5585, so a
-/// listener there shows up in `adb devices` (as emulator-<port-1>) with nothing to
-/// configure. Messages are a 24-byte header (command, arg0, arg1, length, checksum,
+/// adb's server looks for emulators on localhost ports 5555-5585; Denizen listens just past
+/// them and is connected by name instead (see DenizenDevice.serve). Messages are a 24-byte header (command, arg0, arg1, length, checksum,
 /// magic) and a payload; streams are opened by the host with OPEN and carry WRTE
 /// messages, each acknowledged with OKAY before the next is sent.
 public final class AdbTransport: @unchecked Sendable {

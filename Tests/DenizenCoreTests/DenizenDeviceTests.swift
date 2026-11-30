@@ -12,6 +12,13 @@ struct DenizenDeviceTests {
         #expect(DenizenDevice.tokenize("echo -n ''") == ["echo", "-n", ""])
     }
 
+    @Test func pmOperandsDropOptionsAndTheirValues() {
+        // Android Studio's session install.
+        #expect(DenizenDevice.pmOperands(["-r", "-t", "--user", "current", "--full", "-S", "5521"]) == [])
+        #expect(DenizenDevice.pmOperands(["-S", "5521", "123456789", "base.apk", "-"]) == ["123456789", "base.apk", "-"])
+        #expect(DenizenDevice.pmOperands(["-r", "--user", "0", "/data/local/tmp/app.apk"]) == ["/data/local/tmp/app.apk"])
+    }
+
     @Test func intentExtrasBecomeEngineSwitches() {
         let s = DenizenDevice.engineSwitches([
             "enable-dart-profiling": "true", "start-paused": "true", "trace-skia": "false",

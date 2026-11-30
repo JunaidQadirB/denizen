@@ -79,8 +79,13 @@ Order: 1-3 (see, act, wait), then 4-5, then 6-7. Unblocked by engine patch 4 (se
 
 ## Done 2026-11-30: `flutter run -d denizen`
 
-`denizen device` is an adbd on 127.0.0.1:5585 (the emulator port range), so Denizen shows in
-`flutter devices` as an Android 14 arm64 phone. Verified on the counter and the 19-check plugins
+`denizen device` is an adbd on 127.0.0.1:5595, so Denizen shows in `flutter devices` as an
+Android 14 arm64 phone. adb lists it as `Denizen.local:5595`: the device registers that
+local-only mDNS name (A and IPv4-mapped AAAA, so getaddrinfo doesn't stall) and keeps a running
+adb server connected to it, also after `adb kill-server`. The port sits just past adb's
+emulator scan (5555-5585) so adb never also lists it as emulator-5594. `pm install-create`,
+`install-write` (path or stdin) and `install-commit` work, so Android Studio's Run installs;
+only the base APK of a split set is installed. Verified on the counter and the 19-check plugins
 app: debug build, install, VM service and DevTools, hot reload (150-430 ms), hot restart, `s`
 screenshot, `q`; `--release` too. Engine patch 5 makes the debug VM report Android, and the
 jnigen variadic shims read Apple stack slots in a JIT. Left: the login agent (`denizen device

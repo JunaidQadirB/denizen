@@ -190,7 +190,7 @@ case "device":
         exit(0)
     }
     let port = args.count > 1 ? UInt16(args[1]) ?? DenizenDevice.defaultPort : DenizenDevice.defaultPort
-    print("Denizen device on 127.0.0.1:\(port): adb lists it as emulator-\(port - 1), model Denizen")
+    print("Denizen device on 127.0.0.1:\(port): adb lists it as \(DenizenDevice.hostName):\(port), model Denizen")
     do {
         try DenizenDevice().serve(port: port)
     } catch {

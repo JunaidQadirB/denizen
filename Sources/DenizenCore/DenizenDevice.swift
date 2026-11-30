@@ -8,7 +8,9 @@ import Foundation
 /// Device paths map under `root/fs` (/data/local/tmp, /sdcard); installed packages live
 /// in `root/packages/<package>` with their data, kept across reinstalls as on Android.
 public final class DenizenDevice: @unchecked Sendable {
-    public static let defaultPort: UInt16 = 5585  // the last emulator port adb scans: emulator-5584
+    /// Just past adb's emulator scan (5555-5585): inside it, a restarted adb server would
+    /// find us itself and list us as emulator-<port-1> instead of Denizen.local:<port>.
+    public static let defaultPort: UInt16 = 5595
     public let root: URL
     let paths: DenizenPaths
     let logcat = Logcat()
@@ -58,17 +60,22 @@ public final class DenizenDevice: @unchecked Sendable {
 
     /// Serves adb on localhost until the process ends.
     public func serve(port: UInt16 = DenizenDevice.defaultPort) throws -> Never {
-        logcat.add("I", "denizen", 1, "Denizen device ready on 127.0.0.1:\(port)")
-        // adb finds emulator ports only when its server starts; a running server is told.
+        // adb names a TCP device after the host it connected to, so connect through a
+        // local-only mDNS name: `adb devices` then lists "Denizen.local:5595", not "127.0.0.1:5595".
+        let hostName = LocalHostName(Self.hostName)
+        let serial = "\(hostName?.name ?? "127.0.0.1"):\(port)"
+        logcat.add("I", "denizen", 1, "Denizen device ready as \(serial)")
+        // The port is outside adb's emulator scan (5555-5585), so adb only knows us by that
+        // name. Keep a running adb server connected, also after `adb kill-server`; never
+        // start one ourselves.
         Thread.detachNewThread {
-            usleep(300_000)
-            if let adb = Self.findAdb() {
-                let p = Process()
-                p.executableURL = URL(fileURLWithPath: adb)
-                p.arguments = ["connect", "127.0.0.1:\(port)"]
-                p.standardOutput = FileHandle.nullDevice
-                p.standardError = FileHandle.nullDevice
-                try? p.run()
+            withExtendedLifetime(hostName) {
+                while true {
+                    if let list = AdbHost.request("host:devices"), !list.contains(serial + "\t") {
+                        _ = AdbHost.request("host:connect:\(serial)")
+                    }
+                    sleep(2)
+                }
             }
         }
         try AdbTransport.serve(port: port, banner: banner) { [self] service, stream in
@@ -76,13 +83,9 @@ public final class DenizenDevice: @unchecked Sendable {
         }
     }
 
-    static func findAdb() -> String? {
-        let env = ProcessInfo.processInfo.environment
-        var dirs = [env["ANDROID_HOME"], env["ANDROID_SDK_ROOT"]].compactMap { $0 }.map { $0 + "/platform-tools" }
-        dirs.append(FileManager.default.homeDirectoryForCurrentUser.path + "/Library/Android/sdk/platform-tools")
-        dirs += (env["PATH"] ?? "").split(separator: ":").map(String.init)
-        return dirs.map { $0 + "/adb" }.first { FileManager.default.isExecutableFile(atPath: $0) }
-    }
+    /// The serial adb shows for us (plus ":<port>").
+    public static let hostName = "Denizen.local"
+
 
     // MARK: - services
 
@@ -186,9 +189,9 @@ public final class DenizenDevice: @unchecked Sendable {
                 say(names.sorted().map { $0 + "\n" }.joined())
             }
         case "pm":
-            pm(Array(w.dropFirst()), say: say)
+            pm(Array(w.dropFirst()), stream: stream, say: say)
         case "cmd" where w.count > 1 && w[1] == "package":
-            pm(Array(w.dropFirst(2)), say: say)
+            pm(Array(w.dropFirst(2)), stream: stream, say: say)
         case "am":
             am(Array(w.dropFirst()), say: say)
         case "pidof":
@@ -207,7 +210,10 @@ public final class DenizenDevice: @unchecked Sendable {
             } else {
                 say("screencap: no app on screen\n")
             }
-        case "true", "sync", "setprop", "settings", "input", "wm":
+        case "exec" where w.count > 1:
+            // `adb logcat` sends "export ANDROID_LOG_TAGS=...; exec logcat ...".
+            run(Array(w.dropFirst()), stream: stream, emit: emit)
+        case "true", "sync", "setprop", "settings", "input", "wm", "export":
             break
         default:
             say("/system/bin/sh: \(w[0]): not found\n")
@@ -225,9 +231,82 @@ public final class DenizenDevice: @unchecked Sendable {
             .sorted()
     }
 
-    private func pm(_ a: [String], say: (String) -> Void) {
+    /// pm's arguments without its options, dropping each option's value too (`--user current`,
+    /// `-S 12345`); a lone "-" (stdin) stays.
+    static func pmOperands(_ args: some Sequence<String>) -> [String] {
+        let valued: Set = ["-S", "--user", "-i", "-p", "--install-location", "--abi", "--originating-uri",
+                           "--referrer", "--install-reason", "--pkg", "--apex", "--staged-ready-timeout"]
+        var out: [String] = [], skip = false
+        for w in args {
+            if skip { skip = false; continue }
+            if valued.contains(w) { skip = true; continue }
+            if w.hasPrefix("-") && w != "-" { continue }
+            out.append(w)
+        }
+        return out
+    }
+
+    func sessionDir(_ id: String) -> URL { root.appendingPathComponent("fs/data/local/tmp/.install-sessions/\(id)") }
+
+    /// Session installs, as Android Studio and `adb install-multiple` do them:
+    /// install-create, install-write (the APK as a path, or streamed on stdin with -S), install-commit.
+    private func pmSession(_ verb: String, _ a: [String], stream: AdbStream, say: (String) -> Void) {
+        let ops = Self.pmOperands(a.dropFirst())
+        switch verb {
+        case "install-create":
+            let id = String(Int.random(in: 100_000_000...999_999_999))
+            try? FileManager.default.createDirectory(at: sessionDir(id), withIntermediateDirectories: true)
+            say("Success: created install session [\(id)]\n")
+        case "install-write":
+            guard ops.count >= 2, FileManager.default.fileExists(atPath: sessionDir(ops[0]).path) else {
+                return say("Failure [INSTALL_FAILED_INTERNAL_ERROR: no such session]\n")
+            }
+            var name = ops[1]
+            if !name.hasSuffix(".apk") { name += ".apk" }
+            let dest = sessionDir(ops[0]).appendingPathComponent(name)
+            let source = ops.count > 2 ? ops[2] : "-"
+            if source == "-" {
+                guard let i = a.firstIndex(of: "-S"), i + 1 < a.count, let size = Int(a[i + 1]),
+                      let data = stream.read(exactly: size) else {
+                    return say("Failure [INSTALL_FAILED_INTERNAL_ERROR: no APK data on stdin]\n")
+                }
+                guard (try? data.write(to: dest)) != nil else { return say("Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]\n") }
+                say("Success: streamed \(size) bytes\n")
+            } else {
+                try? FileManager.default.removeItem(at: dest)
+                guard (try? FileManager.default.copyItem(at: map(source), to: dest)) != nil else {
+                    return say("Failure [INSTALL_FAILED_INVALID_APK: \(source) not found]\n")
+                }
+                say("Success\n")
+            }
+        case "install-commit":
+            guard let id = ops.first else { return say("Failure [INSTALL_FAILED_INTERNAL_ERROR: no session]\n") }
+            let dir = sessionDir(id)
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let apks = ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).filter { $0.hasSuffix(".apk") }.sorted()
+            // Only the base APK is installed; split APKs (config splits, dynamic features) aren't yet.
+            guard let base = apks.first(where: { $0.contains("base") }) ?? (apks.count == 1 ? apks.first : nil) else {
+                return say("Failure [INSTALL_FAILED_INVALID_APK: \(apks.isEmpty ? "no APK written" : "no base APK among \(apks)")]\n")
+            }
+            do {
+                let pkg = try install(apk: dir.appendingPathComponent(base))
+                logcat.add("I", "PackageManager", 1, "installed \(pkg)")
+                say("Success\n")
+            } catch {
+                say("Failure [INSTALL_FAILED_INVALID_APK: \(error)]\n")
+            }
+        default:  // install-abandon, install-destroy
+            if let id = ops.first { try? FileManager.default.removeItem(at: sessionDir(id)) }
+            say("Success\n")
+        }
+    }
+
+    private func pm(_ a: [String], stream: AdbStream, say: (String) -> Void) {
         guard let verb = a.first else { return say("usage: pm [list|path|install|uninstall]\n") }
-        let rest = a.dropFirst().filter { !$0.hasPrefix("-") }
+        if ["install-create", "install-write", "install-commit", "install-abandon", "install-destroy"].contains(verb) {
+            return pmSession(verb, a, stream: stream, say: say)
+        }
+        let rest = Self.pmOperands(a.dropFirst())
         switch verb {
         case "list":
             let filter = rest.dropFirst().first  // after "packages"
