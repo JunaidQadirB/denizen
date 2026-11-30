@@ -5,8 +5,10 @@
 # (DadosD, Mindful scale, BmiCalc, Clean Timer) through scripted mouse and
 # keyboard input, and enforces lane J's budgets on each.
 #
-#   lanej/build-j2.sh <art_standalone checkout> [--out DIR] [--build DIR] [--no-test] [--install]
+#   lanej/build-j2.sh <art_standalone checkout> [--out DIR] [--build DIR] [--work DIR] [--no-test] [--install]
 #
+# --work DIR holds the intermediates (default <build>/lanej), so builds from several checkouts
+# can share one ART build without overwriting each other.
 # --install copies the runtime (bin/, lib/) to ~/Library/Application Support/Denizen/art,
 # where `denizen install` and `denizen run` find denizen-art (DENIZEN_ART_ROOT overrides that path).
 # DENIZEN_DADOSD_APK, DENIZEN_MINDFUL_APK, DENIZEN_BMICALC_APK and DENIZEN_CLEANTIMER_APK override where
@@ -29,18 +31,20 @@ die() { echo "build-j2: $*" >&2; exit 1; }
 step() { echo "==> $*"; }
 trap 'echo "build-j2: failed at line $LINENO" >&2' ERR
 
-[[ $# -ge 1 ]] || { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
+[[ $# -ge 1 ]] || { sed -n '2,26p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 2; }
 ART_SRC="$(cd "$1" && pwd)" || die "no such directory: $1"
 shift
 lane_root="$(dirname "$ART_SRC")"
 OUT_DIR="$lane_root/out-macos"
 BUILD_DIR="$lane_root/build-macos"
+WORK_DIR=""
 RUN_TEST=1
 INSTALL=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --out) OUT_DIR="$2"; shift 2 ;;
     --build) BUILD_DIR="$2"; shift 2 ;;
+    --work) WORK_DIR="$2"; shift 2 ;;
     --no-test) RUN_TEST=0; shift ;;
     --install) INSTALL=1; shift ;;
     *) die "unknown argument: $1" ;;
@@ -71,7 +75,7 @@ export JAVA_HOME="${JAVA_HOME:-$(brew --prefix)/opt/openjdk@21}"
 sdk="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 d8="$(ls -d "$sdk"/build-tools/*/d8 2> /dev/null | sort -V | tail -1)"
 [[ -x "$d8" ]] || die "no d8 under $sdk/build-tools"
-work="$BUILD_DIR/lanej"
+work="${WORK_DIR:-$BUILD_DIR/lanej}"
 mkdir -p "$work"
 
 step "crypto: external/bouncycastle -> bouncycastle-hostdex.jar (com.android.org.bouncycastle)"
