@@ -43,9 +43,16 @@ public enum InstalledApps {
     /// install and open it. `denizenExecutable` is copied inside it.
     public static func setupInstaller(denizenExecutable: URL, paths: DenizenPaths = DenizenPaths()) throws -> URL {
         let fm = FileManager.default
+        // Every runtime has a copy of the installer; the newest build is the one to use
+        // (directory order is arbitrary, and older runtimes keep older installers).
+        func built(_ dir: URL) -> Date {
+            let attrs = try? fm.attributesOfItem(atPath: dir.appendingPathComponent("denizen-installer").path)
+            return attrs?[.modificationDate] as? Date ?? .distantPast
+        }
         guard let runtime = (try? fm.contentsOfDirectory(atPath: paths.root.appendingPathComponent("runtime").path))?
             .map({ paths.runtime(revision: $0) })
-            .first(where: { fm.isExecutableFile(atPath: $0.appendingPathComponent("denizen-installer").path) }) else {
+            .filter({ fm.isExecutableFile(atPath: $0.appendingPathComponent("denizen-installer").path) })
+            .max(by: { built($0) < built($1) }) else {
             throw RunError.noRuntime(["(any)"])
         }
         let app = applications.appendingPathComponent("Denizen Installer.app")
