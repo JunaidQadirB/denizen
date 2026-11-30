@@ -75,9 +75,8 @@ public class Activity extends ContextThemeWrapper
         LayoutInflater.from(this).setPrivateFactory(this);
         mWindow = new Window(this, () -> {
             mDecor = new DecorView(this, mNoTitle || mWindow.hasFeature(Window.FEATURE_NO_TITLE));
-            mDecor.setTitle(mTitle);
             if (mDecor.actionBar() != null) {
-                mActionBar = new ActionBar(mDecor.actionBar(), this);
+                mActionBar = new ActionBar(mDecor.actionBar(), mTitle, this, true);
             }
             return new ViewGroup[] {mDecor, mDecor.content()};
         });
@@ -115,6 +114,23 @@ public class Activity extends ContextThemeWrapper
     public ActionBar getActionBar() {
         getDecor();
         return mActionBar;
+    }
+
+    /**
+     * Makes a Toolbar in the layout the action bar: it shows the title and the options menu,
+     * and its navigation button sends android.R.id.home. As on Android, a theme that already
+     * gives the window an action bar is an error; null drops the Toolbar.
+     */
+    public void setActionBar(android.widget.Toolbar toolbar) {
+        getDecor();
+        if (mDecor != null && mDecor.actionBar() != null) {
+            throw new IllegalStateException("This Activity already has an action bar supplied by the window decor. "
+                    + "Do not request Window.FEATURE_ACTION_BAR and set android:windowActionBar to false in your "
+                    + "theme to use a Toolbar instead.");
+        }
+        if (mActionBar != null) mActionBar.toolbar().setMenu(null);
+        mActionBar = toolbar == null ? null : new ActionBar(toolbar, mTitle, this, false);
+        invalidateOptionsMenu();
     }
 
     public final boolean requestWindowFeature(int featureId) {
@@ -173,7 +189,14 @@ public class Activity extends ContextThemeWrapper
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode) {}
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {}
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {}
-    public void onBackPressed() { finish(); }
+    /** Back first collapses an expanded action view (a SearchView) in the action bar, as on Android. */
+    public void onBackPressed() {
+        if (mActionBar != null && mActionBar.toolbar().hasExpandedActionView()) {
+            mActionBar.toolbar().collapseActionView();
+            return;
+        }
+        finish();
+    }
     public Object onRetainNonConfigurationInstance() { return null; }
     public Object getLastNonConfigurationInstance() { return null; }
     public void reportFullyDrawn() {}
@@ -234,7 +257,7 @@ public class Activity extends ContextThemeWrapper
 
     public void setTitle(CharSequence title) {
         mTitle = title;
-        if (mDecor != null) mDecor.setTitle(title);
+        if (mActionBar != null) mActionBar.setWindowTitle(title);
         onTitleChanged(title, 0);
         if (mThread != null) mThread.titleChanged(this);
     }
@@ -245,7 +268,6 @@ public class Activity extends ContextThemeWrapper
 
     public final CharSequence getTitle() { return mTitle; }
     public void setTitleColor(int textColor) {}
-
     public final void runOnUiThread(Runnable action) {
         if (Looper.getMainLooper().isCurrentThread()) {
             action.run();
@@ -379,12 +401,8 @@ public class Activity extends ContextThemeWrapper
         boolean show = onCreatePanelMenu(Window.FEATURE_OPTIONS_PANEL, menu)
                 && onPreparePanel(Window.FEATURE_OPTIONS_PANEL, null, menu);
         mOptionsMenu = show ? menu : null;
-        if (mDecor != null && mDecor.actionBar() != null) {
-            final DecorView.ActionBarView bar = mDecor.actionBar();
-            bar.setMenu(mOptionsMenu);
-            // Items changed later (setVisible, setTitle, ...) show at once, as on Android.
-            if (mOptionsMenu != null) mOptionsMenu.setOnChangedListener(() -> bar.setMenu(menu));
-        }
+        // The bar's Toolbar shows it, and items changed later (setVisible, setTitle, ...) at once.
+        if (mActionBar != null) mActionBar.toolbar().setMenu(mOptionsMenu);
     }
 
     /** The menu key or openOptionsMenu: the overflow list (anchored to the bar, else the window's top end). */
@@ -392,8 +410,8 @@ public class Activity extends ContextThemeWrapper
         if (mOptionsMenu == null || mMenuInvalidated) rebuildOptionsMenu();
         if (mOptionsMenu == null) return;
         onPreparePanel(Window.FEATURE_OPTIONS_PANEL, null, mOptionsMenu);
-        if (mDecor != null && mDecor.actionBar() != null && mDecor.actionBar().getVisibility() == View.VISIBLE) {
-            mDecor.actionBar().showOverflow();
+        if (mActionBar != null && mActionBar.isShowing()) {
+            mActionBar.toolbar().showOverflowMenu();
             return;
         }
         View anchor = getWindow().peekDecorView();
@@ -407,13 +425,13 @@ public class Activity extends ContextThemeWrapper
 
     public void closeOptionsMenu() {
         if (mMenuPopup != null) mMenuPopup.dismiss();
-        if (mDecor != null && mDecor.actionBar() != null) mDecor.actionBar().closeOverflow();
+        if (mActionBar != null) mActionBar.toolbar().hideOverflowMenu();
     }
 
     /** The bar's Up arrow: an android.R.id.home item, as Android sends it. */
     void navigateHome() {
         com.android.internal.view.menu.MenuBuilder m = new com.android.internal.view.menu.MenuBuilder(this);
-        onMenuItemSelected(Window.FEATURE_OPTIONS_PANEL, m.add(0, DecorView.ActionBarView.HOME_ID, 0, ""));
+        onMenuItemSelected(Window.FEATURE_OPTIONS_PANEL, m.add(0, 0x0102002c, 0, ""));  // android.R.id.home
     }
 
     // ---------------------------------------------------------------- managed dialogs and cursors (deprecated, still used)
@@ -726,7 +744,7 @@ public class Activity extends ContextThemeWrapper
         onPostResume();
         // The platform action bar shows the options menu. Without one (AppCompat draws its own
         // bar) the menu is built only when asked for, so the app's own item references stay valid.
-        if (mOptionsMenu == null && mDecor != null && mDecor.actionBar() != null) invalidateOptionsMenu();
+        if (mOptionsMenu == null && mActionBar != null) invalidateOptionsMenu();
     }
 
     /** Only a resumed activity pauses (finish() in onCreate goes straight to onDestroy, as on Android). */

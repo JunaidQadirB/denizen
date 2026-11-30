@@ -44,6 +44,7 @@ public class AlertDialog extends Dialog implements DialogInterface {
     private final OnClickListener[] mButtonListener = new OnClickListener[3];
     private final Button[] mButtons = new Button[3];
     private CharSequence[] mItems;
+    private android.widget.ListAdapter mAdapter;  // setAdapter: rows from an adapter instead of mItems
     private OnClickListener mItemsListener;
     private int mChoiceMode;  // 0 none, 1 single, 2 multiple
     private int mCheckedItem = -1;
@@ -186,6 +187,14 @@ public class AlertDialog extends Dialog implements DialogInterface {
 
         if (mItems != null) {
             root.addView(buildItems(pad), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        } else if (mAdapter != null) {
+            android.widget.ListView list = new android.widget.ListView(c);
+            list.setAdapter(mAdapter);
+            list.setOnItemClickListener((parent, view, position, id) -> {
+                if (mItemsListener != null) mItemsListener.onClick(AlertDialog.this, position);
+                dismiss();
+            });
+            root.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         }
 
         if (mView != null || mViewLayout != 0) {
@@ -297,6 +306,7 @@ public class AlertDialog extends Dialog implements DialogInterface {
         private final CharSequence[] mButtonText = new CharSequence[3];
         private final OnClickListener[] mButtonListener = new OnClickListener[3];
         private CharSequence[] mItems;
+        private android.widget.ListAdapter mAdapter;
         private OnClickListener mItemsListener;
         private int mChoiceMode;
         private int mCheckedItem = -1;
@@ -360,6 +370,16 @@ public class AlertDialog extends Dialog implements DialogInterface {
 
         public Builder setItems(CharSequence[] items, OnClickListener l) {
             mItems = items;
+            mAdapter = null;
+            mItemsListener = l;
+            mChoiceMode = 0;
+            return this;
+        }
+
+        /** Rows from an adapter; a click calls l with the row's position and dismisses. */
+        public Builder setAdapter(android.widget.ListAdapter adapter, OnClickListener l) {
+            mAdapter = adapter;
+            mItems = null;
             mItemsListener = l;
             mChoiceMode = 0;
             return this;
@@ -404,6 +424,7 @@ public class AlertDialog extends Dialog implements DialogInterface {
             System.arraycopy(mButtonText, 0, d.mButtonText, 0, 3);
             System.arraycopy(mButtonListener, 0, d.mButtonListener, 0, 3);
             d.mItems = mItems;
+            d.mAdapter = mAdapter;
             d.mItemsListener = mItemsListener;
             d.mChoiceMode = mChoiceMode;
             d.mCheckedItem = mCheckedItem;
