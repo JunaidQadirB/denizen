@@ -1,4 +1,4 @@
-// APK Installer.app: double-click an .apk (or drop it on the Dock icon) to
+// Denizen Installer.app: double-click an .apk (or drop it on the Dock icon) to
 // install it as a Mac app with the bundled `denizen`, then open it.
 #import <AppKit/AppKit.h>
 
@@ -59,7 +59,7 @@
   // A copy icon: the title and message, exactly as shown, to the clipboard. The alert stays
   // open; the icon turns into a checkmark to say it worked.
   // As the modal reads, top to bottom: its title (the app's name), the headline, the reason.
-  self.errorText = [NSString stringWithFormat:@"%@\n%@\n\n%@", a.window.title.length ? a.window.title : @"APK Installer",
+  self.errorText = [NSString stringWithFormat:@"%@\n%@\n\n%@", a.window.title.length ? a.window.title : @"Denizen Installer",
                                               a.messageText, a.informativeText];
   NSButton* copy = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"doc.on.doc"
                                                        accessibilityDescription:@"Copy error"]
@@ -84,7 +84,7 @@ static void installMenus(void) {
   NSMenu* bar = [NSMenu new];
   NSMenuItem* appItem = [bar addItemWithTitle:@"" action:nil keyEquivalent:@""];
   NSMenu* appMenu = [NSMenu new];
-  [appMenu addItemWithTitle:@"Quit APK Installer" action:@selector(terminate:) keyEquivalent:@"q"];
+  [appMenu addItemWithTitle:@"Quit Denizen Installer" action:@selector(terminate:) keyEquivalent:@"q"];
   appItem.submenu = appMenu;
   NSMenuItem* editItem = [bar addItemWithTitle:@"Edit" action:nil keyEquivalent:@""];
   NSMenu* edit = [[NSMenu alloc] initWithTitle:@"Edit"];
@@ -99,7 +99,7 @@ static void installMenus(void) {
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
     if (self.handledFile) return;
     NSAlert* a = [NSAlert new];
-    a.messageText = @"APK Installer";
+    a.messageText = @"Denizen Installer";
     a.informativeText = @"Double-click an .apk file, or drop one on this app, to install it as a Mac app.\n\n"
                         @"Flutter apps and classic Android-view apps run natively. Jetpack Compose apps aren't supported yet.";
     [a runModal];

@@ -17,7 +17,7 @@
 - Host + runtime: `host/build.sh /Volumes/aom/flutter/engine/src/out/mac_release_arm64_aom`
 - libdartjni: `jni/build.sh`
 - CLI: `swift build -c release`; refresh installed apps with `.build/release/denizen upgrade`
-  and APK Installer with `.build/release/denizen setup`.
+  and Denizen Installer with `.build/release/denizen setup`.
 
 ## Repo
 

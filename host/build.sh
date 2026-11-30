@@ -51,6 +51,6 @@ clang++ "$OBJ"/*.o \
 
 echo "runtime staged: $RT"
 
-# APK Installer.app's executable (assembled by `denizen setup`).
+# Denizen Installer.app's executable (assembled by `denizen setup`).
 clang -O2 -fobjc-arc -Wall -Werror "$HERE/installer/DZInstaller.m" -framework AppKit -o "$RT/denizen-installer"
 echo "installer staged: $RT/denizen-installer"

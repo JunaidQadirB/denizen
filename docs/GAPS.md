@@ -90,5 +90,5 @@ jnigen variadic shims read Apple stack slots in a JIT. Left: the login agent (`d
 ## Recommended order
 
 1. Lane J Compose (in progress). Noise Timer (F-Droid, Compose) works with `--force`: noise chips, Play/Pause with sound (`AudioTrack` on an AudioQueue), the volume slider, About, Back, its foreground-service notification. Open bug: taps inside its Material3 bottom sheet (sleep timer) reach the sheet's drag handler but none of its buttons; scrim taps and drags work, so it's hit-testing inside the sheet. Then a bigger Compose app; then lift the Compose refusal for apps that pass. `lanej/missing-refs.py app.apk` lists what an app references that the framework lacks. NekoVideo (Compose + Media3 video) waits on video decoding (`MediaCodec` onto a Surface) and a stand-in for `libandroidx.graphics.path.so`.
-2. Distribution: one signed, notarized APK Installer with prebuilt engines, so it runs without the Flutter SDK (needs the Apple Developer ID).
+2. Distribution: one signed, notarized Denizen Installer with prebuilt engines, so it runs without the Flutter SDK (needs the Apple Developer ID).
 3. Lane J: DuckDuckGo's native libraries.

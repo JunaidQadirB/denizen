@@ -11,7 +11,7 @@ usage:
                                      (--force: try apps Denizen knows it can't run yet)
   denizen list                       installed apps
   denizen upgrade                    refresh every installed app (after updating denizen)
-  denizen setup                      make APK Installer.app (double-click .apk files)
+  denizen setup                      make Denizen Installer.app (double-click .apk files)
   denizen runtime list               engine runtimes staged, and any build running
   denizen runtime build <app.apk|rev...>
                                      build the runtime an APK needs, in the background
@@ -26,7 +26,7 @@ func fail(_ msg: String) -> Never {
     exit(1)
 }
 
-/// An app Denizen knows it can't run is told plainly (APK Installer shows this
+/// An app Denizen knows it can't run is told plainly (Denizen Installer shows this
 /// text in its alert); anything else keeps the "<what> failed:" prefix.
 func failure(_ what: String, _ error: Error) -> String {
     if case RunError.unsupported = error { return "\(error)" }

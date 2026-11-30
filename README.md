@@ -24,7 +24,7 @@ Java/Kotlin apps (lane J) are in progress, running Android's own runtime
 ## Use
 
 ```sh
-denizen setup             # once: APK Installer.app, then double-click any .apk
+denizen setup             # once: Denizen Installer.app, then double-click any .apk
 denizen install app.apk   # or from the terminal: ~/Applications/<Name>.app
 denizen run app.apk       # run without installing
 denizen list              # installed apps

@@ -39,7 +39,7 @@ public enum InstalledApps {
         }
     }
 
-    /// Builds ~/Applications/APK Installer.app: double-click an .apk to
+    /// Builds ~/Applications/Denizen Installer.app: double-click an .apk to
     /// install and open it. `denizenExecutable` is copied inside it.
     public static func setupInstaller(denizenExecutable: URL, paths: DenizenPaths = DenizenPaths()) throws -> URL {
         let fm = FileManager.default
@@ -48,21 +48,24 @@ public enum InstalledApps {
             .first(where: { fm.isExecutableFile(atPath: $0.appendingPathComponent("denizen-installer").path) }) else {
             throw RunError.noRuntime(["(any)"])
         }
-        let app = applications.appendingPathComponent("APK Installer.app")
+        let app = applications.appendingPathComponent("Denizen Installer.app")
         try? fm.removeItem(at: app)
+        // Its name before 2026-11-30: to the Trash, so there aren't two installers.
+        let old = applications.appendingPathComponent("APK Installer.app")
+        if fm.fileExists(atPath: old.path) { try? fm.trashItem(at: old, resultingItemURL: nil) }
         let contents = app.appendingPathComponent("Contents")
         try fm.createDirectory(at: contents.appendingPathComponent("MacOS"), withIntermediateDirectories: true)
         try fm.createDirectory(at: contents.appendingPathComponent("Resources"), withIntermediateDirectories: true)
         try fm.copyItem(at: runtime.appendingPathComponent("denizen-installer"),
-                        to: contents.appendingPathComponent("MacOS/APK Installer"))
+                        to: contents.appendingPathComponent("MacOS/Denizen Installer"))
         try fm.copyItem(at: denizenExecutable.resolvingSymlinksInPath(), to: contents.appendingPathComponent("Resources/denizen"))
 
         let apkType = "com.android.package-archive"
         let foreignApkTypes = ["org.macapk.apk"]
         let plist: [String: Any] = [
-            "CFBundleExecutable": "APK Installer",
+            "CFBundleExecutable": "Denizen Installer",
             "CFBundleIdentifier": "denizen.installer",
-            "CFBundleName": "APK Installer",
+            "CFBundleName": "Denizen Installer",
             "CFBundlePackageType": "APPL",
             "CFBundleShortVersionString": "1.0",
             "LSMinimumSystemVersion": "15.0",
@@ -86,7 +89,7 @@ public enum InstalledApps {
             .write(to: contents.appendingPathComponent("Info.plist"))
         try Zip.run("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", app.path])
         _ = try? Zip.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", app.path])
-        // `denizen setup` is the user asking for this, so make APK Installer the
+        // `denizen setup` is the user asking for this, so make Denizen Installer the
         // default for every type .apk files resolve to.
         for type in [apkType] + foreignApkTypes + [UTType(filenameExtension: "apk")?.identifier].compactMap({ $0 }) {
             LSSetDefaultRoleHandlerForContentType(type as CFString, .all, "denizen.installer" as CFString)
