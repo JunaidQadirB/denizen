@@ -67,6 +67,15 @@ if ! grep -q 'WrapAndroidAbiNatives' "$UI/dart_ui.cc"; then
   grep -q 'denizen::WrapAndroidAbiNatives(g_function_dispatchers)' "$UI/dart_ui.cc" || { echo "patch 4 (dart_ui.cc) did not apply" >&2; exit 1; }
 fi
 
+# Patch 5: Platform.operatingSystem is "android". An AOT snapshot has that folded in at
+# compile time, but a debug build's JIT asks the VM, which would say "macos": the app would
+# take iOS/macOS styling and its Android plugin implementations would not register.
+PLAT=$DART/bin/platform.h
+if ! grep -q 'denizen: android' "$PLAT"; then
+  perl -0pi -e 's/static const char\* OperatingSystem\(\) \{ return kHostOperatingSystemName; \}/static const char* OperatingSystem() { return "android"; }  \/\/ denizen: android, as an AOT snapshot has it/' "$PLAT"
+  grep -q 'denizen: android' "$PLAT" || { echo "patch 5 did not apply" >&2; exit 1; }
+fi
+
 cd "$SRC"
 python3 flutter/tools/gn \
   --runtime-mode "$MODE" --mac-cpu arm64 --no-lto --no-rbe --no-goma \

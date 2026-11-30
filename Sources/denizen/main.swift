@@ -16,6 +16,9 @@ usage:
   denizen runtime build <app.apk|rev...>
                                      build the runtime an APK needs, in the background
                                      (about an hour; needs the engine checkout)
+  denizen device [port]              be an Android device for adb and `flutter run -d denizen`
+                                     (debug builds hot-reload; default port 5585)
+  denizen device --install           keep the device running (a login agent); --uninstall removes it
 """
 
 func fail(_ msg: String) -> Never {
@@ -63,11 +66,15 @@ case "run":
             fail("could not start \(launcher.path): \(String(cString: strerror(errno)))")
         }
         guard probe.lane == .flutter else { throw RunError.notFlutter }
-        guard let runtime = paths.installedRuntime(for: probe.engineRevisions) else {
-            throw RunError.noRuntime(probe.engineRevisions)
+        // A debug APK (no snapshot, kernel for the JIT VM) runs on the debug runtime.
+        let debug = probe.snapshot == nil
+        let candidates = debug ? probe.engineRevisions.map { $0 + "-debug" } : probe.engineRevisions
+        guard let runtime = paths.installedRuntime(for: candidates) else {
+            throw RunError.noRuntime(candidates)
         }
         let id = ApkIdentity.read(apk: apk)
-        let bundle = try FlutterAppBundle.prepare(apk: apk, into: paths.app(id: id.package), engineRevision: runtime.revision)
+        let bundle = try FlutterAppBundle.prepare(apk: apk, into: paths.app(id: id.package),
+                                                  engineRevision: debug ? nil : runtime.revision)
         let native = bundle.dir.appendingPathComponent("native")
         let arm64Libs = probe.nativeLibs.filter { $0.abi == ApkProbe.preferredABI }.map(\.name)
         let staged = try Substitutes.stage(for: arm64Libs, into: native, apk: apk)
@@ -76,7 +83,6 @@ case "run":
         let host = runtime.dir.appendingPathComponent("denizen-host").path
         var argv = [
             host,
-            "--aot", bundle.libapp.path,
             "--assets", bundle.assets.path,
             "--icu", runtime.dir.appendingPathComponent("icudtl.dat").path,
             "--data", bundle.data.path,
@@ -86,6 +92,11 @@ case "run":
             "--version", id.versionName ?? "",
             "--build", id.versionCode ?? "",
         ]
+        if debug {
+            argv.append("--engine-args=--vm-service-port=0")
+        } else {
+            argv += ["--aot", bundle.libapp.path]
+        }
         if bundle.impellerReady && !extra.contains("--skia") { argv.append("--impeller") }
         argv += extra
         let cargs = argv.map { strdup($0) } + [nil]
@@ -153,6 +164,31 @@ case "runtime":
         }
     default:
         fail(usage)
+    }
+
+case "device":
+    // An Android device for adb and `flutter run -d denizen` (see DenizenDevice).
+    if args.contains("--install") || args.contains("--uninstall") {
+        let exe = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0]).resolvingSymlinksInPath()
+        do {
+            if args.contains("--install") {
+                let plist = try DeviceAgent.install(denizenExecutable: exe)
+                print("Denizen device starts at login and stays running (\(plist.path)). `flutter devices` lists it as Denizen.")
+            } else {
+                try DeviceAgent.uninstall()
+                print("Denizen device agent removed.")
+            }
+        } catch {
+            fail("device agent: \(error)")
+        }
+        exit(0)
+    }
+    let port = args.count > 1 ? UInt16(args[1]) ?? DenizenDevice.defaultPort : DenizenDevice.defaultPort
+    print("Denizen device on 127.0.0.1:\(port): adb lists it as emulator-\(port - 1), model Denizen")
+    do {
+        try DenizenDevice().serve(port: port)
+    } catch {
+        fail("device failed: \(error) (is another Denizen device or an emulator on port \(port)?)")
     }
 
 case "-h", "--help", "help":

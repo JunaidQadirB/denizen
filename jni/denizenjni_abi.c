@@ -12,7 +12,14 @@
 // parameters, which Apple's ABI also places in x/v registers, then use the
 // method signature to put the values back in order and call the jvalue*
 // ("A") variant. The originals are compiled under other names (see build.sh).
+//
+// A debug app is different: its JIT VM compiles the FFI calls on the Mac, for
+// Apple's ABI, so every variadic argument is in its own 8-byte stack slot
+// (floats promoted to double). The host sets DENIZEN_DART_JIT then, and the
+// values are read from the stack in order.
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "third_party/jni.h"
 
@@ -29,21 +36,35 @@ const char* denizenjni_method_sig(jmethodID mid);
 
 /// Rebuilds the argument list. `gpFirst` is the first free x register index
 /// after the fixed arguments (2 for (obj, mid), 3 for (obj, cls, mid)).
+static int dartJIT(void) {
+  static int jit = -1;
+  if (jit < 0) jit = getenv("DENIZEN_DART_JIT") != NULL;
+  return jit;
+}
+
 static void unpack(jmethodID mid, int gpFirst, const uint64_t* gpRegs, const double* fpRegs, const uint64_t* stack,
-                   jvalue* out) {
+                   const uint64_t* appleStack, jvalue* out) {
   const char* s = denizenjni_method_sig(mid);
   int gp = gpFirst, fp = 0, st = 0, n = 0;
+  int jit = dartJIT();
   if (!s || *s != '(') return;
   for (s++; *s && *s != ')' && n < 16; n++) {
     char c = *s;
     if (c == 'F' || c == 'D') {
-      double v = fp < 8 ? fpRegs[fp++] : *(const double*)&stack[st++];
+      double v;
+      if (jit) {
+        if (st >= 8) break;
+        memcpy(&v, &appleStack[st++], sizeof v);
+      } else {
+        v = fp < 8 ? fpRegs[fp++] : *(const double*)&stack[st++];
+      }
       if (c == 'F') out[n].f = (jfloat)v;
       else out[n].d = v;
       s++;
       continue;
     }
-    uint64_t v = gp < 8 ? gpRegs[gp - 2] : stack[st++];
+    if (jit && st >= 8) break;
+    uint64_t v = jit ? appleStack[st++] : gp < 8 ? gpRegs[gp - 2] : stack[st++];
     gp++;
     switch (c) {
       case 'Z': out[n].z = (jboolean)v; s++; break;
@@ -74,7 +95,7 @@ static void unpack(jmethodID mid, int gpFirst, const uint64_t* gpRegs, const dou
   __attribute__((visibility("default"))) JniResult globalEnv_##Name(jobject obj, jmethodID mid, \
                                                                     GP6, FP8, ST8) {           \
     REGS;                                                                                       \
-    unpack(mid, 2, gpRegs, fpRegs, stack, args);                                                \
+    unpack(mid, 2, gpRegs, fpRegs, stack, stack, args);                                         \
     return globalEnv_##Name##A(obj, mid, args);                                                 \
   }
 
@@ -87,8 +108,8 @@ static void unpack(jmethodID mid, int gpFirst, const uint64_t* gpRegs, const dou
     double fpRegs[8] = {f0, f1, f2, f3, f4, f5, f6, f7};                                          \
     uint64_t stack[8] = {g5, s0, s1, s2, s3, s4, s5, s6};                                         \
     jvalue args[16] = {0};                                                                        \
-    (void)s7;                                                                                     \
-    unpack(mid, 3, gpRegs, fpRegs, stack, args);                                                  \
+    uint64_t appleStack[8] = {s0, s1, s2, s3, s4, s5, s6, s7};                                    \
+    unpack(mid, 3, gpRegs, fpRegs, stack, appleStack, args);                                      \
     return globalEnv_##Name##A(obj, cls, mid, args);                                              \
   }
 

@@ -111,6 +111,9 @@ public struct FlutterAppBundle {
     public var libapp: URL { dir.appendingPathComponent("bundle/lib/\(ApkProbe.preferredABI)/libapp.so") }
     public var assets: URL { dir.appendingPathComponent("bundle/assets/flutter_assets") }
     public var data: URL { dir.appendingPathComponent("data") }
+    /// A debug build: Dart source compiled to kernel for the JIT VM, no libapp.so.
+    public var kernel: URL { assets.appendingPathComponent("kernel_blob.bin") }
+    public var isDebug: Bool { FileManager.default.fileExists(atPath: kernel.path) }
     var stamp: URL { dir.appendingPathComponent("bundle/.source") }
     var impellerMarker: URL { dir.appendingPathComponent("bundle/.impeller") }
 
@@ -127,14 +130,14 @@ public struct FlutterAppBundle {
         let attrs = try FileManager.default.attributesOfItem(atPath: path)
         let key = "\(path)|\(attrs[.size] ?? 0)|\((attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0)"
         if (try? String(contentsOf: b.stamp, encoding: .utf8)) == key,
-           FileManager.default.fileExists(atPath: b.libapp.path),
+           FileManager.default.fileExists(atPath: b.libapp.path) || b.isDebug,
            engineRevision == nil || FileManager.default.fileExists(atPath: b.impellerMarker.path) {
             return b
         }
         let bundle = dir.appendingPathComponent("bundle")
         try? FileManager.default.removeItem(at: bundle)
         try Zip.extract(path, entries: ["lib/\(ApkProbe.preferredABI)/libapp.so", "assets/flutter_assets/*"], to: bundle)
-        guard FileManager.default.fileExists(atPath: b.libapp.path) else {
+        guard FileManager.default.fileExists(atPath: b.libapp.path) || b.isDebug else {
             throw RunError.notFlutter
         }
         try FileManager.default.createDirectory(at: b.data, withIntermediateDirectories: true)

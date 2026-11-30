@@ -50,7 +50,9 @@ public struct ApkProbe {
         apkPath = path
         let entries = try Zip.list(path)
         let names = entries.map(\.name)
-        let isFlutter = names.contains("lib/\(ApkProbe.preferredABI)/libapp.so")
+        // A debug build has no libapp.so: its Dart is kernel for the JIT VM.
+        let isDebugFlutter = names.contains("assets/flutter_assets/kernel_blob.bin")
+        let isFlutter = names.contains("lib/\(ApkProbe.preferredABI)/libapp.so") || isDebugFlutter
         usesCompose = ApkProbe.usesCompose(entryNames: names)
         unsupportedReason = ApkProbe.unsupportedReason(lane: isFlutter ? .flutter : .java, entryNames: names)
 
@@ -67,11 +69,20 @@ public struct ApkProbe {
 
         let arm64 = libs.filter { $0.abi == ApkProbe.preferredABI }.map(\.name)
         guard arm64.contains("libapp.so") else {
-            lane = .java
+            lane = isDebugFlutter ? .flutter : .java
             snapshot = nil
-            engineRevisions = []
             channels = []
             dartPackages = []
+            if isDebugFlutter, arm64.contains("libflutter.so") {
+                let dir = workDir.appendingPathComponent("probe-\(UUID().uuidString)")
+                defer { try? FileManager.default.removeItem(at: dir) }
+                let lib = "lib/\(ApkProbe.preferredABI)/libflutter.so"
+                try Zip.extract(path, entries: [lib], to: dir)
+                let engine = (try? Data(contentsOf: dir.appendingPathComponent(lib))) ?? Data()
+                engineRevisions = Array(Set(Strings.extract(from: engine, minLength: 40).filter(ApkProbe.isGitSHA))).sorted()
+            } else {
+                engineRevisions = []
+            }
             return
         }
         lane = .flutter

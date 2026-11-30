@@ -10,6 +10,8 @@ set -euo pipefail
 OUT=${1:?usage: host/build.sh <engine-out-dir> [runtime-dir]}
 HERE=$(cd "$(dirname "$0")" && pwd)
 REV=$(cat "$OUT/denizen-engine-revision" 2>/dev/null || cat "$OUT/aom-engine-revision" 2>/dev/null || echo dev)
+# A debug engine (JIT, VM service: `flutter run -d denizen`) gets its own runtime, <rev>-debug.
+case "$(basename "$OUT")" in *debug*) REV=$REV-debug ;; esac
 RT=${2:-"$HOME/Library/Application Support/Denizen/runtime/$REV"}
 
 [ -d "$OUT/FlutterEmbedder.framework" ] || { echo "no FlutterEmbedder.framework in $OUT" >&2; exit 1; }

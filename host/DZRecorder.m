@@ -3,6 +3,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <CoreText/CoreText.h>
 #import <CoreVideo/CoreVideo.h>
+#import <ImageIO/ImageIO.h>
 #include <sys/stat.h>
 
 @implementation DZRecorder {
@@ -17,6 +18,7 @@
   CMTime _lastTime;
   CVPixelBufferRef _lastFrame;  // repeated at stop, so a still ending keeps its length
   BOOL _recording;
+  NSString* _snapPath;  // "snap <path>": the next presented frame, as PNG
 }
 
 - (instancetype)initWithDevice:(id<MTLDevice>)device {
@@ -46,6 +48,10 @@
           [self startTo:[cmd substringFromIndex:6]];
         } else if ([cmd isEqualToString:@"stop"]) {
           [self stop];
+        } else if ([cmd hasPrefix:@"snap "]) {
+          NSString* p = [cmd substringFromIndex:5];
+          dispatch_sync(self->_queue, ^{ self->_snapPath = p; });
+          if (self.requestFrame) dispatch_async(dispatch_get_main_queue(), self.requestFrame);
         }
       }
       fclose(f);
@@ -71,8 +77,13 @@
 
 - (void)captureTexture:(id<MTLTexture>)texture commandBuffer:(id<MTLCommandBuffer>)cb {
   __block BOOL recording = NO;
-  dispatch_sync(_queue, ^{ recording = self->_recording; });
-  if (!recording) return;
+  __block NSString* snap = nil;
+  dispatch_sync(_queue, ^{
+    recording = self->_recording;
+    snap = self->_snapPath;
+    self->_snapPath = nil;
+  });
+  if (!recording && !snap) return;
 
   size_t w = texture.width, h = texture.height;
   NSDictionary* attrs = @{
@@ -103,12 +114,41 @@
   CFTimeInterval presented = CACurrentMediaTime();
   [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
     if (mt) CFRelease(mt);
+    if (snap) [DZRecorder writePNG:pb to:snap];
+    if (!recording) {
+      CVPixelBufferRelease(pb);
+      return;
+    }
     [self paintStatusBar:pb];
     dispatch_async(self->_queue, ^{
       [self appendLocked:pb at:presented];
       CVPixelBufferRelease(pb);
     });
   }];
+}
+
++ (void)writePNG:(CVPixelBufferRef)pb to:(NSString*)path {
+  CVPixelBufferLockBaseAddress(pb, kCVPixelBufferLock_ReadOnly);
+  CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+  CGContextRef ctx = CGBitmapContextCreate(CVPixelBufferGetBaseAddress(pb), CVPixelBufferGetWidth(pb),
+                                           CVPixelBufferGetHeight(pb), 8, CVPixelBufferGetBytesPerRow(pb), cs,
+                                           kCGImageAlphaNoneSkipFirst | kCGBitmapByteOrder32Little);
+  CGImageRef img = ctx ? CGBitmapContextCreateImage(ctx) : NULL;
+  CVPixelBufferUnlockBaseAddress(pb, kCVPixelBufferLock_ReadOnly);
+  if (img) {
+    // Written beside the target and renamed, so a reader never sees half a file.
+    NSString* tmp = [path stringByAppendingString:@".part"];
+    CGImageDestinationRef dst = CGImageDestinationCreateWithURL(
+        (__bridge CFURLRef)[NSURL fileURLWithPath:tmp], (__bridge CFStringRef)@"public.png", 1, NULL);
+    if (dst) {
+      CGImageDestinationAddImage(dst, img, NULL);
+      if (CGImageDestinationFinalize(dst)) rename(tmp.fileSystemRepresentation, path.fileSystemRepresentation);
+      CFRelease(dst);
+    }
+    CGImageRelease(img);
+  }
+  if (ctx) CGContextRelease(ctx);
+  CGColorSpaceRelease(cs);
 }
 
 - (void)appendLocked:(CVPixelBufferRef)pb at:(CFTimeInterval)t {

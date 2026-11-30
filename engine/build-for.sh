@@ -46,7 +46,7 @@ SRC=$ROOT/engine/src
 unpatch() {
   git -C "$ROOT" checkout -q -- engine/src/flutter/shell/platform/embedder/embedder.cc \
     engine/src/flutter/lib/ui/BUILD.gn engine/src/flutter/lib/ui/dart_ui.cc 2> /dev/null || true
-  git -C "$SRC/flutter/third_party/dart" checkout -q -- runtime/vm/dart.cc tools/make_version.py 2> /dev/null || true
+  git -C "$SRC/flutter/third_party/dart" checkout -q -- runtime/vm/dart.cc runtime/bin/platform.h tools/make_version.py 2> /dev/null || true
 }
 
 restore() {

@@ -77,6 +77,16 @@ Order: 1-3 (see, act, wait), then 4-5, then 6-7. Unblocked by engine patch 4 (se
 - Scheduled notifications only show from installed .apps, not `denizen run`.
 - Windows start phone-sized; there's no rotation/orientation model yet (resizing works and apps reflow).
 
+## Done 2026-11-30: `flutter run -d denizen`
+
+`denizen device` is an adbd on 127.0.0.1:5585 (the emulator port range), so Denizen shows in
+`flutter devices` as an Android 14 arm64 phone. Verified on the counter and the 19-check plugins
+app: debug build, install, VM service and DevTools, hot reload (150-430 ms), hot restart, `s`
+screenshot, `q`; `--release` too. Engine patch 5 makes the debug VM report Android, and the
+jnigen variadic shims read Apple stack slots in a JIT. Left: the login agent (`denizen device
+--install`) not yet tried on this Mac; profile mode (needs a profile engine); `flutter attach`,
+`adb shell input`, and deep links are untested.
+
 ## Recommended order
 
 1. Lane J Compose (in progress). Noise Timer (F-Droid, Compose) works with `--force`: noise chips, Play/Pause with sound (`AudioTrack` on an AudioQueue), the volume slider, About, Back, its foreground-service notification. Open bug: taps inside its Material3 bottom sheet (sleep timer) reach the sheet's drag handler but none of its buttons; scrim taps and drags work, so it's hit-testing inside the sheet. Then a bigger Compose app; then lift the Compose refusal for apps that pass. `lanej/missing-refs.py app.apk` lists what an app references that the framework lacks. NekoVideo (Compose + Media3 video) waits on video decoding (`MediaCodec` onto a Surface) and a stand-in for `libandroidx.graphics.path.so`.

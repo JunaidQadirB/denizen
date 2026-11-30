@@ -35,6 +35,20 @@ denizen probe app.apk     # what's inside: lane, Flutter version, native libs, p
 Logs from installed apps go to `~/Library/Logs/Denizen/<package>.log`.
 App data lives in `~/Library/Application Support/Denizen/apps/<package>/data`.
 
+### As a device for `flutter run`
+
+```sh
+denizen device            # leave running (or `denizen device --install` to start it at login)
+flutter run -d denizen    # from your Flutter project, as with an Android emulator
+```
+
+`denizen device` speaks adb's device protocol on localhost, so adb lists it (`model:Denizen`) and
+`flutter run` treats it as an Android 14 arm64 phone: it builds the APK, `adb install`s it, starts
+it, and reads its logcat. Debug builds run in the JIT VM with the VM service on, so hot reload
+(`r`), hot restart (`R`), screenshots (`s`) and DevTools work; `--release` runs the AOT build.
+Debug needs the debug runtime: `engine/build.sh --debug`, then `host/build.sh <out>/mac_debug_arm64_aom`.
+Installed packages and their data live in `~/Library/Application Support/Denizen/device/`.
+
 ## What works
 
 | Area | How |

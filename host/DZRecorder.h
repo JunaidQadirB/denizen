@@ -4,6 +4,7 @@
 //
 //   start <path.mp4>    begin a new recording (ends any running one)
 //   stop                finish it; the host then prints "[denizen] recorded <path>"
+//   snap <path.png>     write the next presented frame as a PNG (adb shell screencap)
 //
 // For phone-style footage it paints an Android status bar (9:41, battery) over the top
 // system-bar padding, in the icon brightness the app asked for.

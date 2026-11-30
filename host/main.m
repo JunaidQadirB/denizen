@@ -3,6 +3,10 @@
 //
 //   denizen-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat>
 //            --data <app data dir> [--title <name>] [--quit-after-first-frame]
+//
+// Built against a debug engine (runtime <rev>-debug), it runs a debug APK instead: no --aot,
+// the JIT VM loads flutter_assets/kernel_blob.bin, and --engine-args "<flags>" passes engine
+// switches (--vm-service-port=0, --start-paused, ...) as Android's FlutterActivity would.
 #import <AppKit/AppKit.h>
 #import <CoreText/CoreText.h>
 #import <Metal/Metal.h>
@@ -679,14 +683,23 @@ static BOOL Headless(void) {
 
 - (BOOL)startEngine {
   NSDictionary* o = self.options;
-  FlutterEngineAOTDataSource source = {.type = kFlutterEngineAOTDataSourceTypeElfPath, .elf_path = [o[@"aot"] UTF8String]};
   FlutterEngineAOTData aot = NULL;
-  FlutterEngineResult r = FlutterEngineCreateAOTData(&source, &aot);
-  if (r != kSuccess) {
-    fprintf(stderr, "[denizen] could not load the Dart snapshot %s (error %d)\n", source.elf_path, r);
+  FlutterEngineResult r;
+  if (o[@"aot"]) {
+    FlutterEngineAOTDataSource source = {.type = kFlutterEngineAOTDataSourceTypeElfPath,
+                                         .elf_path = [o[@"aot"] UTF8String]};
+    r = FlutterEngineCreateAOTData(&source, &aot);
+    if (r != kSuccess) {
+      fprintf(stderr, "[denizen] could not load the Dart snapshot %s (error %d)\n", source.elf_path, r);
+      return NO;
+    }
+    fprintf(stderr, "[denizen] snapshot loaded at %.0f ms\n", sinceStartMs());
+  } else if (FlutterEngineRunsAOTCompiledDartCode()) {
+    fprintf(stderr, "[denizen] this is a release runtime: a debug APK (kernel_blob.bin) needs the -debug runtime\n");
     return NO;
+  } else {
+    fprintf(stderr, "[denizen] debug: JIT from %s/kernel_blob.bin\n", [o[@"assets"] UTF8String]);
   }
-  fprintf(stderr, "[denizen] snapshot loaded at %.0f ms\n", sinceStartMs());
 
   FlutterRendererConfig renderer = {.type = kMetal};
   renderer.metal.struct_size = sizeof(FlutterMetalRendererConfig);
@@ -711,8 +724,13 @@ static BOOL Headless(void) {
 
   // --impeller opts into Impeller (Metal). Off by default: Android builds
   // ship shaders without Metal variants, which Skia doesn't need.
-  static const char* argv[] = {"denizen-host", "--enable-impeller"};
-  int argc = o[@"impeller"] ? 2 : 1;
+  static const char* argv[64];
+  int argc = 0;
+  argv[argc++] = "denizen-host";
+  if (o[@"impeller"]) argv[argc++] = "--enable-impeller";
+  for (NSString* a in [o[@"engine-args"] componentsSeparatedByString:@" "]) {
+    if (a.length && argc < 64) argv[argc++] = strdup(a.UTF8String);
+  }
   FlutterProjectArgs args = {
       .struct_size = sizeof(FlutterProjectArgs),
       .assets_path = [o[@"assets"] UTF8String],
@@ -933,7 +951,10 @@ static NSDictionary* parseOptions(int argc, const char* argv[]) {
     NSString* a = @(argv[i]);
     if (![a hasPrefix:@"--"]) continue;
     NSString* key = [a substringFromIndex:2];
-    if (i + 1 < argc && ![@(argv[i + 1]) hasPrefix:@"--"]) {
+    NSRange eq = [key rangeOfString:@"="];
+    if (eq.location != NSNotFound) {  // --key=value: the value may itself start with "--"
+      o[[key substringToIndex:eq.location]] = [key substringFromIndex:eq.location + 1];
+    } else if (i + 1 < argc && ![@(argv[i + 1]) hasPrefix:@"--"]) {
       o[key] = @(argv[++i]);
     } else {
       o[key] = @"1";
@@ -956,7 +977,7 @@ int main(int argc, const char* argv[]) {
   gStart = CACurrentMediaTime();
   @autoreleasepool {
     NSMutableDictionary* o = [parseOptions(argc, argv) mutableCopy];
-    BOOL fromBundle = !o[@"aot"];
+    BOOL fromBundle = !o[@"assets"];  // a debug run has no --aot, but always --assets
     if (fromBundle) [o addEntriesFromDictionary:bundleOptions() ?: @{}];
 
     // Installed .app launched from Finder/Dock: log to
@@ -975,6 +996,10 @@ int main(int argc, const char* argv[]) {
 
     // denizenjni (fake JVM for jnigen plugins) reads these.
     if (o[@"data"]) setenv("DENIZEN_DATA_DIR", [o[@"data"] fileSystemRepresentation], 1);
+    // A debug app (no AOT snapshot) runs in the JIT VM, whose FFI calls already use Apple's
+    // ABI: native substitutes must not apply their Android-ABI shims (see jni/denizenjni_abi.c).
+    if (!o[@"aot"]) setenv("DENIZEN_DART_JIT", "1", 1);
+    else unsetenv("DENIZEN_DART_JIT");
     if (o[@"package"]) setenv("DENIZEN_PACKAGE", [o[@"package"] UTF8String], 1);
 
     // Native-library substitutes are found by dyld through
@@ -1000,7 +1025,9 @@ int main(int argc, const char* argv[]) {
       CTFontManagerRegisterFontsForURL((__bridge CFURLRef)url, kCTFontManagerScopeProcess, NULL);
     }
     for (NSString* k in @[ @"aot", @"assets", @"icu", @"data" ]) {
-      if (!o[k]) {
+      BOOL debugApp = [k isEqualToString:@"aot"] && o[@"assets"] &&
+          [NSFileManager.defaultManager fileExistsAtPath:[o[@"assets"] stringByAppendingPathComponent:@"kernel_blob.bin"]];
+      if (!o[k] && !debugApp) {
         fprintf(stderr, "usage: denizen-host --aot <libapp.so> --assets <flutter_assets> --icu <icudtl.dat> --data <dir> [--title <name>]\n");
         return 2;
       }
