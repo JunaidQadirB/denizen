@@ -19,4 +19,11 @@ public final class InputMethodManager {
     public boolean isActive(View view) { return view.isFocused(); }
     public boolean isActive() { return true; }
     public void restartInput(View view) {}
+    // Editors report their selection and cursor position for the keyboard's candidate
+    // window. The Mac's input methods read the focused view directly, so nothing to forward.
+    public void updateSelection(View view, int selStart, int selEnd, int candidatesStart, int candidatesEnd) {}
+    public void updateCursorAnchorInfo(View view, CursorAnchorInfo info) {}
+    public void updateExtractedText(View view, int token, ExtractedText text) {}
+    public void startStylusHandwriting(View view) {}
+    public boolean isAcceptingText() { return true; }
 }

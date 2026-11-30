@@ -53,8 +53,58 @@ public class Paint {
     public void setTextLocales(android.os.LocaleList locales) {}
     public boolean isElegantTextHeight() { return false; }
     public void setElegantTextHeight(boolean elegant) {}
-    public ColorFilter setColorFilter(ColorFilter filter) { return filter; }
-    public ColorFilter getColorFilter() { return null; }
+    public ColorFilter setColorFilter(ColorFilter filter) { colorFilter = filter; return filter; }
+    public ColorFilter getColorFilter() { return colorFilter; }
+    public Shader setShader(Shader shader) { this.shader = shader; return shader; }
+    public Shader getShader() { return shader; }
+    public Xfermode setXfermode(Xfermode xfermode) {
+        this.xfermode = xfermode;
+        blendMode = null;
+        return xfermode;
+    }
+    public Xfermode getXfermode() { return xfermode; }
+    public void setBlendMode(BlendMode mode) {
+        blendMode = mode;
+        xfermode = null;
+    }
+    public BlendMode getBlendMode() { return blendMode; }
+    public PathEffect setPathEffect(PathEffect effect) { pathEffect = effect; return effect; }
+    public PathEffect getPathEffect() { return pathEffect; }
+    public static final int HINTING_OFF = 0;
+    public static final int HINTING_ON = 1;
+    public void setHinting(int mode) { hinting = mode; }
+    public int getHinting() { return hinting; }
+    public final boolean isFilterBitmap() { return (flags & FILTER_BITMAP_FLAG) != 0; }
+    public final boolean isDither() { return (flags & DITHER_FLAG) != 0; }
+    public final boolean isSubpixelText() { return (flags & SUBPIXEL_TEXT_FLAG) != 0; }
+    public final boolean isLinearText() { return (flags & LINEAR_TEXT_FLAG) != 0; }
+    public boolean hasGlyph(String string) { return string != null && !string.isEmpty(); }
+    public float getShadowLayerRadius() { return 0f; }
+    public boolean hasShadowLayer() { return false; }
+
+    /** @hide The Porter-Duff mode drawing composites with: from the blend mode or xfermode. */
+    PorterDuff.Mode compositeMode() {
+        if (blendMode != null) return blendMode.toPorterDuffMode();
+        if (xfermode instanceof PorterDuffXfermode) return ((PorterDuffXfermode) xfermode).mMode;
+        return PorterDuff.Mode.SRC_OVER;
+    }
+
+    /**
+     * @hide The color a shape is filled with: the paint's color, through a tinting color filter
+     * (SRC_IN and SRC_ATOP replace the color, keeping its alpha).
+     */
+    int effectiveColor() {
+        ColorFilter f = colorFilter instanceof BlendModeColorFilter ? ((BlendModeColorFilter) colorFilter).toPorterDuff() : colorFilter;
+        if (f instanceof PorterDuffColorFilter) {
+            PorterDuffColorFilter pd = (PorterDuffColorFilter) f;
+            PorterDuff.Mode m = pd.getMode();
+            if (m == PorterDuff.Mode.SRC_IN || m == PorterDuff.Mode.SRC_ATOP || m == PorterDuff.Mode.SRC) {
+                int a = (Color.alpha(color) * Color.alpha(pd.getColor())) / 255;
+                return (pd.getColor() & 0x00FFFFFF) | (a << 24);
+            }
+        }
+        return color;
+    }
     public void setShadowLayer(float radius, float dx, float dy, int shadowColor) {}
     public void clearShadowLayer() {}
     public void setARGB(int a, int r, int g, int b) { setColor((a << 24) | (r << 16) | (g << 8) | b); }
@@ -78,6 +128,14 @@ public class Paint {
         FontMetricsInt fmi = new FontMetricsInt();
         getFontMetricsInt(fmi);
         return fmi;
+    }
+
+    public void getTextBounds(char[] text, int index, int count, Rect bounds) {
+        getTextBounds(new String(text, index, count), 0, count, bounds);
+    }
+
+    public void getTextBounds(CharSequence text, int start, int end, Rect bounds) {
+        getTextBounds(text.toString(), start, end, bounds);
     }
 
     public void getTextBounds(String text, int start, int end, Rect bounds) {
@@ -124,6 +182,12 @@ public class Paint {
     private float textSize = 12f;
     private Typeface typeface = Typeface.DEFAULT;
     private int flags;
+    private ColorFilter colorFilter;
+    private Shader shader;
+    private Xfermode xfermode;
+    private BlendMode blendMode;
+    private PathEffect pathEffect;
+    private int hinting = HINTING_ON;
 
     public Paint() {}
 
@@ -162,6 +226,12 @@ public class Paint {
         textSize = other.textSize;
         typeface = other.typeface;
         flags = other.flags;
+        colorFilter = other.colorFilter;
+        shader = other.shader;
+        xfermode = other.xfermode;
+        blendMode = other.blendMode;
+        pathEffect = other.pathEffect;
+        hinting = other.hinting;
     }
     public int getColor() { return color; }
     public void setTextSize(float textSize) { this.textSize = textSize; }

@@ -42,6 +42,23 @@ public final class Bitmap {
         return new Bitmap(width, height, ctx);
     }
 
+    /** Bitmaps are sRGB here; the color space is accepted and reported back. */
+    public static Bitmap createBitmap(int width, int height, Config config, boolean hasAlpha, ColorSpace colorSpace) {
+        return createBitmap(width, height, config);
+    }
+
+    public static Bitmap createBitmap(int width, int height, Config config, boolean hasAlpha) {
+        return createBitmap(width, height, config);
+    }
+
+    public static Bitmap createBitmap(android.util.DisplayMetrics display, int width, int height, Config config,
+            boolean hasAlpha, ColorSpace colorSpace) {
+        return createBitmap(display, width, height, config);
+    }
+
+    public ColorSpace getColorSpace() { return ColorSpace.get(ColorSpace.Named.SRGB); }
+    public void setColorSpace(ColorSpace colorSpace) {}
+
     public static Bitmap createBitmap(android.util.DisplayMetrics display, int width, int height, Config config) {
         Bitmap b = createBitmap(width, height, config);
         if (display != null) b.density = display.densityDpi;

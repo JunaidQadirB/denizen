@@ -85,6 +85,21 @@ public class Matrix {
         v[5] = py - v[3] * px - v[4] * py;
     }
 
+    /** A rotation given by its sine and cosine. */
+    public void setSinCos(float sinValue, float cosValue) {
+        reset();
+        v[0] = cosValue;
+        v[1] = -sinValue;
+        v[3] = sinValue;
+        v[4] = cosValue;
+    }
+
+    public void setSinCos(float sinValue, float cosValue, float px, float py) {
+        setSinCos(sinValue, cosValue);
+        v[2] = px - v[0] * px - v[1] * py;
+        v[5] = py - v[3] * px - v[4] * py;
+    }
+
     public void setSkew(float kx, float ky) {
         reset();
         v[1] = kx;

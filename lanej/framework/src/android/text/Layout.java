@@ -133,6 +133,28 @@ public abstract class Layout {
         return best;
     }
 
+    public final Alignment getParagraphAlignment(int line) { return mAlignment; }
+    public final int getParagraphLeft(int line) { return 0; }
+    public final int getParagraphRight(int line) { return mWidth; }
+
+    /** The area the selection from start to end covers, as one rect per line. */
+    public void getSelectionPath(int start, int end, android.graphics.Path dest) {
+        dest.reset();
+        if (start == end) return;
+        if (end < start) {
+            int t = end;
+            end = start;
+            start = t;
+        }
+        int first = getLineForOffset(start), last = getLineForOffset(end);
+        for (int line = first; line <= last; line++) {
+            float l = line == first ? getPrimaryHorizontal(start) : getLineLeft(line);
+            float r = line == last ? getPrimaryHorizontal(end) : getLineRight(line);
+            dest.addRect(Math.min(l, r), getLineTop(line), Math.max(l, r), getLineBottom(line),
+                    android.graphics.Path.Direction.CW);
+        }
+    }
+
     public void draw(Canvas canvas) {
         Paint.FontMetrics fm = mPaint.getFontMetrics();
         for (int i = 0; i < getLineCount(); i++) {

@@ -180,6 +180,139 @@ public class Path {
         addRoundRect(rect.left, rect.top, rect.right, rect.bottom, rx, ry, dir);
     }
 
+    /**
+     * A rect with its own radii per corner: radii holds x,y pairs for top-left, top-right,
+     * bottom-right, bottom-left (Compose's RoundedCornerShape draws through this).
+     */
+    public void addRoundRect(float left, float top, float right, float bottom, float[] radii, Direction dir) {
+        if (radii == null || radii.length < 8) throw new ArrayIndexOutOfBoundsException("radii[] needs 8 values");
+        float w = right - left, h = bottom - top;
+        if (w <= 0 || h <= 0) return;
+        // Scale all radii down together when adjacent corners would overlap, as Skia does.
+        float scale = 1f;
+        scale = Math.min(scale, fit(w, radii[0] + radii[2]));
+        scale = Math.min(scale, fit(w, radii[4] + radii[6]));
+        scale = Math.min(scale, fit(h, radii[1] + radii[7]));
+        scale = Math.min(scale, fit(h, radii[3] + radii[5]));
+        float[] r = new float[8];
+        for (int i = 0; i < 8; i++) r[i] = Math.max(0f, radii[i] * scale);
+        final float k = 1 - 0.5522848f;
+        moveTo(left + r[0], top);
+        lineTo(right - r[2], top);
+        if (r[2] > 0 && r[3] > 0) cubicTo(right - r[2] * k, top, right, top + r[3] * k, right, top + r[3]);
+        lineTo(right, bottom - r[5]);
+        if (r[4] > 0 && r[5] > 0) cubicTo(right, bottom - r[5] * k, right - r[4] * k, bottom, right - r[4], bottom);
+        lineTo(left + r[6], bottom);
+        if (r[6] > 0 && r[7] > 0) cubicTo(left + r[6] * k, bottom, left, bottom - r[7] * k, left, bottom - r[7]);
+        lineTo(left, top + r[1]);
+        if (r[0] > 0 && r[1] > 0) cubicTo(left, top + r[1] * k, left + r[0] * k, top, left + r[0], top);
+        close();
+    }
+
+    private static float fit(float side, float sum) { return sum > side && sum > 0 ? side / sum : 1f; }
+
+    public void addRoundRect(RectF rect, float[] radii, Direction dir) {
+        addRoundRect(rect.left, rect.top, rect.right, rect.bottom, radii, dir);
+    }
+
+    /**
+     * An elliptical arc of the oval, startAngle and sweepAngle in degrees (0 at 3 o'clock,
+     * clockwise in Android's y-down coordinates). Starts a new contour when forceMoveTo or
+     * the path is empty; otherwise a line joins the current point to the arc's start.
+     */
+    public void arcTo(float left, float top, float right, float bottom, float startAngle, float sweepAngle,
+            boolean forceMoveTo) {
+        float cx = (left + right) / 2, cy = (top + bottom) / 2, rx = (right - left) / 2, ry = (bottom - top) / 2;
+        if (sweepAngle >= 360f) sweepAngle = 360f;
+        if (sweepAngle <= -360f) sweepAngle = -360f;
+        double a0 = Math.toRadians(startAngle);
+        float sx = cx + rx * (float) Math.cos(a0), sy = cy + ry * (float) Math.sin(a0);
+        if (forceMoveTo || verbCount == 0) moveTo(sx, sy);
+        else if (sx != lastX || sy != lastY) lineTo(sx, sy);
+        if (sweepAngle == 0) return;
+        // Split into segments of at most 90 degrees, each one cubic.
+        int n = (int) Math.ceil(Math.abs(sweepAngle) / 90f);
+        double step = Math.toRadians(sweepAngle) / n;
+        double kappa = 4.0 / 3.0 * Math.tan(step / 4);
+        double a = a0;
+        for (int i = 0; i < n; i++) {
+            double b = a + step;
+            double ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b);
+            cubicTo((float) (cx + rx * (ca - kappa * sa)), (float) (cy + ry * (sa + kappa * ca)),
+                    (float) (cx + rx * (cb + kappa * sb)), (float) (cy + ry * (sb - kappa * cb)),
+                    (float) (cx + rx * cb), (float) (cy + ry * sb));
+            a = b;
+        }
+    }
+
+    public void arcTo(RectF oval, float startAngle, float sweepAngle, boolean forceMoveTo) {
+        arcTo(oval.left, oval.top, oval.right, oval.bottom, startAngle, sweepAngle, forceMoveTo);
+    }
+
+    public void arcTo(RectF oval, float startAngle, float sweepAngle) {
+        arcTo(oval, startAngle, sweepAngle, false);
+    }
+
+    public void addArc(float left, float top, float right, float bottom, float startAngle, float sweepAngle) {
+        arcTo(left, top, right, bottom, startAngle, sweepAngle, true);
+    }
+
+    public void addArc(RectF oval, float startAngle, float sweepAngle) {
+        addArc(oval.left, oval.top, oval.right, oval.bottom, startAngle, sweepAngle);
+    }
+
+    public void incReserve(int extraPtCount) {}
+
+    public void setLastPoint(float dx, float dy) {
+        if (pointCount >= 2) {
+            points[pointCount - 2] = dx;
+            points[pointCount - 1] = dy;
+        }
+        lastX = dx;
+        lastY = dy;
+    }
+
+    public boolean isRect(RectF rect) { return false; }
+
+    /** True for a single closed contour whose turns all go one way (lines only are judged exactly). */
+    public boolean isConvex() {
+        int moves = 0;
+        for (int i = 0; i < verbCount; i++) if (verbs[i] == VERB_MOVE) moves++;
+        if (moves > 1) return false;
+        float sign = 0;
+        int n = pointCount / 2;
+        for (int i = 0; i < n; i++) {
+            float x0 = points[2 * i], y0 = points[2 * i + 1];
+            float x1 = points[2 * ((i + 1) % n)], y1 = points[2 * ((i + 1) % n) + 1];
+            float x2 = points[2 * ((i + 2) % n)], y2 = points[2 * ((i + 2) % n) + 1];
+            float cross = (x1 - x0) * (y2 - y1) - (y1 - y0) * (x2 - x1);
+            if (cross != 0) {
+                if (sign != 0 && Math.signum(cross) != sign) return false;
+                sign = Math.signum(cross);
+            }
+        }
+        return true;
+    }
+
+    /** Boolean operations between paths. */
+    public enum Op { DIFFERENCE, INTERSECT, UNION, XOR, REVERSE_DIFFERENCE }
+
+    /**
+     * Combines this path with another. Exact boolean geometry isn't implemented: UNION and XOR
+     * are kept as both contours (filled with even-odd for XOR), which draws the same; the
+     * others report failure, so callers fall back to clipping.
+     */
+    public boolean op(Path path, Op op) { return op(this, path, op); }
+
+    public boolean op(Path path1, Path path2, Op op) {
+        if (op != Op.UNION && op != Op.XOR) return false;
+        Path out = new Path(path1);
+        out.addPath(path2);
+        if (op == Op.XOR) out.setFillType(FillType.EVEN_ODD);
+        set(out);
+        return true;
+    }
+
     public void addPath(Path src) {
         for (int i = 0, p = 0; i < src.verbCount; i++) {
             int n = pointsFor(src.verbs[i]);

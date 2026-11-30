@@ -38,6 +38,8 @@ public class StaticLayout extends Layout {
         public Builder setTextDirection(TextDirectionHeuristic textDir) { return this; }
         public Builder setJustificationMode(int justificationMode) { return this; }
         public Builder setUseLineSpacingFromFallbacks(boolean useLineSpacingFromFallbacks) { return this; }
+        public Builder setIndents(int[] leftIndents, int[] rightIndents) { return this; }
+        public Builder setUseBoundsForWidth(boolean useBoundsForWidth) { return this; }
         public Builder setText(CharSequence source) { return new Builder(source, 0, source.length(), mPaint, mWidth); }
 
         public StaticLayout build() {

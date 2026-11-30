@@ -462,6 +462,11 @@ void Canvas_drawGradient(JNIEnv* env, jclass, jlong ctx, jint type, jfloat x0, j
   if (type == 1) {
     CGContextDrawRadialGradient(Ctx(ctx), gradient, CGPointMake(x0, y0), 0, CGPointMake(x0, y0),
                                 radius > 0 ? radius : 1, extend);
+  } else if (type == 2) {
+    // Sweep: Android starts at 3 o'clock and goes clockwise in y-down space; a conic gradient
+    // at angle 0 starts at 3 o'clock and runs counterclockwise in y-up space, which is the
+    // same direction once the view's y flip applies.
+    CGContextDrawConicGradient(Ctx(ctx), gradient, CGPointMake(x0, y0), 0);
   } else {
     CGContextDrawLinearGradient(Ctx(ctx), gradient, CGPointMake(x0, y0), CGPointMake(x1, y1), extend);
   }
@@ -524,6 +529,69 @@ void Canvas_rotate(JNIEnv*, jclass, jlong ctx, jfloat radians) {
 void Canvas_concat(JNIEnv*, jclass, jlong ctx, jfloat a, jfloat b, jfloat c, jfloat d, jfloat tx,
                    jfloat ty) {
   CGContextConcatCTM(Ctx(ctx), CGAffineTransformMake(a, b, c, d, tx, ty));
+}
+
+// The current transform as [a b c d tx ty]; Canvas.getMatrix/setMatrix work relative to the
+// transform the canvas started with.
+void Canvas_getCTM(JNIEnv* env, jclass, jlong ctx, jfloatArray out) {
+  CGAffineTransform t = CGContextGetCTM(Ctx(ctx));
+  jfloat v[6] = {static_cast<jfloat>(t.a), static_cast<jfloat>(t.b), static_cast<jfloat>(t.c),
+                 static_cast<jfloat>(t.d), static_cast<jfloat>(t.tx), static_cast<jfloat>(t.ty)};
+  env->SetFloatArrayRegion(out, 0, 6, v);
+}
+
+// Opacity for everything drawn until the next restore (a shaded paint's alpha).
+void Canvas_setAlpha(JNIEnv*, jclass, jlong ctx, jfloat alpha) {
+  CGContextSetAlpha(Ctx(ctx), fmax(0.0, fmin(1.0, alpha)));
+}
+
+// PorterDuff.Mode (by ordinal) for everything drawn until the next restore. DST keeps the
+// destination as it is, so it draws nothing.
+void Canvas_setBlendMode(JNIEnv*, jclass, jlong ctx, jint mode) {
+  static const CGBlendMode kModes[] = {
+      kCGBlendModeClear,           kCGBlendModeCopy,           kCGBlendModeNormal /* DST */,
+      kCGBlendModeNormal,          kCGBlendModeDestinationOver, kCGBlendModeSourceIn,
+      kCGBlendModeDestinationIn,   kCGBlendModeSourceOut,      kCGBlendModeDestinationOut,
+      kCGBlendModeSourceAtop,      kCGBlendModeDestinationAtop, kCGBlendModeXOR,
+      kCGBlendModeDarken,          kCGBlendModeLighten,        kCGBlendModeMultiply,
+      kCGBlendModeScreen,          kCGBlendModePlusLighter,    kCGBlendModeOverlay,
+  };
+  if (mode == 2) {
+    CGContextSetAlpha(Ctx(ctx), 0);
+    return;
+  }
+  if (mode < 0 || mode >= static_cast<jint>(sizeof(kModes) / sizeof(kModes[0]))) return;
+  CGContextSetBlendMode(Ctx(ctx), kModes[mode]);
+}
+
+// A dash pattern for strokes until the next restore (DashPathEffect).
+void Canvas_setLineDash(JNIEnv* env, jclass, jlong ctx, jfloatArray intervals, jfloat phase) {
+  jsize n = env->GetArrayLength(intervals);
+  if (n < 2 || n > 64) return;
+  jfloat in[64];
+  CGFloat lengths[64];
+  env->GetFloatArrayRegion(intervals, 0, n, in);
+  for (jsize i = 0; i < n; i++) lengths[i] = fmax(0.0, in[i]);
+  CGContextSetLineDash(Ctx(ctx), phase, lengths, n);
+}
+
+CGPathRef CreatePath(JNIEnv* env, jintArray verbs, jfloatArray points);
+
+// Clips to the outline a stroke of the path would cover, so a shader can fill the stroke.
+void Canvas_clipStroke(JNIEnv* env, jclass, jlong ctx, jintArray verbs, jfloatArray points, jfloat strokeWidth,
+                       jint cap, jint join, jfloat miter) {
+  static const CGLineCap kCaps[] = {kCGLineCapButt, kCGLineCapRound, kCGLineCapSquare};
+  static const CGLineJoin kJoins[] = {kCGLineJoinMiter, kCGLineJoinRound, kCGLineJoinBevel};
+  CGContextRef c = Ctx(ctx);
+  CGPathRef path = CreatePath(env, verbs, points);
+  CGContextAddPath(c, path);
+  CGContextSetLineWidth(c, strokeWidth > 0 ? strokeWidth : 1);
+  CGContextSetLineCap(c, kCaps[cap >= 0 && cap < 3 ? cap : 0]);
+  CGContextSetLineJoin(c, kJoins[join >= 0 && join < 3 ? join : 0]);
+  CGContextSetMiterLimit(c, miter);
+  CGContextReplacePathWithStrokedPath(c);
+  CGContextClip(c);
+  CGPathRelease(path);
 }
 
 // android.graphics.Path's verbs (0 move, 1 line, 2 quad, 3 cubic, 4 close) as a CGPath.
@@ -2042,6 +2110,11 @@ void RegisterNatives(JNIEnv* env) {
       NM("nativeBeginLayer", "(JF)V", Canvas_beginLayer),
       NM("nativeEndLayer", "(J)V", Canvas_endLayer),
       NM("nativeConcat", "(JFFFFFF)V", Canvas_concat),
+      NM("nativeGetCTM", "(J[F)V", Canvas_getCTM),
+      NM("nativeSetAlpha", "(JF)V", Canvas_setAlpha),
+      NM("nativeSetBlendMode", "(JI)V", Canvas_setBlendMode),
+      NM("nativeSetLineDash", "(J[FF)V", Canvas_setLineDash),
+      NM("nativeClipStroke", "(J[I[FFIIF)V", Canvas_clipStroke),
       NM("nativeClipPath", "(J[I[FI)V", Canvas_clipPath),
       NM("nativeDrawPath", "(J[I[FIIIFIIF)V", Canvas_drawPath),
       NM("nativeDrawColor", "(JI)V", Canvas_drawColor),

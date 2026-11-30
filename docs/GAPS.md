@@ -79,5 +79,6 @@ Order: 1-3 (see, act, wait), then 4-5, then 6-7. Unblocked by engine patch 4 (se
 
 ## Recommended order
 
-1. Distribution: one signed, notarized APK Installer with prebuilt engines, so it runs without the Flutter SDK.
-2. Lane J: DuckDuckGo's native libraries, then Compose (apps using it are refused with a reason until then).
+1. Lane J Compose (in progress). Noise Timer (F-Droid, Compose) draws its first screen with `--force`: Canvas, Paint and Shader filled out, BoringLayout, ColorSpace, CursorAnchorInfo. Next: its clicks and timer, `AudioTrack` for its sound, `View$AttachInfo` for window insets; then a bigger Compose app; then lift the Compose refusal for apps that pass. `lanej/missing-refs.py app.apk` lists what an app references that the framework lacks. NekoVideo (Compose + Media3 video) waits on video decoding (`MediaCodec` onto a Surface) and a stand-in for `libandroidx.graphics.path.so`.
+2. Distribution: one signed, notarized APK Installer with prebuilt engines, so it runs without the Flutter SDK (needs the Apple Developer ID).
+3. Lane J: DuckDuckGo's native libraries.
