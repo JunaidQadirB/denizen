@@ -37,8 +37,8 @@ public struct MacAppBundle {
         Substitutes.patchNativeAssetsManifest(assets: bundle.assets, staged: staged)
 
         try fm.createDirectory(at: applications, withIntermediateDirectories: true)
-        let appURL = applications.appendingPathComponent("\(safeName(id.label)).app")
-        try? fm.removeItem(at: appURL)
+        let finalURL = applications.appendingPathComponent("\(safeName(id.label)).app")
+        let appURL = try MacAppBundle.staging(for: finalURL)
         let contents = appURL.appendingPathComponent("Contents")
         let macos = contents.appendingPathComponent("MacOS")
         let resources = contents.appendingPathComponent("Resources")
@@ -91,9 +91,31 @@ public struct MacAppBundle {
         let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try plistData.write(to: contents.appendingPathComponent("Info.plist"))
         try Zip.run("/usr/bin/codesign", ["--force", "--sign", "-", appURL.path])
-        // Tell LaunchServices (Spotlight, Dock) about it.
-        _ = try? Zip.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", appURL.path])
-        return MacAppBundle(appURL: appURL)
+        return MacAppBundle(appURL: try MacAppBundle.commit(staging: appURL, to: finalURL))
+    }
+
+    /// A fresh hidden folder beside `final` to build the new bundle in (same volume, so the
+    /// swap in commit is one rename).
+    static func staging(for final: URL) throws -> URL {
+        let fm = FileManager.default
+        let dir = final.deletingLastPathComponent().appendingPathComponent(".\(final.lastPathComponent).new")
+        try? fm.removeItem(at: dir)
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    /// Puts the built bundle at `final` in one step: an existing app is swapped, not deleted
+    /// and recreated, so Spotlight, Raycast and the Dock keep seeing one app at that path.
+    /// Then tells LaunchServices about it.
+    static func commit(staging: URL, to final: URL) throws -> URL {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: final.path) {
+            _ = try fm.replaceItemAt(final, withItemAt: staging)
+        } else {
+            try fm.moveItem(at: staging, to: final)
+        }
+        _ = try? Zip.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", final.path])
+        return final
     }
 
     /// ~/Applications, or DENIZEN_APPLICATIONS_DIR (tests install elsewhere).

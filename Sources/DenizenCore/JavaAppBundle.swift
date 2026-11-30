@@ -37,8 +37,8 @@ public enum JavaAppBundle {
         compileAheadOfTime(apk: apkCopy, paths: paths)
 
         try fm.createDirectory(at: applications, withIntermediateDirectories: true)
-        let appURL = applications.appendingPathComponent("\(MacAppBundle.safeName(id.label)).app")
-        try? fm.removeItem(at: appURL)
+        let finalURL = applications.appendingPathComponent("\(MacAppBundle.safeName(id.label)).app")
+        let appURL = try MacAppBundle.staging(for: finalURL)
         let contents = appURL.appendingPathComponent("Contents")
         let macos = contents.appendingPathComponent("MacOS")
         let resources = contents.appendingPathComponent("Resources")
@@ -83,8 +83,7 @@ public enum JavaAppBundle {
         let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try plistData.write(to: contents.appendingPathComponent("Info.plist"))
         try Zip.run("/usr/bin/codesign", ["--force", "--sign", "-", appURL.path])
-        _ = try? Zip.run("/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister", ["-f", appURL.path])
-        return MacAppBundle(appURL: appURL)
+        return MacAppBundle(appURL: try MacAppBundle.commit(staging: appURL, to: finalURL))
     }
 
     /// An icon with no PNG in the APK (a vector or adaptive icon): denizen-art draws it with
