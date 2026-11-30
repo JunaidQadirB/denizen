@@ -225,6 +225,10 @@ static id readValue(Reader* r) {
       for (uint32_t i = 0; i < n && !r->failed; i++) {
         id k = readValue(r) ?: [NSNull null];
         id v = readValue(r) ?: [NSNull null];
+        if (![k conformsToProtocol:@protocol(NSCopying)]) {  // e.g. a custom value: not a usable key
+          r->failed = YES;
+          break;
+        }
         m[k] = v;
       }
       return m;
@@ -264,6 +268,27 @@ static id readValue(Reader* r) {
   call.method = method;
   call.arguments = args == [NSNull null] ? nil : args;
   return call;
+}
+
++ (NSData*)encodeStandardCallMethod:(NSString*)method arguments:(id)args {
+  NSMutableData* d = [NSMutableData data];  // one buffer: alignment counts from its start
+  writeValue(d, method);
+  writeValue(d, args);
+  return d;
+}
+
++ (id)decodeStandardEnvelope:(NSData*)data isError:(BOOL*)isError {
+  Reader r = {data.bytes, data.length, 0, NO};
+  if (r.length == 0) return nil;
+  uint8_t tag = ((const uint8_t*)r.bytes)[0];
+  r.pos = 1;
+  *isError = tag != 0;
+  id first = readValue(&r);
+  if (r.failed) return nil;
+  if (tag == 0) return first;
+  NSMutableArray* err = [NSMutableArray arrayWithObject:first ?: [NSNull null]];
+  while (r.pos < r.length && !r.failed) [err addObject:readValue(&r) ?: [NSNull null]];
+  return err;  // [code, message, details]
 }
 
 + (NSData*)encodeStandardSuccess:(id)result {

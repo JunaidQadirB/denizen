@@ -5,6 +5,7 @@
 #import "DZVideo.h"
 #import "DZLocalAuth.h"
 #import "DZWakelock.h"
+#import "DZAudio.h"
 #import <Metal/Metal.h>
 #import "DZPlugin.h"
 #import "DZCamera.h"
@@ -21,6 +22,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   DZCameraX* _cameraX;
   DZLocalAuth* _localAuth;
   DZWakelock* _wakelock;
+  DZAudio* _audio;
   DZVideo* _video;
   NSMutableDictionary<NSString*, id<DZMethodPlugin>>* _plugins;
 }
@@ -123,6 +125,20 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
                if (replied || !handle) return;
                replied = YES;
                FlutterEngineSendPlatformMessageResponse(self.engine, handle, out.bytes, out.length);
+             }];
+    return;
+  }
+  if ([DZAudio handles:channel]) {
+    if (!_audio) {
+      _audio = [DZAudio new];
+      __weak DZChannels* weak = self;
+      _audio.sendEvent = ^(NSString* events, NSData* envelope) { [weak send:events data:envelope]; };
+    }
+    const FlutterPlatformMessageResponseHandle* handle = m->response_handle;
+    [_audio handle:channel
+              data:data
+             reply:^(NSData* out) {
+               if (handle) FlutterEngineSendPlatformMessageResponse(self.engine, handle, out.bytes, out ? out.length : 0);
              }];
     return;
   }

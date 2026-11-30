@@ -31,6 +31,9 @@ NS_ASSUME_NONNULL_BEGIN
 @interface DZMethodCodec : NSObject
 /// Standard method codec: [method, args].
 + (nullable DZMethodCall*)decodeStandardCall:(NSData*)data;
++ (NSData*)encodeStandardCallMethod:(NSString*)method arguments:(nullable id)args;
+/// A reply or event envelope: the value, or [code, message, details] with *isError set.
++ (nullable id)decodeStandardEnvelope:(NSData*)data isError:(BOOL*)isError;
 + (NSData*)encodeStandardSuccess:(nullable id)result;
 + (NSData*)encodeStandardErrorCode:(NSString*)code message:(nullable NSString*)message;
 /// JSON method codec: {"method":…, "args":…}.
