@@ -20,7 +20,13 @@ public class AnimationUtils {
     }
 
     public static Interpolator loadInterpolator(Context context, int id) {
-        String name = context.getResources().getResourceEntryName(id);
+        return loadInterpolator(context.getResources(), context.getTheme(), id);
+    }
+
+    /** @hide on Android; AnimatorInflater uses it. */
+    public static Interpolator loadInterpolator(android.content.res.Resources res,
+            android.content.res.Resources.Theme theme, int id) {
+        String name = res.getResourceEntryName(id);
         if (name.contains("linear")) return new LinearInterpolator();
         if (name.contains("accelerate_decelerate")) return new AccelerateDecelerateInterpolator();
         if (name.contains("fast_out_slow_in")) return new PathInterpolator(0.4f, 0f, 0.2f, 1f);

@@ -66,6 +66,11 @@ public class LongSparseArray<E> implements Cloneable {
     public E valueAt(int index) { return (E) mValues[index]; }
 
     public void setValueAt(int index, E value) { mValues[index] = value; }
+    public int indexOfValue(E value) {
+        for (int i = 0; i < mSize; i++) if (mValues[i] == value) return i;
+        return -1;
+    }
+
     public int indexOfKey(long key) { int i = Arrays.binarySearch(mKeys, 0, mSize, key); return i < 0 ? -1 : i; }
 
     public void clear() {

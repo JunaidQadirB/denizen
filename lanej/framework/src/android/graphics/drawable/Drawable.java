@@ -38,6 +38,24 @@ public abstract class Drawable {
         }
 
         public int getChangingConfigurations() { return 0; }
+        public Drawable newDrawable(Resources res, Resources.Theme theme) { return newDrawable(res); }
+        public boolean canApplyTheme() { return false; }
+    }
+
+    /** The opacity of two drawables drawn one over the other (PixelFormat values). */
+    public static int resolveOpacity(int op1, int op2) {
+        if (op1 == op2) return op1;
+        if (op1 == 0 || op2 == 0) return 0;     // UNKNOWN
+        if (op1 == -3 || op2 == -3) return -3;  // TRANSLUCENT
+        if (op1 == -2 || op2 == -2) return -2;  // TRANSPARENT
+        return -1;                              // OPAQUE
+    }
+
+    public boolean onLayoutDirectionChanged(int layoutDirection) { return false; }
+
+    public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs)
+            throws XmlPullParserException, java.io.IOException {
+        inflate(r, parser, attrs, null);
     }
 
     private final Rect bounds = new Rect();

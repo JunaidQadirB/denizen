@@ -306,7 +306,41 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     protected void onDetachedFromWindow() {}
 
     public boolean isInEditMode() { return false; }
-    public void setWillNotDraw(boolean willNotDraw) {}
+    private boolean mWillNotDraw;
+    /** Recorded for callers that read it back; every view still draws (onDraw is cheap here). */
+    public void setWillNotDraw(boolean willNotDraw) { mWillNotDraw = willNotDraw; }
+    public boolean willNotDraw() { return mWillNotDraw; }
+    public boolean isHovered() { return false; }
+
+    public void bringToFront() {
+        if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).bringChildToFront(this);
+    }
+
+    public boolean getGlobalVisibleRect(Rect r, android.graphics.Point globalOffset) {
+        boolean visible = getGlobalVisibleRect(r);
+        if (globalOffset != null) {
+            int[] loc = new int[2];
+            getLocationInWindow(loc);
+            globalOffset.set(loc[0] - getScrollX(), loc[1] - getScrollY());
+        }
+        return visible;
+    }
+
+    public java.util.ArrayList<View> getFocusables(int direction) {
+        java.util.ArrayList<View> out = new java.util.ArrayList<>();
+        addFocusables(out, direction);
+        return out;
+    }
+
+    public int getVerticalFadingEdgeLength() { return 0; }
+    public int getHorizontalFadingEdgeLength() { return 0; }
+    // Scroll bar geometry: the view's own size unless a scrolling view says otherwise.
+    protected int computeHorizontalScrollRange() { return getWidth(); }
+    protected int computeHorizontalScrollOffset() { return getScrollX(); }
+    protected int computeHorizontalScrollExtent() { return getWidth(); }
+    protected int computeVerticalScrollRange() { return getHeight(); }
+    protected int computeVerticalScrollOffset() { return getScrollY(); }
+    protected int computeVerticalScrollExtent() { return getHeight(); }
     public void setKeepScreenOn(boolean keepScreenOn) {}
     public void setSaveEnabled(boolean enabled) { mSaveEnabled = enabled; }
     public void setHapticFeedbackEnabled(boolean enabled) {}
@@ -347,11 +381,14 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public Drawable getBackground() { return mBackground; }
 
     @Deprecated
-    public void setBackgroundDrawable(Drawable background) {
-        setBackground(background);
+    /** As on Android: setBackground forwards here and this does the work, so a subclass may
+     *  override setBackground to call setBackgroundDrawable (MaterialButton does) without looping. */
+    public void setBackground(Drawable background) {
+        setBackgroundDrawable(background);
     }
 
-    public void setBackground(Drawable background) {
+    @Deprecated
+    public void setBackgroundDrawable(Drawable background) {
         if (mBackground == background) return;
         if (mBackground != null) {
             mBackground.setCallback(null);
@@ -1893,4 +1930,72 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     /** The pointer shape over this view: the arrow, unless a pointer icon was set. */
     public PointerIcon onResolvePointerIcon(MotionEvent event, int pointerIndex) { return mPointerIcon; }
     public java.util.List<Rect> getSystemGestureExclusionRects() { return java.util.Collections.emptyList(); }
+
+    // ---- Properties animators target by object (Material and AndroidX animate through these).
+
+    public static final android.util.Property<View, Float> ALPHA = new android.util.FloatProperty<View>("alpha") {
+        @Override public void setValue(View v, float value) { v.setAlpha(value); }
+        @Override public Float get(View v) { return v.getAlpha(); }
+    };
+    public static final android.util.Property<View, Float> SCALE_X = new android.util.FloatProperty<View>("scaleX") {
+        @Override public void setValue(View v, float value) { v.setScaleX(value); }
+        @Override public Float get(View v) { return v.getScaleX(); }
+    };
+    public static final android.util.Property<View, Float> SCALE_Y = new android.util.FloatProperty<View>("scaleY") {
+        @Override public void setValue(View v, float value) { v.setScaleY(value); }
+        @Override public Float get(View v) { return v.getScaleY(); }
+    };
+    public static final android.util.Property<View, Float> TRANSLATION_X = new android.util.FloatProperty<View>("translationX") {
+        @Override public void setValue(View v, float value) { v.setTranslationX(value); }
+        @Override public Float get(View v) { return v.getTranslationX(); }
+    };
+    public static final android.util.Property<View, Float> TRANSLATION_Y = new android.util.FloatProperty<View>("translationY") {
+        @Override public void setValue(View v, float value) { v.setTranslationY(value); }
+        @Override public Float get(View v) { return v.getTranslationY(); }
+    };
+    public static final android.util.Property<View, Float> TRANSLATION_Z = new android.util.FloatProperty<View>("translationZ") {
+        @Override public void setValue(View v, float value) { v.setTranslationZ(value); }
+        @Override public Float get(View v) { return v.getTranslationZ(); }
+    };
+
+    // ---- Smaller API 21-34 members AndroidX and Material call on any SDK-34 device.
+
+    private float mTransitionAlpha = 1f;
+    public float getTransitionAlpha() { return mTransitionAlpha; }
+    public void setTransitionAlpha(float alpha) { mTransitionAlpha = alpha; invalidate(); }
+    public void setTransitionVisibility(int visibility) { setVisibility(visibility); }
+    public void setScrollX(int value) { scrollTo(value, getScrollY()); }
+    public void setScrollY(int value) { scrollTo(getScrollX(), value); }
+    public int getTextDirection() { return TEXT_DIRECTION_LOCALE; }
+    public void setAnimationMatrix(android.graphics.Matrix matrix) {}
+
+    public void addTouchables(java.util.ArrayList<View> views) {
+        if (isClickable() && getVisibility() == VISIBLE && isEnabled()) views.add(this);
+    }
+
+    public interface OnHoverListener {
+        boolean onHover(View v, MotionEvent event);
+    }
+
+    private OnHoverListener mOnHoverListener;
+    public void setOnHoverListener(OnHoverListener l) { mOnHoverListener = l; }
+    public boolean dispatchHoverEvent(MotionEvent event) {
+        return mOnHoverListener != null && mOnHoverListener.onHover(this, event);
+    }
+
+    private CharSequence mStateDescription;
+    public CharSequence getStateDescription() { return mStateDescription; }
+    public void setStateDescription(CharSequence description) { mStateDescription = description; }
+
+    public void setWindowInsetsAnimationCallback(WindowInsetsAnimation.Callback callback) {}
+    protected void dispatchRestoreInstanceState(android.util.SparseArray<android.os.Parcelable> container) {}
+
+    private TouchDelegate mTouchDelegate;
+    /** Kept for callers that read it back; touches aren't routed through it yet. */
+    public void setTouchDelegate(TouchDelegate delegate) { mTouchDelegate = delegate; }
+    public TouchDelegate getTouchDelegate() { return mTouchDelegate; }
+
+    public void buildDrawingCache() {}
+    public void destroyDrawingCache() {}
+    public android.graphics.Bitmap getDrawingCache() { return null; }
 }

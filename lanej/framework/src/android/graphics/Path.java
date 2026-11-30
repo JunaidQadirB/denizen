@@ -341,6 +341,12 @@ public class Path {
         }
     }
 
+    public void addPath(Path src, Matrix matrix) {
+        Path copy = new Path(src);
+        if (matrix != null) copy.transform(matrix);
+        addPath(copy);
+    }
+
     public void addPath(Path src, float dx, float dy) {
         Path copy = new Path(src);
         copy.offset(dx, dy);

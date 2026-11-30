@@ -295,7 +295,15 @@ public abstract class ViewGroup extends View implements ViewParent {
     }
 
     public void setClipChildren(boolean clipChildren) {}
-    public void setClipToPadding(boolean clipToPadding) {}
+    private boolean mClipToPadding = true;
+    public void setClipToPadding(boolean clipToPadding) { mClipToPadding = clipToPadding; }
+    public boolean getClipToPadding() { return mClipToPadding; }
+    private boolean mTouchscreenBlocksFocus;
+    public void setTouchscreenBlocksFocus(boolean blocks) { mTouchscreenBlocksFocus = blocks; }
+    public boolean getTouchscreenBlocksFocus() { return mTouchscreenBlocksFocus; }
+    /** RecyclerView pauses layout during item animations; layout here is cheap, so it runs on. */
+    public void suppressLayout(boolean suppress) {}
+    public boolean isLayoutSuppressed() { return false; }
     public void setMotionEventSplittingEnabled(boolean split) {}
     public void setDescendantFocusability(int focusability) { mDescendantFocusability = focusability; }
     public int getDescendantFocusability() { return mDescendantFocusability; }

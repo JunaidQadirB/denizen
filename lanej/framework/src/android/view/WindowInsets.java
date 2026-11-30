@@ -29,4 +29,14 @@ public final class WindowInsets {
     public WindowInsets replaceSystemWindowInsets(int left, int top, int right, int bottom) { return this; }
     public WindowInsets replaceSystemWindowInsets(Rect systemWindowInsets) { return this; }
     public DisplayCutout getDisplayCutout() { return null; }
+    // API 29-30 forms: still nothing on a Mac window.
+    public android.graphics.Insets getInsets(int typeMask) { return android.graphics.Insets.NONE; }
+    public android.graphics.Insets getInsetsIgnoringVisibility(int typeMask) { return android.graphics.Insets.NONE; }
+    public android.graphics.Insets getSystemGestureInsets() { return android.graphics.Insets.NONE; }
+    public android.graphics.Insets getMandatorySystemGestureInsets() { return android.graphics.Insets.NONE; }
+    public android.graphics.Insets getTappableElementInsets() { return android.graphics.Insets.NONE; }
+    public android.graphics.Insets getSystemWindowInsets() { return android.graphics.Insets.NONE; }
+    public boolean isVisible(int typeMask) { return false; }
+    public WindowInsets inset(int left, int top, int right, int bottom) { return this; }
+    public WindowInsets inset(android.graphics.Insets insets) { return this; }
 }

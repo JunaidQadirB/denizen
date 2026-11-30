@@ -42,6 +42,17 @@ public class Gravity {
         apply(gravity, w, h, container, 0, 0, outRect);
     }
 
+    public static void apply(int gravity, int w, int h, Rect container, Rect outRect, int layoutDirection) {
+        apply(getAbsoluteGravity(gravity, layoutDirection), w, h, container, 0, 0, outRect);
+    }
+
+    public static void apply(int gravity, int w, int h, Rect container, int xAdj, int yAdj,
+            Rect outRect, int layoutDirection) {
+        apply(getAbsoluteGravity(gravity, layoutDirection), w, h, container, xAdj, yAdj, outRect);
+    }
+
+    public static void applyDisplay(int gravity, Rect display, Rect inoutObj, int layoutDirection) {}
+
     public static void apply(int gravity, int w, int h, Rect container, int xAdj, int yAdj,
             Rect outRect) {
         gravity = getAbsoluteGravity(gravity, 0);

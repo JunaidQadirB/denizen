@@ -37,6 +37,10 @@ public class RectF {
     public void inset(float dx, float dy) { left += dx; top += dy; right -= dx; bottom -= dy; }
     public boolean contains(float x, float y) { return left < right && top < bottom && x >= left && x < right && y >= top && y < bottom; }
     public boolean contains(RectF r) { return left < right && top < bottom && left <= r.left && top <= r.top && right >= r.right && bottom >= r.bottom; }
+    public static boolean intersects(RectF a, RectF b) {
+        return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    }
+
     public boolean intersect(RectF r) {
         if (left < r.right && r.left < right && top < r.bottom && r.top < bottom) {
             left = Math.max(left, r.left); top = Math.max(top, r.top); right = Math.min(right, r.right); bottom = Math.min(bottom, r.bottom);

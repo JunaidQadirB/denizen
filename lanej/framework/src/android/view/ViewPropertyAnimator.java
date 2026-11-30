@@ -85,6 +85,12 @@ public class ViewPropertyAnimator {
     public ViewPropertyAnimator rotationBy(float value) { return by(ROT, value); }
     public ViewPropertyAnimator rotationX(float value) { return this; }
     public ViewPropertyAnimator rotationY(float value) { return this; }
+    public ViewPropertyAnimator rotationXBy(float value) { return this; }
+    public ViewPropertyAnimator rotationYBy(float value) { return this; }
+    public ViewPropertyAnimator translationZBy(float value) { return by(TZ, value); }
+    public ViewPropertyAnimator xBy(float value) { return by(TX, value); }
+    public ViewPropertyAnimator yBy(float value) { return by(TY, value); }
+    public ViewPropertyAnimator zBy(float value) { return by(TZ, value); }
 
     public ViewPropertyAnimator setDuration(long duration) {
         if (duration < 0) throw new IllegalArgumentException("Animators cannot have negative duration: " + duration);

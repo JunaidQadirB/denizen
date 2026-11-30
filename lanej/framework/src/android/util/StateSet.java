@@ -11,6 +11,14 @@ public class StateSet {
 
     private StateSet() {}
 
+    /** The first newSize entries of states (a state array is sized ahead of what it holds). */
+    public static int[] trimStateSet(int[] states, int newSize) {
+        if (states.length == newSize) return states;
+        int[] trimmed = new int[newSize];
+        System.arraycopy(states, 0, trimmed, 0, newSize);
+        return trimmed;
+    }
+
     public static boolean isWildCard(int[] stateSetOrSpec) {
         return stateSetOrSpec.length == 0 || stateSetOrSpec[0] == 0;
     }
