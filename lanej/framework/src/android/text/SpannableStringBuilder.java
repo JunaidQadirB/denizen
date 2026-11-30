@@ -17,7 +17,8 @@ public class SpannableStringBuilder implements Editable {
     }
 
     public SpannableStringBuilder(CharSequence source, int start, int end) {
-        mText = new StringBuilder(source == null ? "" : source.subSequence(start, end));
+        mText = new StringBuilder(end - start);
+        if (source != null) mText.append(source, start, end);  // not source.subSequence: ours comes back here
         if (source instanceof Spanned) mSpans.copyFrom((Spanned) source, start, end, 0);
     }
 
