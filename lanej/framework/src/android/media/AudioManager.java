@@ -23,13 +23,21 @@ public class AudioManager {
         void onAudioFocusChange(int focusChange);
     }
 
+    private int mMode = MODE_NORMAL;
+    private boolean mSpeakerphoneOn;
+
     /** @hide */
     public AudioManager() {}
 
     public void playSoundEffect(int effectType) {}
     public void playSoundEffect(int effectType, float volume) {}
     public int getRingerMode() { return RINGER_MODE_NORMAL; }
-    public int getMode() { return MODE_NORMAL; }
+    public int getMode() { return mMode; }
+    /** Recorded (MODE_IN_CALL and the like change no routing on a Mac). */
+    public void setMode(int mode) { mMode = mode; }
+    /** Recorded; output goes to the Mac's current output device either way. */
+    public void setSpeakerphoneOn(boolean on) { mSpeakerphoneOn = on; }
+    public boolean isSpeakerphoneOn() { return mSpeakerphoneOn; }
     public int getStreamVolume(int streamType) { return 8; }
     public int getStreamMaxVolume(int streamType) { return 15; }
     public void setStreamVolume(int streamType, int index, int flags) {}

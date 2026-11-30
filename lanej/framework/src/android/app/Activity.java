@@ -34,7 +34,7 @@ import android.view.accessibility.AccessibilityEvent;
  * wrapper AppCompat installs), as on Android.
  */
 public class Activity extends ContextThemeWrapper
-        implements KeyEvent.Callback, Window.Callback, LayoutInflater.Factory2 {
+        implements KeyEvent.Callback, Window.Callback, LayoutInflater.Factory2, View.OnCreateContextMenuListener {
     private final java.util.List<Object[]> mBackCallbacks = new java.util.ArrayList<>();  // {priority, callback}
     public static final int RESULT_CANCELED = 0;
     public static final int RESULT_OK = -1;
@@ -53,6 +53,7 @@ public class Activity extends ContextThemeWrapper
     private boolean mFinishing;
     private boolean mDestroyed;
     private boolean mResumed;
+    private boolean mStarted;
     private Handler mHandler;
     int mResultCode = RESULT_CANCELED;
     Intent mResultData;
@@ -335,8 +336,17 @@ public class Activity extends ContextThemeWrapper
     public void clearOverrideActivityTransition(int overrideType) {}
     public void onPictureInPictureUiStateChanged(android.app.PictureInPictureUiState pipState) {}
 
+    @Override
     public void onCreateContextMenu(android.view.ContextMenu menu, android.view.View v,
             android.view.ContextMenu.ContextMenuInfo menuInfo) {}
+
+    /** Context menus are registered; they are not shown yet (View.showContextMenu returns false). */
+    public void registerForContextMenu(View view) { view.setOnCreateContextMenuListener(this); }
+    public void unregisterForContextMenu(View view) { view.setOnCreateContextMenuListener(null); }
+    public void openContextMenu(View view) { view.showContextMenu(); }
+    public void closeContextMenu() {}
+    public boolean onContextItemSelected(MenuItem item) { return false; }
+    public void onContextMenuClosed(Menu menu) {}
 
     public void finish() {
         if (mFinishing) return;
@@ -519,6 +529,7 @@ public class Activity extends ContextThemeWrapper
     }
 
     final void performStart() {
+        mStarted = true;
         onStart();
         mFragments.dispatch(Fragment.STARTED);
     }
@@ -532,13 +543,18 @@ public class Activity extends ContextThemeWrapper
         onPostResume();
     }
 
+    /** Only a resumed activity pauses (finish() in onCreate goes straight to onDestroy, as on Android). */
     final void performPause() {
+        if (!mResumed) return;
         mResumed = false;
         mFragments.dispatch(Fragment.STARTED);
         onPause();
     }
 
+    /** Only a started activity stops. */
     final void performStop() {
+        if (!mStarted) return;
+        mStarted = false;
         mFragments.dispatch(Fragment.ACTIVITY_CREATED);
         onStop();
     }

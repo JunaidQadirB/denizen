@@ -162,6 +162,11 @@ public class ImageView extends View {
         setImageTintList(ColorStateList.valueOf(color));
     }
 
+    /** The color tints the image; the mode is not applied (tinting uses the drawable's tint mode). */
+    public final void setColorFilter(int color, android.graphics.PorterDuff.Mode mode) {
+        setColorFilter(color);
+    }
+
     public void clearColorFilter() {
         setImageTintList(null);
     }

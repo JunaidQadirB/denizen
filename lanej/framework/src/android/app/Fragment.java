@@ -14,7 +14,7 @@ import android.view.ViewGroup;
  * fragments added into a container view both work.
  */
 @Deprecated
-public class Fragment {
+public class Fragment implements View.OnCreateContextMenuListener {
     static final int INITIALIZING = 0;
     static final int CREATED = 1;
     static final int ACTIVITY_CREATED = 2;
@@ -90,6 +90,17 @@ public class Fragment {
     public void onLowMemory() {}
     public void onTrimMemory(int level) {}
     public void onConfigurationChanged(android.content.res.Configuration newConfig) {}
+
+    @Override
+    public void onCreateContextMenu(android.view.ContextMenu menu, View v,
+            android.view.ContextMenu.ContextMenuInfo menuInfo) {
+        mActivity.onCreateContextMenu(menu, v, menuInfo);
+    }
+
+    /** Context menus are registered; they are not shown yet (View.showContextMenu returns false). */
+    public void registerForContextMenu(View view) { view.setOnCreateContextMenuListener(this); }
+    public void unregisterForContextMenu(View view) { view.setOnCreateContextMenuListener(null); }
+    public boolean onContextItemSelected(android.view.MenuItem item) { return false; }
 
     /** Moves this fragment up or down to the target state, calling each callback on the way. */
     void moveToState(int target, ViewGroup container) {
