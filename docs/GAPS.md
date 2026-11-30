@@ -42,6 +42,35 @@ From driving a real flow under `denizen run`; the app itself ran correctly.
 | **Discoverability** | `denizen` isn't on PATH from a repo build (add `denizen link` or document `swift build -c release` + a symlink); `probe` lives only at `/Volumes/aom/rivals/bin/probe`, not in the repo. |
 | **Log noise** | "notification (not shown: run as an installed .app) — Spent anything today?" logs 5+ times at start under `denizen run`: log each distinct notification once. |
 
+## Todo: Note A Spend integration suite on Denizen (first run, 2026-11-30)
+
+`Tests/flutter-integration.sh <project>` (build in a worktree, not the shipping checkout).
+11 of 21 files pass unmodified, headless; showcase skipped (marketing recorder).
+
+- **Pass:** account_in_line, category_tag, help_tour, home_list_views, home_note_card,
+  nav_buttons, note_highlighting, note_line, overview_card, sample_data, transfer_buttons.
+- **Fail, not yet diagnosed:** auto_backup (likely the folder picker), first_run_setup,
+  goal_account (2 of 12), goals (2 of 2), line_autocomplete, money_in (1 of 3), recurring
+  (1 of 2), screenshot (1 of 2), smart_titles (likely the on-device model), spend_gaps.
+  Each needs sorting into Denizen gap, phone-only test, or real app bug.
+- **Runner:** print `[n/N]` and a running pass/fail count, and write the log where the
+  person can `tail -f` it.
+
+## Spec: agent-friendly Denizen
+
+So an agent (Claude Code or any MCP client) can drive an app like a tester who can't see:
+
+1. `denizen tree`: the semantics tree as JSON (text, role, bounds, enabled, checked).
+2. Actions by meaning, headless: `tap "Done"`, `type`, `scroll`, `back`, `long-press`.
+3. `wait-idle`: returns when no frame, animation or platform call is pending.
+4. `denizen drive app.apk`: a long-lived session taking those commands over stdin or a
+   socket, every answer JSON, errors with codes (e.g. `unsupported: compose`).
+5. `denizen mcp`: the same commands as MCP tools.
+6. Determinism: fixed surface, appearance, locale and data dir exist; add a fixed clock.
+7. Discoverability: `denizen link` onto PATH, `--json` everywhere, `docs/AGENTS.md`.
+
+Order: 1-3 (see, act, wait), then 4-5, then 6-7. Unblocked by engine patch 4 (semantics).
+
 ## Known rough edges
 
 - The installed Note A Spend's data folder holds tonight's test entries ("Milk 220", "Coffee 350"). Clear in-app, or ask me to wipe it.
