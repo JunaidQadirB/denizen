@@ -58,6 +58,13 @@ inflatedId layout listViewStyle divider dividerHeight listSelector choiceMode en
 drawSelectorOnTop checkedTextViewStyle stretchColumns shrinkColumns collapseColumns layout_column layout_span
 firstDayOfWeek minDate maxDate popupWindowStyle spinnerStyle spinnerMode dropDownWidth prompt dropDownSelector paddingMode start end
 targetActivity authorities exported initOrder grantUriPermissions multiprocess
+numColumns columnWidth horizontalSpacing verticalSpacing stretchMode gridViewStyle
+inAnimation outAnimation animateFirstView flipInterval autoStart measureAllChildren
+tabWidgetStyle tabStripEnabled tabStripLeft tabStripRight
+format12Hour format24Hour timeZone
+rowCount columnCount useDefaultMargins alignmentMode rowOrderPreserved columnOrderPreserved
+layout_row layout_rowSpan layout_rowWeight layout_columnSpan layout_columnWeight
+autoCompleteTextViewStyle completionHint completionThreshold dropDownAnchor dropDownHeight
 """.split()
 
 STYLES = """
