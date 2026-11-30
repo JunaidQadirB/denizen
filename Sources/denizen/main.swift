@@ -40,6 +40,12 @@ let args = rawArgs.filter { $0 != "--force" }
 guard let cmd = args.first else { print(usage); exit(0) }
 
 switch cmd {
+case "icon":
+    // The app's icon as a PNG, without installing (Denizen Installer's confirmation shows it).
+    guard args.count >= 3 else { fail("usage: denizen icon <app.apk> <out.png>") }
+    let ok = (try? MacAppBundle.iconPNG(apk: args[1], to: URL(fileURLWithPath: args[2]))) ?? false
+    if !ok { fail("no icon found in \(args[1])") }
+
 case "probe":
     guard args.count >= 2 else { fail(usage) }
     let json = args.contains("--json")

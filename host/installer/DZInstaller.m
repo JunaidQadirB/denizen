@@ -68,6 +68,14 @@ static NSString* downloadSource(NSURL* apk) {
 
   NSAlert* a = [NSAlert new];
   a.messageText = [NSString stringWithFormat:@"Install “%@”?", label];
+  // The app's own icon, so you can see what you're installing.
+  NSString* iconPath = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                                                   [NSString stringWithFormat:@"denizen-icon-%@.png", NSUUID.UUID.UUIDString]];
+  int iconStatus = 1;
+  [self denizen:@[ @"icon", apk.path, iconPath ] status:&iconStatus];
+  NSImage* appIcon = iconStatus == 0 ? [[NSImage alloc] initWithContentsOfFile:iconPath] : nil;
+  if (appIcon) a.icon = appIcon;
+  [NSFileManager.defaultManager removeItemAtPath:iconPath error:nil];
   NSMutableString* info = [NSMutableString stringWithFormat:@"%@%@\n%@", label,
                                                            version.length ? [@" " stringByAppendingString:version] : @"",
                                                            package];

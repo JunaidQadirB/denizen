@@ -134,6 +134,26 @@ public struct MacAppBundle {
 
     /// Largest raster launcher icon in the APK, converted to .icns.
     static func writeIcon(apk: String, to icns: URL) throws -> Bool {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("denizen-icon-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        guard try writeIconPNG(apk: apk, to: tmp) else { return false }
+        try Zip.run("/usr/bin/sips", ["-s", "format", "icns", tmp.path, "--out", icns.path])
+        return FileManager.default.fileExists(atPath: icns.path)
+    }
+
+    /// The app's icon as a 512px PNG, without installing: the APK's largest raster launcher
+    /// icon, else (an icon drawn only as vectors) the lane J runtime's rendering of it.
+    public static func iconPNG(apk: String, to png: URL, paths: DenizenPaths = DenizenPaths()) throws -> Bool {
+        if try writeIconPNG(apk: apk, to: png) { return true }
+        guard let launcher = try? JavaAppBundle.launcher(paths: paths) else { return false }
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("denizen-icon-apps-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: scratch) }
+        try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
+        return JavaAppBundle.renderIconPNG(launcher: launcher, apk: URL(fileURLWithPath: apk), appsDir: scratch.path, to: png)
+    }
+
+    /// Largest raster launcher icon in the APK as a 512px PNG.
+    static func writeIconPNG(apk: String, to out: URL) throws -> Bool {
         let entries = try Zip.list(apk)
         let density = ["xxxhdpi", "xxhdpi", "xhdpi", "hdpi", "mdpi"]
         func rank(_ name: String) -> Int {
@@ -148,10 +168,8 @@ public struct MacAppBundle {
         defer { try? FileManager.default.removeItem(at: tmp) }
         try Zip.extract(apk, entries: [best], to: tmp)
         let png = tmp.appendingPathComponent(best)
-        let big = tmp.appendingPathComponent("icon512.png")
-        try Zip.run("/usr/bin/sips", ["-z", "512", "512", png.path, "--out", big.path])
-        try Zip.run("/usr/bin/sips", ["-s", "format", "icns", big.path, "--out", icns.path])
-        return FileManager.default.fileExists(atPath: icns.path)
+        try Zip.run("/usr/bin/sips", ["-z", "512", "512", "-s", "format", "png", png.path, "--out", out.path])
+        return FileManager.default.fileExists(atPath: out.path)
     }
 
     /// Release APKs often obfuscate resource file names (res/BW.xml), and

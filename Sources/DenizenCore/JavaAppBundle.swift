@@ -92,6 +92,13 @@ public enum JavaAppBundle {
     static func renderIcon(launcher: URL, apk: URL, appsDir: String, to icns: URL) -> Bool {
         let png = FileManager.default.temporaryDirectory.appendingPathComponent("denizen-icon-\(UUID().uuidString).png")
         defer { try? FileManager.default.removeItem(at: png) }
+        guard renderIconPNG(launcher: launcher, apk: apk, appsDir: appsDir, to: png) else { return false }
+        _ = try? Zip.run("/usr/bin/sips", ["-s", "format", "icns", png.path, "--out", icns.path])
+        return FileManager.default.fileExists(atPath: icns.path)
+    }
+
+    /// The rendered icon as a 512px PNG (sips writes .icns from 512px, not the 1024px render).
+    static func renderIconPNG(launcher: URL, apk: URL, appsDir: String, to png: URL) -> Bool {
         let p = Process()
         p.executableURL = launcher
         p.arguments = [apk.path]
@@ -106,13 +113,11 @@ public enum JavaAppBundle {
             try p.run()
             p.waitUntilExit()
             guard FileManager.default.fileExists(atPath: png.path) else { return false }
-            // sips writes .icns from 512px (as writeIcon does), not from the 1024px render.
             try Zip.run("/usr/bin/sips", ["-z", "512", "512", png.path])
-            try Zip.run("/usr/bin/sips", ["-s", "format", "icns", png.path, "--out", icns.path])
         } catch {
             return false
         }
-        return FileManager.default.fileExists(atPath: icns.path)
+        return FileManager.default.fileExists(atPath: png.path)
     }
 
     /// Verifies and quickens the APK's dex once (bin/denizen-compile, next to denizen-art), so
