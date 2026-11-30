@@ -132,6 +132,8 @@ public final class Settings {
         public static final String DEVICE_NAME = "device_name";
         public static final String DEVELOPMENT_SETTINGS_ENABLED = "development_settings_enabled";
         public static final String ADB_ENABLED = "adb_enabled";
+        public static final String WIFI_SLEEP_POLICY = "wifi_sleep_policy";
+        public static final int WIFI_SLEEP_POLICY_NEVER = 2;
 
         private static final Table TABLE = new Table() {
             @Override
@@ -148,6 +150,8 @@ public final class Settings {
                     case TRANSITION_ANIMATION_SCALE:
                     case WINDOW_ANIMATION_SCALE:
                         return "1.0";
+                    case WIFI_SLEEP_POLICY:
+                        return String.valueOf(WIFI_SLEEP_POLICY_NEVER);
                     default:
                         return null;
                 }

@@ -446,6 +446,18 @@ void WebView_loadUrl(JNIEnv* env, jclass, jlong v, jstring url, jobjectArray hea
   [View(v) loadRequest:request];
 }
 
+// A file: URL (an app's own files, or its assets extracted for file:///android_asset/):
+// WKWebView reads local files only through loadFileURL, and only under readRoot.
+void WebView_loadFileUrl(JNIEnv* env, jclass, jlong v, jstring url, jstring readRoot) {
+  NSURL* u = [NSURL URLWithString:ToNS(env, url)];
+  if (u == nil || !u.isFileURL) return;
+  NSString* root = ToNS(env, readRoot);
+  NSURL* access = root.length > 0 ? [NSURL fileURLWithPath:root isDirectory:YES]
+                                  : u.URLByDeletingLastPathComponent;
+  View(v).appInitiatedLoad = YES;
+  [View(v) loadFileURL:u allowingReadAccessToURL:access];
+}
+
 void WebView_loadData(JNIEnv* env, jclass, jlong v, jstring data, jstring mime, jboolean base64, jstring baseUrl) {
   NSString* text = ToNS(env, data) ?: @"";
   NSURL* base = baseUrl != nullptr ? [NSURL URLWithString:ToNS(env, baseUrl)] : nil;
@@ -639,6 +651,7 @@ extern "C" __attribute__((visibility("default"))) void DzRegisterWebKitNatives(J
       NM("nativeDestroy", "(J)V", WebView_destroy),
       NM("nativeLoadUrl", "(JLjava/lang/String;[Ljava/lang/String;[B)V", WebView_loadUrl),
       NM("nativeLoadData", "(JLjava/lang/String;Ljava/lang/String;ZLjava/lang/String;)V", WebView_loadData),
+      NM("nativeLoadFileUrl", "(JLjava/lang/String;Ljava/lang/String;)V", WebView_loadFileUrl),
       NM("nativeNavigate", "(JI)V", WebView_navigate),
       NM("nativeCanGo", "(JI)Z", WebView_canGo),
       NM("nativeGoBy", "(JI)V", WebView_goBy),

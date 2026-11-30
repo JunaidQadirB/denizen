@@ -982,9 +982,31 @@ reach its first page here as it is. The crash alert says so: "This app uses Andr
 (liburl_predictor.so), which Denizen cannot run yet." Getting further would take macOS builds
 of those libraries with the same JNI entry points (DuckDuckGo is open source), a per-app effort.
 
-The widgets DuckDuckGo extends that are still missing (AutoCompleteTextView, GridView, SeekBar,
-RatingBar, GridLayout, ToggleButton, CursorAdapter, Filter) get real implementations when a
-screen that runs inflates them.
+The widgets DuckDuckGo extends that are still missing (AutoCompleteTextView, GridView, GridLayout,
+CursorAdapter, Filter) get real implementations when a screen that runs inflates them. SeekBar,
+RatingBar, ToggleButton and Switch are in (see "Switch, SeekBar, RatingBar, ToggleButton" below).
+
+## Switch, SeekBar, RatingBar, ToggleButton
+
+Our own implementations of the public API, drawn with the theme's drawables (Material's
+nine-patch switch thumb, its split SeekBar track, its star tiles), so they look as on Android:
+
+- **Switch** slides a thumb along a track after the text. A click toggles it with a 250 ms
+  thumb animation; dragging the thumb moves it and a release settles on the nearer side or
+  the side a fling points to. showText puts textOn or textOff on the thumb.
+- **SeekBar** (AbsSeekBar) tracks drags and taps (a press on the thumb does not make it
+  jump), steps with the arrow keys (max / 20 by default) and draws tick marks.
+  OnSeekBarChangeListener sees start, change and stop, for taps too.
+- **RatingBar** repeats the progress drawable's background, secondaryProgress and progress
+  stars numStars times, each cut at its fraction, as Android's tiled drawable does. Touches
+  round up to the next step; indicator mode ignores touches and keys.
+- **ToggleButton** shows textOn or textOff, and dims the background's toggle layer while
+  disabled.
+- A widget the theme gives no drawables (made in code with no style) draws a Material disc,
+  bar, line or star in the theme's control colors (`WidgetDefaults`).
+- **NumberKeyListener** and its subclasses (Digits, Dialer, Date, Time, DateTime) filter as
+  InputFilters: TextView adds its key listener to the field's filters, as Android's does, so
+  typing and pasting both pass it. `android:digits` sets a DigitsKeyListener.
 
 ## Known hard parts
 

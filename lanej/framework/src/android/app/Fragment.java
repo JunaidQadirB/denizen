@@ -14,7 +14,7 @@ import android.view.ViewGroup;
  * fragments added into a container view both work.
  */
 @Deprecated
-public class Fragment {
+public class Fragment implements View.OnCreateContextMenuListener {
     static final int INITIALIZING = 0;
     static final int CREATED = 1;
     static final int ACTIVITY_CREATED = 2;
@@ -59,10 +59,17 @@ public class Fragment {
     public final boolean isVisible() { return isAdded() && !mHidden && mView != null && mView.getVisibility() == View.VISIBLE; }
     public final boolean isHidden() { return mHidden; }
     public final boolean isDetached() { return mActivity == null; }
-    public final boolean isInLayout() { return false; }
+    public final boolean isInLayout() { return mFromLayout; }
     public void setArguments(Bundle args) { mArguments = args; }
     public final Bundle getArguments() { return mArguments; }
     public void setRetainInstance(boolean retain) {}
+    private LoaderManager.Impl mLoaderManager;
+
+    public LoaderManager getLoaderManager() {
+        if (mLoaderManager == null) mLoaderManager = new LoaderManager.Impl(mState >= STARTED);
+        return mLoaderManager;
+    }
+
     boolean mHasMenu;
     boolean mMenuVisible = true;
 
@@ -124,6 +131,30 @@ public class Fragment {
     public void onTrimMemory(int level) {}
     public void onConfigurationChanged(android.content.res.Configuration newConfig) {}
 
+    boolean mFromLayout;
+    boolean mDetached;
+
+    /**
+     * A <fragment> tag being inflated: attach and create the fragment, and return its view for
+     * the inflater to place (the parent adds it, not the fragment).
+     */
+    View createFromLayout(Activity activity, FragmentManager fm, ViewGroup parent, int id, String tag) {
+        mActivity = activity;
+        mFragmentManager = fm;
+        mContainerId = id;
+        mTag = tag;
+        mFromLayout = true;
+        onAttach((Context) mActivity);
+        onCreate(null);
+        mView = onCreateView(onGetLayoutInflater(null), parent, null);
+        if (mView != null) {
+            if (mHidden) mView.setVisibility(View.GONE);
+            onViewCreated(mView, null);
+        }
+        mState = CREATED;
+        return mView;
+    }
+
     /** Moves this fragment up or down to the target state, calling each callback on the way. */
     void moveToState(int target, ViewGroup container) {
         while (mState < target) {
@@ -150,6 +181,7 @@ public class Fragment {
                 case ACTIVITY_CREATED:
                     onStart();
                     mState = STARTED;
+                    if (mLoaderManager != null) mLoaderManager.start();
                     break;
                 default:
                     onResume();
@@ -164,6 +196,7 @@ public class Fragment {
                     mState = STARTED;
                     break;
                 case STARTED:
+                    if (mLoaderManager != null) mLoaderManager.stop();
                     onStop();
                     mState = ACTIVITY_CREATED;
                     break;
@@ -176,6 +209,7 @@ public class Fragment {
                     mState = CREATED;
                     break;
                 default:
+                    if (mLoaderManager != null) mLoaderManager.destroyAll();
                     onDestroy();
                     onDetach();
                     mState = INITIALIZING;

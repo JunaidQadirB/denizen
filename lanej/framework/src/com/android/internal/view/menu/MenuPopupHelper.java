@@ -74,8 +74,12 @@ public class MenuPopupHelper {
         list.setDivider(null);
         list.setAdapter(new ItemAdapter(items));
         list.setOnItemClickListener((parent, view, position, id) -> choose(items.get(position)));
-        PopupWindow popup = new PopupWindow(mContext);
-        if (popup.getBackground() == null) popup.setBackgroundDrawable(new ColorDrawable(0xFFFFFFFF));
+        PopupWindow popup = new PopupWindow(mContext, null, android.content.res.Attrs.popupMenuStyle);
+        Drawable bg = popup.getBackground();
+        if (bg == null || bg.getOpacity() == android.graphics.PixelFormat.TRANSPARENT) {
+            // The theme's floating background color (dark under a dark action bar), else white.
+            popup.setBackgroundDrawable(new ColorDrawable(themeColor(android.content.res.Attrs.colorBackgroundFloating, 0xFFFFFFFF)));
+        }
         popup.setElevation(8 * dp);
         popup.setContentView(list);
         popup.setFocusable(true);
@@ -146,6 +150,14 @@ public class MenuPopupHelper {
         item.getMenu().performItemAction(item, 0);
     }
 
+    /** An opaque color attribute of the menu's theme, or def. */
+    private int themeColor(int attr, int def) {
+        android.content.res.TypedArray a = mContext.obtainStyledAttributes(new int[] {attr});
+        int c = a.getColor(0, def);
+        a.recycle();
+        return (c >>> 24) == 0 ? def : c | 0xFF000000;
+    }
+
     private int measureWidth(ListView list, List<MenuItemImpl> items, float dp) {
         Paint p = new Paint();
         p.setTextSize(16 * mContext.getResources().getDisplayMetrics().scaledDensity);
@@ -183,10 +195,16 @@ public class MenuPopupHelper {
         private final Paint mMark = new Paint(Paint.ANTI_ALIAS_FLAG);
         private MenuItemImpl mItem;
         private final float mDp;
+        private final int mText;
 
         Row(Context context) {
             super(context);
             mDp = context.getResources().getDisplayMetrics().density;
+            android.content.res.TypedArray a = context.obtainStyledAttributes(
+                    new int[] {android.content.res.Attrs.textColorPrimary});
+            android.content.res.ColorStateList c = a.getColorStateList(0);
+            a.recycle();
+            mText = c != null ? c.getDefaultColor() : 0xDE000000;
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             setSingleLine(true);
             setGravity(Gravity.CENTER_VERTICAL);
@@ -198,7 +216,7 @@ public class MenuPopupHelper {
             mItem = item;
             setText(item.getTitle());
             setEnabled(item.isEnabled());
-            setTextColor(item.isEnabled() ? 0xDE000000 : 0x61000000);
+            setTextColor(item.isEnabled() ? mText : (mText & 0x00FFFFFF) | 0x61000000);
             invalidate();
         }
 
@@ -208,7 +226,7 @@ public class MenuPopupHelper {
             if (mItem == null) return;
             float cx = getWidth() - 28 * mDp;
             float cy = getHeight() / 2f;
-            mMark.setColor(mItem.isEnabled() ? 0x8A000000 : 0x61000000);
+            mMark.setColor((mText & 0x00FFFFFF) | (mItem.isEnabled() ? 0x8A000000 : 0x61000000));
             mMark.setStrokeWidth(2 * mDp);
             if (mItem.hasSubMenu()) {
                 mMark.setStyle(Paint.Style.STROKE);

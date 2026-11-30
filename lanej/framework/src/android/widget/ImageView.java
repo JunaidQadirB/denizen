@@ -68,6 +68,7 @@ public class ImageView extends View {
         if (drawable != null) {
             drawable.setCallback(this);
             if (mTint != null) drawable.setTintList(mTint);
+            if (mColorFilter != null) drawable.setColorFilter(mColorFilter);
             if (drawable.isStateful()) drawable.setState(getDrawableState());
             drawable.setLevel(mLevel);
         }
@@ -162,8 +163,24 @@ public class ImageView extends View {
         setImageTintList(ColorStateList.valueOf(color));
     }
 
+    public void setColorFilter(int color, android.graphics.PorterDuff.Mode mode) {
+        setColorFilter(new android.graphics.PorterDuffColorFilter(color, mode));
+    }
+
+    private android.graphics.ColorFilter mColorFilter;
+
+    /** A color filter applied to the image's drawable (now and when it changes). */
+    public void setColorFilter(android.graphics.ColorFilter cf) {
+        mColorFilter = cf;
+        if (mDrawable != null) mDrawable.setColorFilter(cf);
+        invalidate();
+    }
+
+    public android.graphics.ColorFilter getColorFilter() { return mColorFilter; }
+
     public void clearColorFilter() {
         setImageTintList(null);
+        if (mColorFilter != null) setColorFilter((android.graphics.ColorFilter) null);
     }
 
     public void setImageAlpha(int alpha) {

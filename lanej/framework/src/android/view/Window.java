@@ -141,6 +141,27 @@ public class Window {
     public void setSharedElementsUseOverlay(boolean sharedElementsUseOverlay) {}
     public void setColorMode(int colorMode) {}
     public void setDecorFitsSystemWindows(boolean decorFitsSystemWindows) {}
+
+    private WindowInsetsController mInsetsController;
+
+    /** System bars: a Mac window has none, so showing and hiding them change nothing. */
+    public WindowInsetsController getInsetsController() {
+        if (mInsetsController == null) {
+            mInsetsController = new WindowInsetsController() {
+                private int mAppearance;
+                private int mBehavior = BEHAVIOR_DEFAULT;
+                @Override public void show(int types) {}
+                @Override public void hide(int types) {}
+                @Override public void setSystemBarsAppearance(int appearance, int mask) {
+                    mAppearance = (mAppearance & ~mask) | (appearance & mask);
+                }
+                @Override public int getSystemBarsAppearance() { return mAppearance; }
+                @Override public void setSystemBarsBehavior(int behavior) { mBehavior = behavior; }
+                @Override public int getSystemBarsBehavior() { return mBehavior; }
+            };
+        }
+        return mInsetsController;
+    }
     /** System-bar scrims (API 29): a Mac window has no system bars to tint. */
     public void setStatusBarContrastEnforced(boolean ensureContrast) {}
     public void setNavigationBarContrastEnforced(boolean enforceContrast) {}

@@ -201,6 +201,12 @@ public class WebView extends AbsoluteLayout {
             }
         }
         String[] flat = headers.toArray(new String[0]);
+        if (url.startsWith("file:")) {
+            final String local = LocalFiles.resolve(getContext(), url);
+            final String root = LocalFiles.readRoot(getContext());
+            whenNative(() -> nativeLoadFileUrl(mNative, local, root));
+            return;
+        }
         whenNative(() -> nativeLoadUrl(mNative, url, flat, null));
     }
 
@@ -220,6 +226,18 @@ public class WebView extends AbsoluteLayout {
         boolean base64 = "base64".equalsIgnoreCase(encoding);
         String body = data == null ? "" : data;
         String mime = mimeType == null ? "text/html" : mimeType;
+        if (baseUrl != null && baseUrl.startsWith("file:") && !base64 && mime.startsWith("text/html")) {
+            // WebKit lets a page read local files only when it was itself loaded from a file:
+            // the page is written next to what it refers to and loaded from there.
+            try {
+                final String page = LocalFiles.writePage(getContext(), baseUrl, body);
+                final String root = LocalFiles.readRoot(getContext());
+                whenNative(() -> nativeLoadFileUrl(mNative, page, root));
+                return;
+            } catch (java.io.IOException e) {
+                android.util.Log.w("WebView", "loadDataWithBaseURL(" + baseUrl + "): " + e);
+            }
+        }
         whenNative(() -> nativeLoadData(mNative, body, mime, base64, baseUrl));
     }
 
@@ -617,6 +635,7 @@ public class WebView extends AbsoluteLayout {
     private static native long nativeCreate(WebView self, String packageName, boolean inspectable);
     private static native void nativeDestroy(long view);
     private static native void nativeLoadUrl(long view, String url, String[] headers, byte[] postData);
+    private static native void nativeLoadFileUrl(long view, String url, String readRoot);
     private static native void nativeLoadData(long view, String data, String mimeType, boolean base64, String baseUrl);
     private static native void nativeNavigate(long view, int what);
     private static native boolean nativeCanGo(long view, int steps);

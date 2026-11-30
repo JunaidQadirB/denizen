@@ -58,7 +58,8 @@ public class TextView extends View {
             Attrs.lines, Attrs.singleLine, Attrs.inputType, Attrs.imeOptions, Attrs.textAllCaps,
             Attrs.fontFamily, Attrs.maxLength, Attrs.editable, Attrs.cursorVisible, Attrs.drawableLeft,
             Attrs.drawableTop, Attrs.drawableRight, Attrs.drawableBottom, Attrs.drawableStart, Attrs.drawableEnd,
-            Attrs.drawablePadding, Attrs.ellipsize, Attrs.lineSpacingExtra, Attrs.lineSpacingMultiplier, Attrs.minLines);
+            Attrs.drawablePadding, Attrs.ellipsize, Attrs.lineSpacingExtra, Attrs.lineSpacingMultiplier, Attrs.minLines,
+            Attrs.digits);
     private static final int[] APPEARANCE_ATTRS = sorted(Attrs.textSize, Attrs.typeface,
             Attrs.textStyle, Attrs.textColor, Attrs.textColorHint, Attrs.textColorLink,
             Attrs.textAllCaps, Attrs.fontFamily);
@@ -154,6 +155,11 @@ public class TextView extends View {
         mSpacingAdd = a.getDimensionAttr(Attrs.lineSpacingExtra, 0);
         mSpacingMult = a.getFloatAttr(Attrs.lineSpacingMultiplier, 1f);
         mMinLines = a.getIntAttr(Attrs.minLines, mMinLines);
+        CharSequence digits = a.getTextAttr(Attrs.digits);
+        if (digits != null) {
+            // As Android: android:digits limits typing to those characters; inputType stays.
+            mKeyListener = android.text.method.DigitsKeyListener.getInstance(digits.toString());
+        }
         CharSequence text = a.getTextAttr(Attrs.text);
         a.recycle();
 
@@ -228,7 +234,7 @@ public class TextView extends View {
         sendBeforeTextChanged(0, old.length(), value.length());
         if (mEditable || type == BufferType.EDITABLE) {
             mText = mEditableFactory.newEditable(value);
-            ((Editable) mText).setFilters(mFilters);
+            applyFilters();
         } else {
             mText = value;
         }
@@ -310,10 +316,12 @@ public class TextView extends View {
             if (with.length() > room) with = with.subSequence(0, room);
         }
         sendBeforeTextChanged(start, end - start, with.length());
+        int before = e.length();
         e.replace(start, end, with);
-        mCursor = start + with.length();
-        sendOnTextChanged(start, end - start, with.length());
-        onTextChanged(mText, start, end - start, with.length());
+        int inserted = e.length() - before + (end - start);  // what the filters let through
+        mCursor = start + inserted;
+        sendOnTextChanged(start, end - start, inserted);
+        onTextChanged(mText, start, end - start, inserted);
         textChanged();
     }
 
@@ -603,13 +611,31 @@ public class TextView extends View {
 
     public void setFilters(InputFilter[] filters) {
         mFilters = filters == null ? new InputFilter[0] : filters.clone();
-        if (mText instanceof Editable) ((Editable) mText).setFilters(mFilters);
+        applyFilters();
     }
 
     public InputFilter[] getFilters() { return mFilters; }
     public void setEllipsize(TextUtils.TruncateAt where) { mEllipsize = where; textChanged(); }
     public TextUtils.TruncateAt getEllipsize() { return mEllipsize; }
-    public void setKeyListener(KeyListener input) { mKeyListener = input; if (input != null) mInputType = input.getInputType(); }
+    public void setKeyListener(KeyListener input) {
+        mKeyListener = input;
+        if (input != null) mInputType = input.getInputType();
+        applyFilters();
+    }
+
+    /**
+     * The editable text's filters: the app's, then the key listener when it is also an
+     * InputFilter (a NumberKeyListener), as Android's, so typed and pasted text both pass it.
+     */
+    private void applyFilters() {
+        if (!(mText instanceof Editable)) return;
+        InputFilter[] filters = mFilters;
+        if (mKeyListener instanceof InputFilter) {
+            filters = java.util.Arrays.copyOf(mFilters, mFilters.length + 1);
+            filters[mFilters.length] = (InputFilter) mKeyListener;
+        }
+        ((Editable) mText).setFilters(filters);
+    }
     public final KeyListener getKeyListener() { return mKeyListener; }
     public final void setEditableFactory(Editable.Factory factory) { mEditableFactory = factory; }
     public final void setSpannableFactory(android.text.Spannable.Factory factory) {}
@@ -1052,7 +1078,7 @@ public class TextView extends View {
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         if (mEditable) {
             return keyCode != KeyEvent.KEYCODE_BACK && keyCode != KeyEvent.KEYCODE_ESCAPE
-                    && keyCode != KeyEvent.KEYCODE_TAB;
+                    && keyCode != KeyEvent.KEYCODE_TAB && keyCode != KeyEvent.KEYCODE_MENU;
         }
         return super.onKeyUp(keyCode, event);
     }
@@ -1079,6 +1105,7 @@ public class TextView extends View {
     }
 
     private String acceptedChars(String s) {
+        if (mKeyListener instanceof InputFilter) return s;  // the key listener filters (applyFilters)
         int cls = mInputType & InputType.TYPE_MASK_CLASS;
         if (cls != InputType.TYPE_CLASS_NUMBER && cls != InputType.TYPE_CLASS_PHONE) return s;
         StringBuilder out = new StringBuilder();

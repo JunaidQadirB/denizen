@@ -53,6 +53,7 @@ public class Activity extends ContextThemeWrapper
     private boolean mFinishing;
     private boolean mDestroyed;
     private boolean mResumed;
+    private boolean mStarted;
     private Handler mHandler;
     int mResultCode = RESULT_CANCELED;
     Intent mResultData;
@@ -269,14 +270,6 @@ public class Activity extends ContextThemeWrapper
 
     public final CharSequence getTitle() { return mTitle; }
     public void setTitleColor(int textColor) {}
-
-    /** Title-bar progress (FEATURE_PROGRESS, FEATURE_INDETERMINATE_PROGRESS): Material bars never show it. */
-    public final void setProgressBarVisibility(boolean visible) {}
-    public final void setProgressBarIndeterminateVisibility(boolean visible) {}
-    public final void setProgressBarIndeterminate(boolean indeterminate) {}
-    public final void setProgress(int progress) {}
-    public final void setSecondaryProgress(int secondaryProgress) {}
-
     public final void runOnUiThread(Runnable action) {
         if (Looper.getMainLooper().isCurrentThread()) {
             action.run();
@@ -367,8 +360,10 @@ public class Activity extends ContextThemeWrapper
     public void clearOverrideActivityTransition(int overrideType) {}
     public void onPictureInPictureUiStateChanged(android.app.PictureInPictureUiState pipState) {}
 
+    @Override
     public void onCreateContextMenu(android.view.ContextMenu menu, android.view.View v,
             android.view.ContextMenu.ContextMenuInfo menuInfo) {}
+
 
     public void finish() {
         if (mFinishing) return;
@@ -450,6 +445,96 @@ public class Activity extends ContextThemeWrapper
     void navigateHome() {
         com.android.internal.view.menu.MenuBuilder m = new com.android.internal.view.menu.MenuBuilder(this);
         onMenuItemSelected(Window.FEATURE_OPTIONS_PANEL, m.add(0, DecorView.ActionBarView.HOME_ID, 0, ""));
+    }
+
+    // ---------------------------------------------------------------- managed dialogs and cursors (deprecated, still used)
+
+    private final android.util.SparseArray<Dialog> mManagedDialogs = new android.util.SparseArray<>();
+    private final java.util.List<android.database.Cursor> mManagedCursors = new java.util.ArrayList<>();
+
+    @Deprecated protected Dialog onCreateDialog(int id) { return null; }
+    @Deprecated protected Dialog onCreateDialog(int id, Bundle args) { return onCreateDialog(id); }
+    @Deprecated protected void onPrepareDialog(int id, Dialog dialog) {}
+    @Deprecated protected void onPrepareDialog(int id, Dialog dialog, Bundle args) { onPrepareDialog(id, dialog); }
+
+    @Deprecated public final void showDialog(int id) { showDialog(id, null); }
+
+    /** Creates the dialog once (onCreateDialog), prepares it each time (onPrepareDialog) and shows it. */
+    @Deprecated
+    public final boolean showDialog(int id, Bundle args) {
+        Dialog d = mManagedDialogs.get(id);
+        if (d == null) {
+            d = onCreateDialog(id, args);
+            if (d == null) return false;
+            d.setOwnerActivity(this);
+            mManagedDialogs.put(id, d);
+        }
+        onPrepareDialog(id, d, args);
+        d.show();
+        return true;
+    }
+
+    @Deprecated
+    public final void dismissDialog(int id) {
+        Dialog d = mManagedDialogs.get(id);
+        if (d == null) throw new IllegalArgumentException("no dialog with id " + id + " was ever shown via Activity#showDialog");
+        d.dismiss();
+    }
+
+    @Deprecated
+    public final void removeDialog(int id) {
+        Dialog d = mManagedDialogs.get(id);
+        if (d != null) {
+            d.dismiss();
+            mManagedDialogs.remove(id);
+        }
+    }
+
+    @Deprecated
+    public final android.database.Cursor managedQuery(android.net.Uri uri, String[] projection, String selection,
+            String[] selectionArgs, String sortOrder) {
+        android.database.Cursor c = getContentResolver().query(uri, projection, selection, selectionArgs, sortOrder);
+        if (c != null) startManagingCursor(c);
+        return c;
+    }
+
+    @Deprecated public void startManagingCursor(android.database.Cursor c) { mManagedCursors.add(c); }
+    @Deprecated public void stopManagingCursor(android.database.Cursor c) { mManagedCursors.remove(c); }
+
+    // ---------------------------------------------------------------- window and task calls with no Mac effect
+
+    public void setTaskDescription(ActivityManager.TaskDescription taskDescription) {
+        if (taskDescription != null && taskDescription.getLabel() != null) setTitle(taskDescription.getLabel());
+    }
+    public void setShowWhenLocked(boolean showWhenLocked) {}
+    public void setInheritShowWhenLocked(boolean inheritShowWhenLocked) {}
+    public void setTurnScreenOn(boolean turnScreenOn) {}
+    public void setRecentsScreenshotEnabled(boolean enabled) {}
+    public boolean enterPictureInPictureMode(PictureInPictureParams params) { return false; }
+    @Deprecated public void enterPictureInPictureMode() {}
+    public void setPictureInPictureParams(PictureInPictureParams params) {}
+    public void setFinishOnTouchOutside(boolean finish) {}
+    public void startLockTask() {}
+    public void stopLockTask() {}
+    @Deprecated public final void setProgressBarIndeterminateVisibility(boolean visible) {}
+    @Deprecated public final void setProgressBarVisibility(boolean visible) {}
+    @Deprecated public final void setProgressBarIndeterminate(boolean indeterminate) {}
+    @Deprecated public final void setProgress(int progress) {}
+    public final void setFeatureDrawableResource(int featureId, int resId) {}
+    public void takeKeyEvents(boolean get) {}
+    public final SearchEvent getSearchEvent() { return null; }
+    public boolean isVoiceInteraction() { return false; }
+    public void setImmersive(boolean i) {}
+    public boolean isImmersive() { return false; }
+    public final android.media.session.MediaController getMediaController() { return mMediaController; }
+    public final void setMediaController(android.media.session.MediaController controller) { mMediaController = controller; }
+    private android.media.session.MediaController mMediaController;
+    public void startSearch(String initialQuery, boolean selectInitialQuery, Bundle appSearchData, boolean globalSearch) {}
+    public void triggerSearch(String query, Bundle appSearchData) {}
+    public boolean requestVisibleBehind(boolean visible) { return false; }
+
+    public PendingIntent createPendingResult(int requestCode, Intent data, int flags) {
+        return PendingIntent.getActivity(this, requestCode, data, flags);
     }
 
     public void registerForContextMenu(View view) { view.setOnCreateContextMenuListener(this); }
@@ -584,7 +669,24 @@ public class Activity extends ContextThemeWrapper
     @Override
     public View onCreateView(View parent, String name, Context context, android.util.AttributeSet attrs) {
         if (!"fragment".equals(name)) return onCreateView(name, context, attrs);
-        throw new android.view.InflateException("<fragment> of android.app.Fragment is not supported yet; AndroidX fragments are");
+        // A platform <fragment>: android:name (or class=) is the Fragment, android:id its id.
+        String cls = null, tag = null;
+        int id = 0;
+        for (int i = 0; i < attrs.getAttributeCount(); i++) {
+            String attr = attrs.getAttributeName(i);
+            if ("name".equals(attr) || ("class".equals(attr) && cls == null)) cls = attrs.getAttributeValue(i);
+            else if ("id".equals(attr)) id = attrs.getAttributeResourceValue(i, 0);
+            else if ("tag".equals(attr)) tag = attrs.getAttributeValue(i);
+        }
+        if (cls == null) throw new android.view.InflateException("<fragment> without android:name");
+        if (id == 0 && parent != null) id = parent.getId();
+        Fragment f = Fragment.instantiate(this, cls, null);
+        View v = f.createFromLayout(this, mFragments,
+                parent instanceof android.view.ViewGroup ? (android.view.ViewGroup) parent : null, id, tag);
+        if (v == null) throw new android.view.InflateException("Fragment " + cls + " did not create a view.");
+        if (id != 0 && v.getId() == View.NO_ID) v.setId(id);
+        mFragments.addFromLayout(f);
+        return v;
     }
 
     // ---------------------------------------------------------------- KeyEvent.Callback
@@ -632,8 +734,17 @@ public class Activity extends ContextThemeWrapper
         onPostCreate(state);
     }
 
+    private LoaderManager.Impl mLoaderManager;
+
+    public LoaderManager getLoaderManager() {
+        if (mLoaderManager == null) mLoaderManager = new LoaderManager.Impl(mStarted);
+        return mLoaderManager;
+    }
+
     final void performStart() {
+        mStarted = true;
         onStart();
+        if (mLoaderManager != null) mLoaderManager.start();
         mFragments.dispatch(Fragment.STARTED);
     }
 
@@ -649,19 +760,26 @@ public class Activity extends ContextThemeWrapper
         if (mOptionsMenu == null && mDecor != null && mDecor.actionBar() != null) invalidateOptionsMenu();
     }
 
+    /** Only a resumed activity pauses (finish() in onCreate goes straight to onDestroy, as on Android). */
     final void performPause() {
+        if (!mResumed) return;
         mResumed = false;
         mFragments.dispatch(Fragment.STARTED);
         onPause();
     }
 
+    /** Only a started activity stops. */
     final void performStop() {
+        if (!mStarted) return;
+        mStarted = false;
         mFragments.dispatch(Fragment.ACTIVITY_CREATED);
+        if (mLoaderManager != null) mLoaderManager.stop();
         onStop();
     }
 
     final void performDestroy() {
         mDestroyed = true;
+        if (mLoaderManager != null) mLoaderManager.destroyAll();
         mFragments.dispatch(Fragment.INITIALIZING);
         onDestroy();
     }

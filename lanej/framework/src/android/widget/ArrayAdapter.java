@@ -11,8 +11,12 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 
-/** An Adapter over a list of objects, each shown by toString() in a TextView of the given layout. */
-public class ArrayAdapter<T> extends BaseAdapter implements ThemedSpinnerAdapter {
+/**
+ * An Adapter over a list of objects, each shown by toString() in a TextView of the given layout. Its filter
+ * keeps the objects whose text, or a word of it, starts with the constraint (case-insensitively), as on
+ * Android; while filtered, add, insert, remove, clear and sort change the unfiltered list.
+ */
+public class ArrayAdapter<T> extends BaseAdapter implements Filterable, ThemedSpinnerAdapter {
     private final Object mLock = new Object();
     private final LayoutInflater mInflater;
     private LayoutInflater mDropDownInflater;  // null: mInflater
@@ -57,10 +61,69 @@ public class ArrayAdapter<T> extends BaseAdapter implements ThemedSpinnerAdapter
         return new ArrayAdapter<>(context, textViewResId, 0, strings);
     }
 
-    /** The list is copied on first change when it was a fixed-size array view. */
+    private ArrayList<T> mOriginalValues;  // the unfiltered objects while a filter has run; guarded by mLock
+    private ArrayFilter mFilter;
+
+    /** The list changes go to: the unfiltered one while filtered; copied on first change from a fixed-size array view. */
     private List<T> mutable() {
+        if (mOriginalValues != null) return mOriginalValues;
         if (!(mObjects instanceof ArrayList)) mObjects = new ArrayList<>(mObjects);
         return mObjects;
+    }
+
+    @Override
+    public Filter getFilter() {
+        if (mFilter == null) mFilter = new ArrayFilter();
+        return mFilter;
+    }
+
+    /** Android's ArrayAdapter filter: a prefix match on the whole text or on any space-separated word. */
+    private final class ArrayFilter extends Filter {
+        @Override
+        protected FilterResults performFiltering(CharSequence prefix) {
+            FilterResults results = new FilterResults();
+            ArrayList<T> values;
+            synchronized (mLock) {
+                if (mOriginalValues == null) mOriginalValues = new ArrayList<>(mObjects);
+                values = new ArrayList<>(mOriginalValues);
+            }
+            if (prefix == null || prefix.length() == 0) {
+                results.values = values;
+                results.count = values.size();
+                return results;
+            }
+            String prefixString = prefix.toString().toLowerCase();
+            ArrayList<T> matches = new ArrayList<>();
+            for (T value : values) {
+                String valueText = String.valueOf(value).toLowerCase();
+                if (valueText.startsWith(prefixString)) {
+                    matches.add(value);
+                    continue;
+                }
+                for (String word : valueText.split(" ")) {
+                    if (word.startsWith(prefixString)) {
+                        matches.add(value);
+                        break;
+                    }
+                }
+            }
+            results.values = matches;
+            results.count = matches.size();
+            return results;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        protected void publishResults(CharSequence constraint, FilterResults results) {
+            synchronized (mLock) {
+                mObjects = (List<T>) results.values;
+            }
+            if (results.count > 0) {
+                notifyDataSetChanged();
+            } else {
+                notifyDataSetInvalidated();
+            }
+        }
     }
 
     public void add(T object) {

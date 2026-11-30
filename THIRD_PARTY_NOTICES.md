@@ -16,6 +16,7 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | File in this repository | AOSP source path | Changed |
 |---|---|---|
 | `lanej/framework/src/android/content/OperationApplicationException.java` | `frameworks/base/core/java/android/content/OperationApplicationException.java` | no |
+| `lanej/framework/src/android/content/UriMatcher.java` | `frameworks/base/core/java/android/content/UriMatcher.java` | no |
 | `lanej/framework/src/android/database/AbstractCursor.java` | `frameworks/base/core/java/android/database/AbstractCursor.java` | no |
 | `lanej/framework/src/android/database/AbstractWindowedCursor.java` | `frameworks/base/core/java/android/database/AbstractWindowedCursor.java` | no |
 | `lanej/framework/src/android/database/CharArrayBuffer.java` | `frameworks/base/core/java/android/database/CharArrayBuffer.java` | no |
@@ -74,11 +75,29 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | `lanej/framework/src/android/database/sqlite/SQLiteTokenizer.java` | `frameworks/base/core/java/android/database/sqlite/SQLiteTokenizer.java` | no |
 | `lanej/framework/src/android/database/sqlite/SQLiteTransactionListener.java` | `frameworks/base/core/java/android/database/sqlite/SQLiteTransactionListener.java` | no |
 | `lanej/framework/src/android/database/StaleDataException.java` | `frameworks/base/core/java/android/database/StaleDataException.java` | no |
+| `lanej/framework/src/android/preference/CheckBoxPreference.java` | `frameworks/base/core/java/android/preference/CheckBoxPreference.java` | yes |
+| `lanej/framework/src/android/preference/DialogPreference.java` | `frameworks/base/core/java/android/preference/DialogPreference.java` | yes |
+| `lanej/framework/src/android/preference/EditTextPreference.java` | `frameworks/base/core/java/android/preference/EditTextPreference.java` | yes |
+| `lanej/framework/src/android/preference/GenericInflater.java` | `frameworks/base/core/java/android/preference/GenericInflater.java` | yes |
+| `lanej/framework/src/android/preference/ListPreference.java` | `frameworks/base/core/java/android/preference/ListPreference.java` | yes |
+| `lanej/framework/src/android/preference/MultiSelectListPreference.java` | `frameworks/base/core/java/android/preference/MultiSelectListPreference.java` | yes |
+| `lanej/framework/src/android/preference/Preference.java` | `frameworks/base/core/java/android/preference/Preference.java` | yes |
+| `lanej/framework/src/android/preference/PreferenceCategory.java` | `frameworks/base/core/java/android/preference/PreferenceCategory.java` | yes |
+| `lanej/framework/src/android/preference/PreferenceDataStore.java` | `frameworks/base/core/java/android/preference/PreferenceDataStore.java` | no |
+| `lanej/framework/src/android/preference/PreferenceFragment.java` | `frameworks/base/core/java/android/preference/PreferenceFragment.java` | yes |
+| `lanej/framework/src/android/preference/PreferenceGroup.java` | `frameworks/base/core/java/android/preference/PreferenceGroup.java` | yes |
+| `lanej/framework/src/android/preference/PreferenceGroupAdapter.java` | `frameworks/base/core/java/android/preference/PreferenceGroupAdapter.java` | no |
+| `lanej/framework/src/android/preference/PreferenceInflater.java` | `frameworks/base/core/java/android/preference/PreferenceInflater.java` | yes |
+| `lanej/framework/src/android/preference/PreferenceManager.java` | `frameworks/base/core/java/android/preference/PreferenceManager.java` | yes |
+| `lanej/framework/src/android/preference/PreferenceScreen.java` | `frameworks/base/core/java/android/preference/PreferenceScreen.java` | yes |
+| `lanej/framework/src/android/preference/SwitchPreference.java` | `frameworks/base/core/java/android/preference/SwitchPreference.java` | yes |
+| `lanej/framework/src/android/preference/TwoStatePreference.java` | `frameworks/base/core/java/android/preference/TwoStatePreference.java` | yes |
 | `lanej/framework/src/android/provider/BaseColumns.java` | `frameworks/base/core/java/android/provider/BaseColumns.java` | no |
 | `lanej/framework/src/android/util/ArrayMap.java` | `frameworks/base/core/java/android/util/ArrayMap.java` | no |
 | `lanej/framework/src/android/util/ArraySet.java` | `frameworks/base/core/java/android/util/ArraySet.java` | no |
 | `lanej/framework/src/android/util/ContainerHelpers.java` | `frameworks/base/core/java/android/util/ContainerHelpers.java` | no |
 | `lanej/framework/src/android/util/EmptyArray.java` | `frameworks/base/core/java/android/util/EmptyArray.java` | no |
+| `lanej/framework/src/android/util/Rational.java` | `frameworks/base/core/java/android/util/Rational.java` | no |
 | `lanej/framework/src/android/util/MapCollections.java` | `frameworks/base/core/java/android/util/MapCollections.java` | no |
 | `lanej/framework/src/android/util/PrefixPrinter.java` | `frameworks/base/core/java/android/util/PrefixPrinter.java` | no |
 | `lanej/framework/src/android/util/Printer.java` | `frameworks/base/core/java/android/util/Printer.java` | no |

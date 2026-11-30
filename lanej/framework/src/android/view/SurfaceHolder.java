@@ -5,6 +5,28 @@ import android.graphics.Rect;
 
 /** Access to a display surface (SurfaceView). */
 public interface SurfaceHolder {
+    /** @deprecated ignored; surfaces set their type themselves. */
+    @Deprecated
+    int SURFACE_TYPE_NORMAL = 0;
+    /** @deprecated ignored; surfaces set their type themselves. */
+    @Deprecated
+    int SURFACE_TYPE_HARDWARE = 1;
+    /** @deprecated ignored; surfaces set their type themselves. */
+    @Deprecated
+    int SURFACE_TYPE_GPU = 2;
+    /** @deprecated ignored; surfaces set their type themselves. */
+    @Deprecated
+    int SURFACE_TYPE_PUSH_BUFFERS = 3;
+
+    /** Thrown when a surface type is used where it cannot be. */
+    class BadSurfaceTypeException extends RuntimeException {
+        public BadSurfaceTypeException() {}
+
+        public BadSurfaceTypeException(String name) {
+            super(name);
+        }
+    }
+
     interface Callback {
         void surfaceCreated(SurfaceHolder holder);
         void surfaceChanged(SurfaceHolder holder, int format, int width, int height);
@@ -13,17 +35,30 @@ public interface SurfaceHolder {
 
     interface Callback2 extends Callback {
         void surfaceRedrawNeeded(SurfaceHolder holder);
+
+        default void surfaceRedrawNeededAsync(SurfaceHolder holder, Runnable drawingFinished) {
+            surfaceRedrawNeeded(holder);
+            drawingFinished.run();
+        }
     }
 
     void addCallback(Callback callback);
     void removeCallback(Callback callback);
     boolean isCreating();
+    /** @deprecated ignored. */
+    @Deprecated
+    void setType(int type);
     void setFixedSize(int width, int height);
     void setSizeFromLayout();
     void setFormat(int format);
     void setKeepScreenOn(boolean screenOn);
     Canvas lockCanvas();
     Canvas lockCanvas(Rect dirty);
+
+    default Canvas lockHardwareCanvas() {
+        throw new IllegalStateException("This SurfaceHolder doesn't support lockHardwareCanvas");
+    }
+
     void unlockCanvasAndPost(Canvas canvas);
     Rect getSurfaceFrame();
     Surface getSurface();

@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "tiny-text",
+        "value": "*",
+        "files": [
+          "docs/competition.html"
+        ],
+        "createdAt": "2026-11-29T11:41:01.593Z",
+        "reason": "Claude: one-page A4 print infographic; 11.5px table and footnote text is standard print density"
+      }
+    ]
+  }
+}

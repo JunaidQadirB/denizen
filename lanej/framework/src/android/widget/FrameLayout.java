@@ -59,7 +59,27 @@ public class FrameLayout extends ViewGroup {
 
     public FrameLayout(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
+        if (attrs != null) {
+            TypedArray a = context.obtainStyledAttributes(attrs, ATTRS, defStyleAttr, defStyleRes);
+            mMeasureAllChildren = a.getBooleanAttr(Attrs.measureAllChildren, false);
+            a.recycle();
+        }
     }
+
+    private static final int[] ATTRS = sorted(Attrs.measureAllChildren);
+    private boolean mMeasureAllChildren;
+
+    /** When true, GONE children count toward the frame's size too (ViewAnimator sets this). */
+    public void setMeasureAllChildren(boolean measureAll) {
+        mMeasureAllChildren = measureAll;
+        requestLayout();
+    }
+
+    public boolean getMeasureAllChildren() { return mMeasureAllChildren; }
+
+    /** @deprecated Android's misspelled original of getMeasureAllChildren. */
+    @Deprecated
+    public boolean getConsiderGoneChildrenWhenMeasuring() { return mMeasureAllChildren; }
 
     @Override
     protected ViewGroup.LayoutParams generateDefaultLayoutParams() {
@@ -90,7 +110,7 @@ public class FrameLayout extends ViewGroup {
         int count = getChildCount();
         for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
-            if (child.getVisibility() == GONE) {
+            if (child.getVisibility() == GONE && !mMeasureAllChildren) {
                 continue;
             }
             measureChildWithMargins(child, widthMeasureSpec, 0, heightMeasureSpec, 0);

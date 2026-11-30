@@ -16,6 +16,8 @@ th, td { text-align: left; padding: 3px 6px; border-bottom: 1px solid #e5e5ea; }
 th { color: #6e6e73; font-weight: 600; }
 .us { color: #0b6bcb; font-weight: 600; } .them { color: #b4500a; font-weight: 600; }
 .note { color: #6e6e73; font-size: 12px; }
+td.win { font-weight: 600; }
+td.win::after { content: " ✓"; color: #1a8f3c; }
 svg text { font-family: -apple-system, "Helvetica Neue", sans-serif; }
 </style></head><body>
 <h1>apk-on-mac vs Mac.apk, measured side by side</h1>
@@ -49,13 +51,14 @@ svg text { font-family: -apple-system, "Helvetica Neue", sans-serif; }
 <h2>Every number (median of 3)</h2>
 <table>
 <tr><th>App</th><th>Runtime</th><th>Window</th><th>Finished screen</th><th>Memory</th><th>Idle CPU</th></tr>
-<tr><td>DadosD</td><td class="us">apk-on-mac</td><td>185 ms</td><td>320 ms</td><td>27.3 MB</td><td>0.00%</td></tr>
+<tr><td>DadosD</td><td class="us">apk-on-mac</td><td class="win">185 ms</td><td class="win">320 ms</td><td class="win">27.3 MB</td><td class="win">0.00%</td></tr>
 <tr><td></td><td class="them">Mac.apk</td><td>195 ms</td><td>1,279 ms</td><td>438 MB</td><td>8.32%</td></tr>
-<tr><td>Mindful</td><td class="us">apk-on-mac</td><td>247 ms</td><td>369 ms</td><td>30.5 MB</td><td>0.00%</td></tr>
-<tr><td></td><td class="them">Mac.apk</td><td>223 ms</td><td>1,619 ms</td><td>429 MB</td><td>19.93%</td></tr>
-<tr><td>BmiCalc</td><td class="us">apk-on-mac</td><td>332 ms</td><td>523 ms</td><td>37.1 MB</td><td>0.00%</td></tr>
-<tr><td></td><td class="them">Mac.apk</td><td>214 ms</td><td>1,534 ms</td><td>437 MB</td><td>5.78%</td></tr>
+<tr><td>Mindful</td><td class="us">apk-on-mac</td><td>247 ms</td><td class="win">369 ms</td><td class="win">30.5 MB</td><td class="win">0.00%</td></tr>
+<tr><td></td><td class="them">Mac.apk</td><td class="win">223 ms</td><td>1,619 ms</td><td>429 MB</td><td>19.93%</td></tr>
+<tr><td>BmiCalc</td><td class="us">apk-on-mac</td><td>332 ms</td><td class="win">523 ms</td><td class="win">37.1 MB</td><td class="win">0.00%</td></tr>
+<tr><td></td><td class="them">Mac.apk</td><td class="win">214 ms</td><td>1,534 ms</td><td>437 MB</td><td>5.78%</td></tr>
 </table>
+<div class="note">✓ = better of the two (lower is better in every column).</div>
 </div>
 <div>
 <h2>What the clocks mean</h2>

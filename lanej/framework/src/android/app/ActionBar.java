@@ -148,16 +148,123 @@ public class ActionBar {
 
     public View getCustomView() { return mView.getCustomView(); }
 
-    public void setNavigationMode(int mode) { mNavigationMode = mode; }
+    // ---- navigation tabs: a strip under the bar; selecting one runs its TabListener in a transaction
+
+    private final java.util.List<TabImpl> mTabs = new java.util.ArrayList<>();
+    private TabImpl mSelectedTab;
+
+    private final class TabImpl extends Tab {
+        private Drawable mIcon;
+        private CharSequence mText;
+        private CharSequence mDescription;
+        private View mCustom;
+        private Object mTag;
+        private TabListener mListener;
+        int mPosition = INVALID_POSITION;
+
+        @Override public int getPosition() { return mPosition; }
+        @Override public Drawable getIcon() { return mIcon; }
+        @Override public CharSequence getText() { return mText; }
+        @Override public Tab setIcon(Drawable icon) { mIcon = icon; refreshTabs(); return this; }
+        @Override public Tab setIcon(int resId) { return setIcon(mView.getContext().getDrawable(resId)); }
+        @Override public Tab setText(CharSequence text) { mText = text; refreshTabs(); return this; }
+        @Override public Tab setText(int resId) { return setText(mView.getContext().getText(resId)); }
+        @Override public Tab setCustomView(View view) { mCustom = view; refreshTabs(); return this; }
+        @Override public Tab setCustomView(int layoutResId) {
+            return setCustomView(android.view.LayoutInflater.from(getThemedContext()).inflate(layoutResId, null));
+        }
+        @Override public View getCustomView() { return mCustom; }
+        @Override public Tab setTag(Object obj) { mTag = obj; return this; }
+        @Override public Object getTag() { return mTag; }
+        @Override public Tab setTabListener(TabListener listener) { mListener = listener; return this; }
+        @Override public void select() { selectTab(this); }
+        @Override public Tab setContentDescription(int resId) { mDescription = mView.getContext().getText(resId); return this; }
+        @Override public Tab setContentDescription(CharSequence d) { mDescription = d; return this; }
+        @Override public CharSequence getContentDescription() { return mDescription; }
+    }
+
+    public Tab newTab() { return new TabImpl(); }
+
+    public void addTab(Tab tab) { addTab(tab, mTabs.isEmpty()); }
+    public void addTab(Tab tab, boolean setSelected) { addTab(tab, mTabs.size(), setSelected); }
+    public void addTab(Tab tab, int position) { addTab(tab, position, mTabs.isEmpty()); }
+
+    public void addTab(Tab tab, int position, boolean setSelected) {
+        TabImpl t = (TabImpl) tab;
+        if (t.mListener == null) throw new IllegalStateException("Action Bar Tab must have a Callback");
+        mTabs.add(position, t);
+        renumber();
+        refreshTabs();
+        if (setSelected) selectTab(t);
+    }
+
+    public void removeTab(Tab tab) { removeTabAt(tab.getPosition()); }
+
+    public void removeTabAt(int position) {
+        if (position < 0 || position >= mTabs.size()) return;
+        TabImpl removed = mTabs.remove(position);
+        removed.mPosition = Tab.INVALID_POSITION;
+        renumber();
+        if (removed == mSelectedTab) selectTab(mTabs.isEmpty() ? null : mTabs.get(Math.max(0, position - 1)));
+        refreshTabs();
+    }
+
+    public void removeAllTabs() {
+        mTabs.clear();
+        mSelectedTab = null;
+        refreshTabs();
+    }
+
+    private void renumber() {
+        for (int i = 0; i < mTabs.size(); i++) mTabs.get(i).mPosition = i;
+    }
+
+    public void selectTab(Tab tab) {
+        TabImpl t = (TabImpl) tab;
+        FragmentTransaction ft = mActivity.getFragmentManager().beginTransaction();
+        if (mSelectedTab == t) {
+            if (t != null && t.mListener != null) t.mListener.onTabReselected(t, ft);
+        } else {
+            if (mSelectedTab != null && mSelectedTab.mListener != null) mSelectedTab.mListener.onTabUnselected(mSelectedTab, ft);
+            mSelectedTab = t;
+            if (t != null && t.mListener != null) t.mListener.onTabSelected(t, ft);
+        }
+        if (!ft.isEmpty()) ft.commit();
+        refreshTabs();
+    }
+
+    private void refreshTabs() {
+        if (mView.getParent() instanceof DecorView) {
+            ((DecorView) mView.getParent()).showTabs(mNavigationMode == NAVIGATION_MODE_TABS ? mTabs : null,
+                    mSelectedTab, t -> selectTab(t));
+        }
+    }
+
+    /** @hide What DecorView draws for a tab. */
+    static CharSequence tabText(Tab t) { return t.getText(); }
+    static Drawable tabIcon(Tab t) { return t.getIcon(); }
+    static View tabCustomView(Tab t) { return t.getCustomView(); }
+
+    public void setNavigationMode(int mode) {
+        mNavigationMode = mode;
+        refreshTabs();
+    }
+
     public int getNavigationMode() { return mNavigationMode; }
     public void setListNavigationCallbacks(SpinnerAdapter adapter, OnNavigationListener callback) {}
-    public void setSelectedNavigationItem(int position) {}
-    public int getSelectedNavigationIndex() { return -1; }
-    public int getNavigationItemCount() { return 0; }
-    public int getTabCount() { return 0; }
-    public Tab getSelectedTab() { return null; }
-    public Tab getTabAt(int index) { return null; }
-    public void removeAllTabs() {}
+
+    public void setSelectedNavigationItem(int position) {
+        if (mNavigationMode == NAVIGATION_MODE_TABS && position >= 0 && position < mTabs.size()) selectTab(mTabs.get(position));
+    }
+
+    public int getSelectedNavigationIndex() {
+        return mNavigationMode == NAVIGATION_MODE_TABS && mSelectedTab != null ? mSelectedTab.mPosition : -1;
+    }
+
+    public int getNavigationItemCount() { return mNavigationMode == NAVIGATION_MODE_TABS ? mTabs.size() : 0; }
+    public int getTabCount() { return mTabs.size(); }
+    public Tab getSelectedTab() { return mSelectedTab; }
+    public Tab getTabAt(int index) { return index >= 0 && index < mTabs.size() ? mTabs.get(index) : null; }
 
     public void addOnMenuVisibilityListener(OnMenuVisibilityListener listener) { mMenuListeners.add(listener); }
     public void removeOnMenuVisibilityListener(OnMenuVisibilityListener listener) { mMenuListeners.remove(listener); }

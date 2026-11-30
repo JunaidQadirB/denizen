@@ -70,7 +70,7 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
         public void onChanged() {
             mItemCount = mAdapter == null ? 0 : mAdapter.getCount();
             if (mFirstPosition >= mItemCount) {
-                mFirstPosition = Math.max(0, mItemCount - 1);
+                mFirstPosition = rowStart(Math.max(0, mItemCount - 1));
                 mFirstTop = 0;
             }
             updateEmptyStatus();
@@ -209,25 +209,38 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
 
     // ---------------------------------------------------------------- scrolling
 
-    /** The height of one item (measured with the list's width). */
+    /** The height of the row that starts at position (in a list, one item measured with the list's width). */
     abstract int itemHeight(int position);
 
-    /** Space between items. */
+    /** Space between rows. */
     abstract int itemGap();
+
+    /** Items per row: 1 in a list, the column count in a grid. */
+    int rowSize() {
+        return 1;
+    }
+
+    /** The first position of the row holding position. */
+    final int rowStart(int position) {
+        int n = Math.max(1, rowSize());
+        return position - position % n;
+    }
 
     /** Scrolls the content by dy pixels (positive moves it up), clamped to the ends. */
     public void scrollListBy(int y) {
         if (mItemCount == 0 || y == 0) return;
         int gap = itemGap();
+        int step = Math.max(1, rowSize());
+        mFirstPosition = rowStart(mFirstPosition);
         mFirstTop -= y;
-        while (mFirstPosition < mItemCount - 1) {
+        while (mFirstPosition + step < mItemCount) {
             int h = itemHeight(mFirstPosition) + gap;
             if (mFirstTop + h > 0) break;
             mFirstTop += h;
-            mFirstPosition++;
+            mFirstPosition += step;
         }
         while (mFirstTop > 0 && mFirstPosition > 0) {
-            mFirstPosition--;
+            mFirstPosition = Math.max(0, mFirstPosition - step);
             mFirstTop -= itemHeight(mFirstPosition) + gap;
         }
         if (mFirstPosition == 0 && mFirstTop > 0) mFirstTop = 0;
@@ -244,15 +257,17 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
         int contentHeight = getHeight() - mPaddingTop - mPaddingBottom;
         if (contentHeight <= 0) return;
         int gap = itemGap();
+        int step = Math.max(1, rowSize());
+        mFirstPosition = rowStart(mFirstPosition);
         int bottom = mFirstTop;
-        for (int p = mFirstPosition; p < mItemCount && bottom < contentHeight; p++) {
-            bottom += itemHeight(p) + (p < mItemCount - 1 ? gap : 0);
+        for (int p = mFirstPosition; p < mItemCount && bottom < contentHeight; p += step) {
+            bottom += itemHeight(p) + (p + step < mItemCount ? gap : 0);
         }
         int shortfall = contentHeight - bottom;
         if (shortfall <= 0) return;
         mFirstTop += shortfall;
         while (mFirstTop > 0 && mFirstPosition > 0) {
-            mFirstPosition--;
+            mFirstPosition = Math.max(0, mFirstPosition - step);
             mFirstTop -= itemHeight(mFirstPosition) + gap;
         }
         if (mFirstPosition == 0 && mFirstTop > 0) mFirstTop = 0;
@@ -276,7 +291,7 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
     public void setSelectionFromTop(int position, int y) {
         mSelectedPosition = position;
         if (mAdapter == null || position < 0 || position >= mItemCount) return;
-        mFirstPosition = position;
+        mFirstPosition = rowStart(position);
         mFirstTop = y;
         clampToEnd();
         requestLayout();
@@ -286,6 +301,52 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
     @Override
     public void setSelection(int position) {
         setSelectionFromTop(position, 0);
+    }
+
+    /** The scroll position: the first visible item and its top. Public here, as on Android. */
+    @Override
+    public android.os.Parcelable onSaveInstanceState() {
+        SavedState ss = new SavedState(super.onSaveInstanceState());
+        ss.firstPosition = mFirstPosition;
+        ss.firstTop = mFirstTop;
+        return ss;
+    }
+
+    @Override
+    public void onRestoreInstanceState(android.os.Parcelable state) {
+        if (!(state instanceof SavedState)) {
+            super.onRestoreInstanceState(state);
+            return;
+        }
+        SavedState ss = (SavedState) state;
+        super.onRestoreInstanceState(ss.getSuperState());
+        setSelectionFromTop(ss.firstPosition, ss.firstTop);
+    }
+
+    static class SavedState extends BaseSavedState {
+        int firstPosition;
+        int firstTop;
+
+        SavedState(android.os.Parcelable superState) { super(superState); }
+
+        SavedState(android.os.Parcel in) {
+            super(in);
+            firstPosition = in.readInt();
+            firstTop = in.readInt();
+        }
+
+        @Override
+        public void writeToParcel(android.os.Parcel out, int flags) {
+            super.writeToParcel(out, flags);
+            out.writeInt(firstPosition);
+            out.writeInt(firstTop);
+        }
+
+        public static final android.os.Parcelable.Creator<SavedState> CREATOR =
+                new android.os.Parcelable.Creator<SavedState>() {
+                    @Override public SavedState createFromParcel(android.os.Parcel in) { return new SavedState(in); }
+                    @Override public SavedState[] newArray(int size) { return new SavedState[size]; }
+                };
     }
 
     @Override
@@ -320,7 +381,8 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
         }
     }
 
-    private int positionAt(float y) {
+    /** The position under a touch: in a list, the item whose row spans y (GridView also tests x). */
+    int positionAt(float x, float y) {
         for (int i = 0; i < getChildCount(); i++) {
             View c = getChildAt(i);
             if (y >= c.getTop() && y < c.getBottom()) return mFirstPosition + i;
@@ -336,7 +398,7 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
                 mDownY = ev.getY();
                 mLastY = mDownY;
                 mDragging = false;
-                mMotionPosition = positionAt(ev.getY());
+                mMotionPosition = positionAt(ev.getX(), ev.getY());
                 View child = childAt(mMotionPosition);
                 setHasPerformedLongPress(false);
                 if (child != null && mAdapter.isEnabled(mMotionPosition)) {
