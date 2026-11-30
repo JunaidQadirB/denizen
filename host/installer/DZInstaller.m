@@ -4,6 +4,7 @@
 
 @interface DZInstallerDelegate : NSObject <NSApplicationDelegate>
 @property(nonatomic) BOOL handledFile;
+@property(nonatomic, copy) NSString* errorText;  // what the failure alert's copy icon copies
 @end
 
 @implementation DZInstallerDelegate
@@ -55,7 +56,42 @@
   NSString* text = [message stringByReplacingOccurrencesOfString:@" To try it anyway, add --force." withString:@""];
   text = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
   a.informativeText = text.length ? text : @"Unknown error";
+  // A copy icon: the title and message, exactly as shown, to the clipboard. The alert stays
+  // open; the icon turns into a checkmark to say it worked.
+  // As the modal reads, top to bottom: its title (the app's name), the headline, the reason.
+  self.errorText = [NSString stringWithFormat:@"%@\n%@\n\n%@", a.window.title.length ? a.window.title : @"APK Installer",
+                                              a.messageText, a.informativeText];
+  NSButton* copy = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"doc.on.doc"
+                                                       accessibilityDescription:@"Copy error"]
+                                      target:self
+                                      action:@selector(copyError:)];
+  copy.bordered = NO;
+  copy.toolTip = @"Copy the error";
+  copy.frame = NSMakeRect(0, 0, 24, 24);
+  a.accessoryView = copy;
   [a runModal];
+}
+
+- (void)copyError:(NSButton*)sender {
+  [NSPasteboard.generalPasteboard clearContents];
+  [NSPasteboard.generalPasteboard setString:self.errorText forType:NSPasteboardTypeString];
+  sender.image = [NSImage imageWithSystemSymbolName:@"checkmark" accessibilityDescription:@"Copied"];
+  sender.toolTip = @"Copied";
+}
+
+/// App and Edit menus: without an Edit menu, ⌘C / ⌘A have nothing to trigger in the alerts.
+static void installMenus(void) {
+  NSMenu* bar = [NSMenu new];
+  NSMenuItem* appItem = [bar addItemWithTitle:@"" action:nil keyEquivalent:@""];
+  NSMenu* appMenu = [NSMenu new];
+  [appMenu addItemWithTitle:@"Quit APK Installer" action:@selector(terminate:) keyEquivalent:@"q"];
+  appItem.submenu = appMenu;
+  NSMenuItem* editItem = [bar addItemWithTitle:@"Edit" action:nil keyEquivalent:@""];
+  NSMenu* edit = [[NSMenu alloc] initWithTitle:@"Edit"];
+  [edit addItemWithTitle:@"Copy" action:@selector(copy:) keyEquivalent:@"c"];
+  [edit addItemWithTitle:@"Select All" action:@selector(selectAll:) keyEquivalent:@"a"];
+  editItem.submenu = edit;
+  NSApp.mainMenu = bar;
 }
 
 - (void)applicationDidFinishLaunching:(NSNotification*)n {
@@ -65,7 +101,7 @@
     NSAlert* a = [NSAlert new];
     a.messageText = @"APK Installer";
     a.informativeText = @"Double-click an .apk file, or drop one on this app, to install it as a Mac app.\n\n"
-                        @"Flutter apps run natively. Java/Kotlin apps aren't supported yet.";
+                        @"Flutter apps and classic Android-view apps run natively. Jetpack Compose apps aren't supported yet.";
     [a runModal];
     [NSApp terminate:nil];
   });
@@ -77,6 +113,7 @@ int main(int argc, const char* argv[]) {
     NSApplication* app = NSApplication.sharedApplication;
     DZInstallerDelegate* d = [DZInstallerDelegate new];
     app.delegate = d;
+    installMenus();
     [app run];
   }
   return 0;
