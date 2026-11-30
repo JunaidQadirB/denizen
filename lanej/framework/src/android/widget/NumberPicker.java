@@ -67,6 +67,9 @@ public class NumberPicker extends LinearLayout {
     private float mLastY;
     private boolean mDragging;
     private float mOffset;  // wheel offset in px, |mOffset| < one row while dragging, 0 at rest
+    // Android's picker has this field (its text box); apps reach it by reflection to style it or
+    // add filters. It is kept holding the current value's text; the wheel is what is drawn.
+    private EditText mInputText;
 
     public NumberPicker(Context context) {
         this(context, null);
@@ -95,6 +98,12 @@ public class NumberPicker extends LinearLayout {
         setFocusable(true);
         setClickable(true);
         setWillNotDraw(false);
+        mInputText = new EditText(context);
+        // Apps also find it as findViewById(android:id/numberpicker_input): a hidden child.
+        int inputId = android.content.res.Resources.getSystem().getIdentifier("numberpicker_input", "id", "android");
+        if (inputId != 0) mInputText.setId(inputId);
+        mInputText.setVisibility(GONE);
+        addView(mInputText);
     }
 
     // ---------------------------------------------------------------- values
@@ -212,6 +221,7 @@ public class NumberPicker extends LinearLayout {
         int old = mValue;
         if (old == value) return;
         mValue = value;
+        if (mInputText != null) mInputText.setText(String.valueOf(mValue));
         invalidate();
         if (notify && mOnValueChangeListener != null) mOnValueChangeListener.onValueChange(this, old, mValue);
     }
