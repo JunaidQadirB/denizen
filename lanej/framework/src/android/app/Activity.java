@@ -116,6 +116,23 @@ public class Activity extends ContextThemeWrapper
         return mActionBar;
     }
 
+    /**
+     * Makes a Toolbar in the layout the action bar: it shows the title and the options menu,
+     * and its navigation button sends android.R.id.home. As on Android, a theme that already
+     * gives the window an action bar is an error; null drops the Toolbar.
+     */
+    public void setActionBar(android.widget.Toolbar toolbar) {
+        getDecor();
+        if (mDecor != null && mDecor.actionBar() != null) {
+            throw new IllegalStateException("This Activity already has an action bar supplied by the window decor. "
+                    + "Do not request Window.FEATURE_ACTION_BAR and set android:windowActionBar to false in your "
+                    + "theme to use a Toolbar instead.");
+        }
+        if (mActionBar instanceof ToolbarActionBar) ((ToolbarActionBar) mActionBar).toolbar().setMenu(null);
+        mActionBar = toolbar == null ? null : new ToolbarActionBar(toolbar, mTitle, this);
+        invalidateOptionsMenu();
+    }
+
     public final boolean requestWindowFeature(int featureId) {
         if (featureId == Window.FEATURE_NO_TITLE) {
             if (mWindow.peekDecorView() != null) {
@@ -172,7 +189,14 @@ public class Activity extends ContextThemeWrapper
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode) {}
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, Configuration newConfig) {}
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {}
-    public void onBackPressed() { finish(); }
+    /** Back first collapses an expanded action view (a SearchView) in a Toolbar action bar, as on Android. */
+    public void onBackPressed() {
+        if (mActionBar instanceof ToolbarActionBar && ((ToolbarActionBar) mActionBar).toolbar().hasExpandedActionView()) {
+            ((ToolbarActionBar) mActionBar).toolbar().collapseActionView();
+            return;
+        }
+        finish();
+    }
     public Object onRetainNonConfigurationInstance() { return null; }
     public Object getLastNonConfigurationInstance() { return null; }
     public void reportFullyDrawn() {}
@@ -234,6 +258,7 @@ public class Activity extends ContextThemeWrapper
     public void setTitle(CharSequence title) {
         mTitle = title;
         if (mDecor != null) mDecor.setTitle(title);
+        if (mActionBar instanceof ToolbarActionBar) ((ToolbarActionBar) mActionBar).setWindowTitle(title);
         onTitleChanged(title, 0);
         if (mThread != null) mThread.titleChanged(this);
     }
@@ -244,6 +269,13 @@ public class Activity extends ContextThemeWrapper
 
     public final CharSequence getTitle() { return mTitle; }
     public void setTitleColor(int textColor) {}
+
+    /** Title-bar progress (FEATURE_PROGRESS, FEATURE_INDETERMINATE_PROGRESS): Material bars never show it. */
+    public final void setProgressBarVisibility(boolean visible) {}
+    public final void setProgressBarIndeterminateVisibility(boolean visible) {}
+    public final void setProgressBarIndeterminate(boolean indeterminate) {}
+    public final void setProgress(int progress) {}
+    public final void setSecondaryProgress(int secondaryProgress) {}
 
     public final void runOnUiThread(Runnable action) {
         if (Looper.getMainLooper().isCurrentThread()) {
@@ -381,6 +413,8 @@ public class Activity extends ContextThemeWrapper
             bar.setMenu(mOptionsMenu);
             // Items changed later (setVisible, setTitle, ...) show at once, as on Android.
             if (mOptionsMenu != null) mOptionsMenu.setOnChangedListener(() -> bar.setMenu(menu));
+        } else if (mActionBar instanceof ToolbarActionBar) {
+            ((ToolbarActionBar) mActionBar).toolbar().setMenu(mOptionsMenu);
         }
     }
 
@@ -391,6 +425,10 @@ public class Activity extends ContextThemeWrapper
         onPreparePanel(Window.FEATURE_OPTIONS_PANEL, null, mOptionsMenu);
         if (mDecor != null && mDecor.actionBar() != null && mDecor.actionBar().getVisibility() == View.VISIBLE) {
             mDecor.actionBar().showOverflow();
+            return;
+        }
+        if (mActionBar instanceof ToolbarActionBar && mActionBar.isShowing()) {
+            ((ToolbarActionBar) mActionBar).toolbar().showOverflowMenu();
             return;
         }
         View anchor = getWindow().peekDecorView();
@@ -405,6 +443,7 @@ public class Activity extends ContextThemeWrapper
     public void closeOptionsMenu() {
         if (mMenuPopup != null) mMenuPopup.dismiss();
         if (mDecor != null && mDecor.actionBar() != null) mDecor.actionBar().closeOverflow();
+        if (mActionBar instanceof ToolbarActionBar) ((ToolbarActionBar) mActionBar).toolbar().hideOverflowMenu();
     }
 
     /** The bar's Up arrow: an android.R.id.home item, as Android sends it. */
