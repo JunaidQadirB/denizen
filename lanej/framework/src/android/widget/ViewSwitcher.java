@@ -53,7 +53,7 @@ public class ViewSwitcher extends ViewAnimator {
         obtainView();
     }
 
-    /** Hides both children; the next switch shows its view without the in animation's first-time rule. */
+    /** Hides both children and treats the next switch as the first (animateFirstView applies again). */
     public void reset() {
         mFirstTime = true;
         View v = getChildAt(0);
