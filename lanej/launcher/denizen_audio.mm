@@ -345,4 +345,5 @@ void DzRegisterAudioNatives(JNIEnv* env, DzCheckJavaFn checkJava) {
     return;
   }
   env->DeleteLocalRef(c);
+  DzRegisterMediaNatives(env, checkJava);
 }
