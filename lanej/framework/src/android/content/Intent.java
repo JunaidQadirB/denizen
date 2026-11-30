@@ -53,6 +53,12 @@ public class Intent implements Cloneable, android.os.Parcelable {
         this.component = new ComponentName(packageContext, cls);
     }
 
+    public Intent(String action, Uri uri, Context packageContext, Class<?> cls) {
+        this.action = action;
+        this.data = uri;
+        this.component = new ComponentName(packageContext, cls);
+    }
+
     public Intent(Intent o) {
         action = o.action;
         data = o.data;

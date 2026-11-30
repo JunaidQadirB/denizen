@@ -18,6 +18,12 @@ public final class InputMethodManager {
     public void toggleSoftInput(int showFlags, int hideFlags) {}
     public boolean isActive(View view) { return view.isFocused(); }
     public boolean isActive() { return true; }
+
+    /** No soft keyboards are installed (keyboard apps' setup screens check this list). */
+    public java.util.List<InputMethodInfo> getEnabledInputMethodList() { return new java.util.ArrayList<>(); }
+    public java.util.List<InputMethodInfo> getInputMethodList() { return new java.util.ArrayList<>(); }
+    public void showInputMethodPicker() {}
+    public InputMethodSubtype getCurrentInputMethodSubtype() { return null; }
     public void restartInput(View view) {}
     // Editors report their selection and cursor position for the keyboard's candidate
     // window. The Mac's input methods read the focused view directly, so nothing to forward.

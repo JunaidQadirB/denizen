@@ -55,8 +55,32 @@ public class FragmentTransaction {
         return this;
     }
 
-    public FragmentTransaction detach(Fragment fragment) { return remove(fragment); }
-    public FragmentTransaction attach(Fragment fragment) { return this; }
+    /** Takes the fragment's view down, keeping its container and tag for attach. */
+    public FragmentTransaction detach(Fragment fragment) {
+        mOps.add(() -> {
+            if (mManager.mAdded.contains(fragment)) {
+                int container = fragment.mContainerId;
+                String tag = fragment.mTag;
+                mManager.remove(fragment);
+                fragment.mContainerId = container;
+                fragment.mTag = tag;
+                fragment.mDetached = true;
+            }
+        });
+        return this;
+    }
+
+    /** Brings a detached fragment back into its container. */
+    public FragmentTransaction attach(Fragment fragment) {
+        mOps.add(() -> {
+            if (fragment.mDetached && !mManager.mAdded.contains(fragment)) {
+                fragment.mDetached = false;
+                fragment.mRemoving = false;
+                mManager.add(fragment, fragment.mContainerId, fragment.mTag);
+            }
+        });
+        return this;
+    }
     public FragmentTransaction addToBackStack(String name) { return this; }
     public FragmentTransaction setTransition(int transit) { return this; }
     public FragmentTransaction setCustomAnimations(int enter, int exit) { return this; }

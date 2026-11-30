@@ -64,6 +64,12 @@ public class FragmentManager {
         f.moveToState(mState, null);
     }
 
+    /** A fragment inflated from a <fragment> tag, already created: it joins and follows the Activity. */
+    void addFromLayout(Fragment f) {
+        mAdded.add(f);
+        f.moveToState(Math.max(mState, Fragment.CREATED), null);
+    }
+
     void remove(Fragment f) {
         f.mRemoving = true;
         f.moveToState(Fragment.INITIALIZING, null);

@@ -251,6 +251,9 @@ final class ContextImpl extends Context {
             case INPUT_SERVICE: service = new android.hardware.input.InputManager(); break;
             case SENSOR_SERVICE: service = android.hardware.SensorManager.create(); break;
             case PRINT_SERVICE: service = new android.print.PrintManager(); break;
+            case BATTERY_SERVICE: service = new android.os.BatteryManager(); break;
+            case "camera": service = new android.hardware.camera2.CameraManager(); break;
+            case "nfc": service = new android.nfc.NfcManager(); break;
             default: return null;
         }
         simpleServices.put(name, service);

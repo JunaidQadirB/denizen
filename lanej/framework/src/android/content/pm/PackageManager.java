@@ -57,6 +57,15 @@ public abstract class PackageManager {
     public static final int SIGNATURE_UNKNOWN_PACKAGE = -4;
 
     /** Only this app is installed here: it matches itself; any other package is unknown. */
+    public int[] getPackageGids(String packageName) throws NameNotFoundException {
+        getApplicationInfo(packageName, 0);
+        return new int[0];
+    }
+
+    public int[] getPackageGids(String packageName, int flags) throws NameNotFoundException {
+        return getPackageGids(packageName);
+    }
+
     public int checkSignatures(String packageName1, String packageName2) {
         return packageName1 != null && packageName1.equals(packageName2) ? SIGNATURE_MATCH : SIGNATURE_UNKNOWN_PACKAGE;
     }

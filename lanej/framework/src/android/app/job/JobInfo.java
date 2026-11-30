@@ -92,6 +92,10 @@ public class JobInfo {
             return this;
         }
 
+        public Builder setEstimatedNetworkBytes(long downloadBytes, long uploadBytes) { return this; }
+        public Builder setMinimumNetworkChunkBytes(long chunkSizeBytes) { return this; }
+        public Builder setUserInitiated(boolean userInitiated) { return this; }
+
         public Builder setMinimumLatency(long minLatencyMillis) {
             mMinLatency = minLatencyMillis;
             return this;

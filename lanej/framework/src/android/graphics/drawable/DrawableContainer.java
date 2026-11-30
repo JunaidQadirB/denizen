@@ -17,6 +17,10 @@ public class DrawableContainer extends Drawable implements Drawable.Callback {
     /** The children, for code that walks them; subclasses report theirs through children(). */
     Drawable[] children() { return new Drawable[0]; }
 
+    /** Cross-fades are not drawn: a change shows at once. */
+    public void setEnterFadeDuration(int ms) {}
+    public void setExitFadeDuration(int ms) {}
+
     /** Shows child idx; true if that changed what is shown. Subclasses with a selection override. */
     public boolean selectDrawable(int idx) { return false; }
 

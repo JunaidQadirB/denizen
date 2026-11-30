@@ -74,6 +74,70 @@ final class DecorView extends LinearLayout {
         if (mActionBar != null) mActionBar.setTitle(title);
     }
 
+    private LinearLayout mTabStrip;
+
+    /**
+     * The action bar's navigation tabs, in a strip under it with the bar's background; the
+     * selected tab is underlined. Null tabs hide the strip.
+     */
+    void showTabs(java.util.List<? extends ActionBar.Tab> tabs, ActionBar.Tab selected,
+            java.util.function.Consumer<ActionBar.Tab> onSelect) {
+        if (mActionBar == null) return;
+        if (tabs == null || tabs.isEmpty()) {
+            if (mTabStrip != null) mTabStrip.setVisibility(GONE);
+            return;
+        }
+        Context c = mActionBar.getContext();
+        float dp = c.getResources().getDisplayMetrics().density;
+        if (mTabStrip == null) {
+            mTabStrip = new LinearLayout(c);
+            mTabStrip.setOrientation(HORIZONTAL);
+            addView(mTabStrip, indexOfChild(mActionBar) + 1,
+                    new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, Math.round(48 * dp)));
+        }
+        Drawable bg = mActionBar.getBackground();
+        mTabStrip.setBackground(bg != null && bg.getConstantState() != null ? bg.getConstantState().newDrawable() : bg);
+        mTabStrip.setVisibility(VISIBLE);
+        mTabStrip.removeAllViews();
+        final int color = mActionBar.glyphColor();
+        for (final ActionBar.Tab tab : tabs) {
+            View custom = ActionBar.tabCustomView(tab);
+            View cell;
+            if (custom != null) {
+                if (custom.getParent() instanceof ViewGroup) ((ViewGroup) custom.getParent()).removeView(custom);
+                cell = custom;
+            } else {
+                TextView text = new TextView(c);
+                text.setText(ActionBar.tabText(tab));
+                text.setAllCaps(true);
+                text.setTextSize(14);
+                text.setSingleLine(true);
+                text.setGravity(Gravity.CENTER);
+                text.setTextColor(tab == selected ? color : (color & 0x00FFFFFF) | 0xB3000000);
+                Drawable icon = ActionBar.tabIcon(tab);
+                if (icon != null) text.setCompoundDrawablesWithIntrinsicBounds(icon, null, null, null);
+                cell = text;
+            }
+            final boolean isSelected = tab == selected;
+            FrameLayout frame = new FrameLayout(c) {
+                private final Paint mLine = new Paint();
+                @Override
+                protected void dispatchDraw(Canvas canvas) {
+                    super.dispatchDraw(canvas);
+                    if (isSelected) {
+                        mLine.setColor(color);
+                        canvas.drawRect(0, getHeight() - 2 * dp, getWidth(), getHeight(), mLine);
+                    }
+                }
+            };
+            frame.setWillNotDraw(false);
+            frame.addView(cell, new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+            frame.setClickable(true);
+            frame.setOnClickListener(v -> onSelect.accept(tab));
+            mTabStrip.addView(frame, new LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f));
+        }
+    }
+
     /**
      * The bar itself: an Up arrow (with DISPLAY_HOME_AS_UP), the title, then the options
      * menu's action items and an overflow button for the rest, as Android's action bar lays

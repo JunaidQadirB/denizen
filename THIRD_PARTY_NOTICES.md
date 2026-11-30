@@ -16,6 +16,7 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | File in this repository | AOSP source path | Changed |
 |---|---|---|
 | `lanej/framework/src/android/content/OperationApplicationException.java` | `frameworks/base/core/java/android/content/OperationApplicationException.java` | no |
+| `lanej/framework/src/android/content/UriMatcher.java` | `frameworks/base/core/java/android/content/UriMatcher.java` | no |
 | `lanej/framework/src/android/database/AbstractCursor.java` | `frameworks/base/core/java/android/database/AbstractCursor.java` | no |
 | `lanej/framework/src/android/database/AbstractWindowedCursor.java` | `frameworks/base/core/java/android/database/AbstractWindowedCursor.java` | no |
 | `lanej/framework/src/android/database/CharArrayBuffer.java` | `frameworks/base/core/java/android/database/CharArrayBuffer.java` | no |
@@ -79,6 +80,7 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | `lanej/framework/src/android/util/ArraySet.java` | `frameworks/base/core/java/android/util/ArraySet.java` | no |
 | `lanej/framework/src/android/util/ContainerHelpers.java` | `frameworks/base/core/java/android/util/ContainerHelpers.java` | no |
 | `lanej/framework/src/android/util/EmptyArray.java` | `frameworks/base/core/java/android/util/EmptyArray.java` | no |
+| `lanej/framework/src/android/util/Rational.java` | `frameworks/base/core/java/android/util/Rational.java` | no |
 | `lanej/framework/src/android/util/MapCollections.java` | `frameworks/base/core/java/android/util/MapCollections.java` | no |
 | `lanej/framework/src/android/util/PrefixPrinter.java` | `frameworks/base/core/java/android/util/PrefixPrinter.java` | no |
 | `lanej/framework/src/android/util/Printer.java` | `frameworks/base/core/java/android/util/Printer.java` | no |

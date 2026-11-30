@@ -512,9 +512,21 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
     // ---------------------------------------------------------------- broadcasts
 
     /** Registers a receiver; the result is the sticky Intent for the filter, if any. */
+    /**
+     * Registers receiver (when not null) and returns the sticky broadcast the filter matches,
+     * as Android does: here only the battery's state is sticky.
+     */
     Intent registerReceiver(Context context, BroadcastReceiver receiver, IntentFilter filter) {
         if (receiver != null) mReceivers.put(receiver, new Object[] {context, filter});
-        return null;
+        Intent sticky = filter != null && filter.hasAction(Intent.ACTION_BATTERY_CHANGED)
+                ? android.os.BatteryManager.stickyIntent() : null;
+        if (sticky != null && receiver != null) {
+            final Intent delivered = sticky;
+            mHandler.post(() -> {
+                if (mReceivers.containsKey(receiver)) receiver.onReceive(context, delivered);
+            });
+        }
+        return sticky;
     }
 
     void unregisterReceiver(BroadcastReceiver receiver) {

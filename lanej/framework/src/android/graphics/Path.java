@@ -374,6 +374,16 @@ public class Path {
         startY += dy;
     }
 
+    /** This path moved by (dx, dy) into dst (or into this path when dst is null). */
+    public void offset(float dx, float dy, Path dst) {
+        if (dst == null || dst == this) {
+            offset(dx, dy);
+            return;
+        }
+        dst.set(this);
+        dst.offset(dx, dy);
+    }
+
     public void transform(Matrix matrix) {
         matrix.mapPoints(points, 0, points, 0, pointCount / 2);
     }

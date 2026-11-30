@@ -1519,6 +1519,12 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public void setVerticalScrollBarEnabled(boolean enabled) {}
     public void setHorizontalScrollBarEnabled(boolean enabled) {}
     public void setScrollBarStyle(int style) {}
+    private boolean mScrollbarFading = true;
+    public void setScrollbarFadingEnabled(boolean fadeScrollbars) { mScrollbarFading = fadeScrollbars; }
+    public boolean isScrollbarFadingEnabled() { return mScrollbarFading; }
+    public void setScrollBarDefaultDelayBeforeFade(int scrollBarDefaultDelayBeforeFade) {}
+    public void setScrollBarFadeDuration(int scrollBarFadeDuration) {}
+    public void setScrollBarSize(int scrollBarSize) {}
     public void setVerticalFadingEdgeEnabled(boolean enabled) {}
     public void setHorizontalFadingEdgeEnabled(boolean enabled) {}
     public void setFadingEdgeLength(int length) {}
@@ -1889,7 +1895,10 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public void drawableHotspotChanged(float x, float y) { if (mBackground != null) mBackground.setHotspot(x, y); }
     public boolean performHapticFeedback(int feedbackConstant, int flags) { return false; }
     public void cancelDragAndDrop() {}
-    public WindowInsetsController getWindowInsetsController() { return null; }
+    public WindowInsetsController getWindowInsetsController() {
+        android.app.Activity a = isAttachedToWindow() ? findActivity(getContext()) : null;
+        return a != null ? a.getWindow().getInsetsController() : null;
+    }
 
     public WindowInsets computeSystemWindowInsets(WindowInsets in, Rect outLocalInsets) {
         outLocalInsets.set(0, 0, 0, 0);
