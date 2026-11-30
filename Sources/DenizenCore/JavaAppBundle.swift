@@ -73,6 +73,7 @@ public enum JavaAppBundle {
             "LSMinimumSystemVersion": "15.0",
             "NSHighResolutionCapable": true,
             "DenizenSourcePackage": id.package,
+            "NSHumanReadableCopyright": MacAppBundle.credit,
             "DenizenLane": "J",
         ]
         let icns = resources.appendingPathComponent("AppIcon.icns")
@@ -93,6 +94,7 @@ public enum JavaAppBundle {
         let png = FileManager.default.temporaryDirectory.appendingPathComponent("denizen-icon-\(UUID().uuidString).png")
         defer { try? FileManager.default.removeItem(at: png) }
         guard renderIconPNG(launcher: launcher, apk: apk, appsDir: appsDir, to: png) else { return false }
+        IconBadge.apply(toPNG: png)
         _ = try? Zip.run("/usr/bin/sips", ["-s", "format", "icns", png.path, "--out", icns.path])
         return FileManager.default.fileExists(atPath: icns.path)
     }

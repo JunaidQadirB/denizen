@@ -78,6 +78,7 @@ public struct MacAppBundle {
             "LSMinimumSystemVersion": "15.0",
             "NSHighResolutionCapable": true,
             "DenizenSourcePackage": id.package,
+            "NSHumanReadableCopyright": MacAppBundle.credit,  // the About panel's last line
             "NSCameraUsageDescription": "\(id.label) wants to use the camera.",
             "NSMicrophoneUsageDescription": "\(id.label) wants to use the microphone.",
             "NSLocationUsageDescription": "\(id.label) wants to know your location.",
@@ -118,6 +119,9 @@ public struct MacAppBundle {
         return final
     }
 
+    /// Says where an installed app comes from, so it isn't taken for a native Mac app.
+    public static let credit = "Android app · runs on Denizen"
+
     /// ~/Applications, or DENIZEN_APPLICATIONS_DIR (tests install elsewhere).
     public static func defaultApplications() -> URL {
         if let dir = ProcessInfo.processInfo.environment["DENIZEN_APPLICATIONS_DIR"], !dir.isEmpty {
@@ -137,6 +141,7 @@ public struct MacAppBundle {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("denizen-icon-\(UUID().uuidString).png")
         defer { try? FileManager.default.removeItem(at: tmp) }
         guard try writeIconPNG(apk: apk, to: tmp) else { return false }
+        IconBadge.apply(toPNG: tmp)
         try Zip.run("/usr/bin/sips", ["-s", "format", "icns", tmp.path, "--out", icns.path])
         return FileManager.default.fileExists(atPath: icns.path)
     }
