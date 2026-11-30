@@ -1887,6 +1887,8 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 
     public CharSequence getAccessibilityPaneTitle() { return null; }
     public boolean isAccessibilityHeading() { return false; }
+    /** No accessibility service moves focus here. */
+    public boolean isAccessibilityFocused() { return false; }
     public boolean isScreenReaderFocusable() { return false; }
     public ViewParent getParentForAccessibility() { return getParent(); }
     /** A stable id per view (an autofill session would know views by it; none runs here). */

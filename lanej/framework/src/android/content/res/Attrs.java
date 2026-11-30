@@ -323,6 +323,9 @@ public final class Attrs {
     public static final int actionBarSize = 0x010102eb;
     public static final int spinnerMode = 0x010102f1;
     public static final int titleTextStyle = 0x010102f8;
+    public static final int iconifiedByDefault = 0x010102fa;
+    public static final int actionLayout = 0x010102fb;
+    public static final int actionViewClass = 0x010102fc;
     public static final int state_activated = 0x010102fe;
     public static final int popupMenuStyle = 0x01010300;
     public static final int breadCrumbTitle = 0x01010303;
@@ -346,6 +349,7 @@ public final class Attrs {
     public static final int calendarViewShown = 0x0101034c;
     public static final int windowMinWidthMajor = 0x01010356;
     public static final int windowMinWidthMinor = 0x01010357;
+    public static final int queryHint = 0x01010358;
     public static final int windowCloseOnTouchOutside = 0x0101035b;
     public static final int datePickerStyle = 0x0101035c;
     public static final int switchTextOn = 0x0101036b;
@@ -433,6 +437,7 @@ public final class Attrs {
     public static final int buttonTint = 0x0101046f;
     public static final int thumbTint = 0x01010471;
     public static final int thumbTintMode = 0x01010472;
+    public static final int searchViewStyle = 0x01010480;
     public static final int popupElevation = 0x0101048c;
     public static final int timePickerStyle = 0x0101049d;
     public static final int timePickerDialogTheme = 0x0101049e;

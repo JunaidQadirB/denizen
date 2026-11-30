@@ -89,6 +89,7 @@ toolbarStyle navigationIcon navigationContentDescription logo logoDescription su
 subtitleTextAppearance titleTextColor subtitleTextColor contentInsetStart contentInsetEnd contentInsetLeft
 contentInsetRight contentInsetStartWithNavigation contentInsetEndWithActions titleMargin titleMarginStart
 titleMarginEnd titleMarginTop titleMarginBottom popupTheme homeAsUpIndicator
+actionViewClass actionLayout searchViewStyle queryHint iconifiedByDefault
 """.split()
 
 STYLES = """
