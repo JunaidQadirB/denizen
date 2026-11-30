@@ -511,25 +511,25 @@ public class TextView extends View {
     /** Space a subclass draws at the start, before the text (CompoundButton's button). */
     int extraLeftPadding() { return 0; }
 
-    private int cpl() { return mPaddingLeft + extraLeftPadding() + (mCompound[0] != null ? mCompound[0].getBounds().width() + mDrawablePadding : 0); }
+    private int cplBase() { return mPaddingLeft + extraLeftPadding() + (mCompound[0] != null ? mCompound[0].getBounds().width() + mDrawablePadding : 0); }
     /** Space a subclass draws at the end, after the text (CheckedTextView's check mark). */
     int extraRightPadding() { return 0; }
 
-    private int cpr() { return mPaddingRight + extraRightPadding() + (mCompound[2] != null ? mCompound[2].getBounds().width() + mDrawablePadding : 0); }
-    private int cpt() { return mPaddingTop + (mCompound[1] != null ? mCompound[1].getBounds().height() + mDrawablePadding : 0); }
-    private int cpb() { return mPaddingBottom + (mCompound[3] != null ? mCompound[3].getBounds().height() + mDrawablePadding : 0); }
-    public int getCompoundPaddingLeft() { return cpl(); }
-    public int getCompoundPaddingRight() { return cpr(); }
-    public int getCompoundPaddingTop() { return cpt(); }
-    public int getCompoundPaddingBottom() { return cpb(); }
-    public int getCompoundPaddingStart() { return cpl(); }
-    public int getCompoundPaddingEnd() { return cpr(); }
-    public int getTotalPaddingLeft() { return cpl(); }
-    public int getTotalPaddingRight() { return cpr(); }
-    public int getTotalPaddingTop() { return cpt() + (mLines.isEmpty() ? 0 : textTop()); }
-    public int getTotalPaddingBottom() { return cpb(); }
-    public int getTotalPaddingStart() { return cpl(); }
-    public int getTotalPaddingEnd() { return cpr(); }
+    private int cprBase() { return mPaddingRight + extraRightPadding() + (mCompound[2] != null ? mCompound[2].getBounds().width() + mDrawablePadding : 0); }
+    private int cptBase() { return mPaddingTop + (mCompound[1] != null ? mCompound[1].getBounds().height() + mDrawablePadding : 0); }
+    private int cpbBase() { return mPaddingBottom + (mCompound[3] != null ? mCompound[3].getBounds().height() + mDrawablePadding : 0); }
+    public int getCompoundPaddingLeft() { return cplBase(); }
+    public int getCompoundPaddingRight() { return cprBase(); }
+    public int getCompoundPaddingTop() { return cptBase(); }
+    public int getCompoundPaddingBottom() { return cpbBase(); }
+    public int getCompoundPaddingStart() { return getCompoundPaddingLeft(); }
+    public int getCompoundPaddingEnd() { return getCompoundPaddingRight(); }
+    public int getTotalPaddingLeft() { return getCompoundPaddingLeft(); }
+    public int getTotalPaddingRight() { return getCompoundPaddingRight(); }
+    public int getTotalPaddingTop() { return getCompoundPaddingTop() + (mLines.isEmpty() ? 0 : textTop()); }
+    public int getTotalPaddingBottom() { return getCompoundPaddingBottom(); }
+    public int getTotalPaddingStart() { return getCompoundPaddingLeft(); }
+    public int getTotalPaddingEnd() { return getCompoundPaddingRight(); }
     public int getCompoundDrawablePadding() { return mDrawablePadding; }
     public void setCompoundDrawablePadding(int pad) { mDrawablePadding = pad; textChanged(); }
 
@@ -839,8 +839,8 @@ public class TextView extends View {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int hPad = cpl() + cpr();
-        int vPad = cpt() + cpb();
+        int hPad = getCompoundPaddingLeft() + getCompoundPaddingRight();
+        int vPad = getCompoundPaddingTop() + getCompoundPaddingBottom();
         int widthMode = MeasureSpec.getMode(widthMeasureSpec);
         int widthSize = MeasureSpec.getSize(widthMeasureSpec);
         int maxTextWidth = widthMode == MeasureSpec.UNSPECIFIED ? 0 : Math.max(1, widthSize - hPad);
@@ -864,20 +864,20 @@ public class TextView extends View {
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        if (w - cpl() - cpr() != mLayoutWidth) {
-            breakLines(mSingleLine ? 0 : Math.max(1, w - cpl() - cpr()));
-            mLayoutWidth = w - cpl() - cpr();
+        if (w - getCompoundPaddingLeft() - getCompoundPaddingRight() != mLayoutWidth) {
+            breakLines(mSingleLine ? 0 : Math.max(1, w - getCompoundPaddingLeft() - getCompoundPaddingRight()));
+            mLayoutWidth = w - getCompoundPaddingLeft() - getCompoundPaddingRight();
         }
     }
 
     @Override
     public int getBaseline() {
         Paint.FontMetrics fm = mPaint.getFontMetrics();
-        return cpt() + textTop() + Math.round(-fm.ascent);
+        return getCompoundPaddingTop() + textTop() + Math.round(-fm.ascent);
     }
 
     private int textTop() {
-        int space = getHeight() - cpt() - cpb();
+        int space = getHeight() - getCompoundPaddingTop() - getCompoundPaddingBottom();
         int block = (int) Math.ceil(lineHeight() * Math.max(1, mLines.size()));
         return Gravity.offsetY(mGravity, space, block);
     }
@@ -891,25 +891,25 @@ public class TextView extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         if (mLayoutWidth < 0) {
-            breakLines(mSingleLine ? 0 : Math.max(1, getWidth() - cpl() - cpr()));
+            breakLines(mSingleLine ? 0 : Math.max(1, getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight()));
         }
         drawCompound(canvas);
         boolean showHint = mText.length() == 0 && mHint != null;
         mPaint.setColor(showHint ? mCurHintTextColor : mCurTextColor);
         Paint.FontMetrics fm = mPaint.getFontMetrics();
         float lh = lineHeight();
-        int space = getWidth() - cpl() - cpr();
-        float baseline = cpt() + textTop() - fm.ascent;
+        int space = getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight();
+        float baseline = getCompoundPaddingTop() + textTop() - fm.ascent;
         boolean clip = mEditable && mSingleLine;
         if (clip) {
             canvas.save();
-            canvas.clipRect(cpl(), 0, getWidth() - cpr(), getHeight());
+            canvas.clipRect(getCompoundPaddingLeft(), 0, getWidth() - getCompoundPaddingRight(), getHeight());
             keepCursorVisible(space);
         }
         for (int[] line : mLines) {
             String text = mDisplay.substring(line[0], line[1]);
             float w = mPaint.measureText(text);
-            float x = cpl() + (clip ? -mScrollTextX : Gravity.offsetX(mGravity, space, (int) Math.ceil(w)));
+            float x = getCompoundPaddingLeft() + (clip ? -mScrollTextX : Gravity.offsetX(mGravity, space, (int) Math.ceil(w)));
             canvas.drawText(text, x, baseline, mPaint);
             baseline += lh;
         }
@@ -958,8 +958,8 @@ public class TextView extends View {
         } else if (!clip) {
             lineLeft = Gravity.offsetX(mGravity, space, 0);
         }
-        float x = cpl() + lineLeft + cursorX() - (clip ? mScrollTextX : 0);
-        float top = cpt() + textTop() + lh * lineIndex;
+        float x = getCompoundPaddingLeft() + lineLeft + cursorX() - (clip ? mScrollTextX : 0);
+        float top = getCompoundPaddingTop() + textTop() + lh * lineIndex;
         Paint p = new Paint();
         p.setColor(mCursorColor != 0 ? mCursorColor : mCurTextColor);
         canvas.drawRect(x, top, x + cursorWidth(), top + (fm.descent - fm.ascent), p);
@@ -989,11 +989,11 @@ public class TextView extends View {
 
     private int offsetForPosition(float x, float y) {
         if (mText.length() == 0 || mLines.isEmpty()) return 0;
-        int line = (int) ((y - cpt() - textTop()) / lineHeight());
+        int line = (int) ((y - getCompoundPaddingTop() - textTop()) / lineHeight());
         line = Math.max(0, Math.min(mLines.size() - 1, line));
         int[] l = mLines.get(line);
-        int space = getWidth() - cpl() - cpr();
-        float left = cpl() + (mEditable && mSingleLine ? -mScrollTextX
+        int space = getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight();
+        float left = getCompoundPaddingLeft() + (mEditable && mSingleLine ? -mScrollTextX
                 : Gravity.offsetX(mGravity, space, (int) Math.ceil(width(l[0], l[1]))));
         float tx = x - left;
         int best = l[0];

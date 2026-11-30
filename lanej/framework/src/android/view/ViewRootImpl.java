@@ -472,6 +472,56 @@ public final class ViewRootImpl implements ViewParent {
         canvas.restore();
     }
 
+    /** Script step "tree": the view hierarchy on stderr, for diagnosing layout and drawing. */
+    private void dumpTree() {
+        StringBuilder sb = new StringBuilder("denizen-art: view tree\n");
+        if (mView != null) dumpView(sb, mView, 0);
+        System.err.print(sb);
+        System.err.flush();
+    }
+
+    private static void dumpView(StringBuilder sb, View v, int depth) {
+        for (int i = 0; i < depth; i++) sb.append("  ");
+        int[] at = new int[2];
+        v.getLocationInWindow(at);
+        sb.append(v.getClass().getName());
+        if (v.getId() != View.NO_ID) {
+            try {
+                sb.append(" #").append(v.getResources().getResourceEntryName(v.getId()));
+            } catch (RuntimeException e) {
+                sb.append(" #0x").append(Integer.toHexString(v.getId()));
+            }
+        }
+        sb.append(' ').append(at[0]).append(',').append(at[1]).append(' ')
+                .append(v.getWidth()).append('x').append(v.getHeight());
+        if (v.getVisibility() != View.VISIBLE) sb.append(v.getVisibility() == View.GONE ? " GONE" : " INVISIBLE");
+        if (v.getAlpha() < 1f) sb.append(" alpha=").append(v.getAlpha());
+        if (v instanceof android.widget.TextView) {
+            CharSequence t = ((android.widget.TextView) v).getText();
+            if (t != null && t.length() > 0) {
+                String s = t.toString().replace('\n', ' ');
+                sb.append(" \"").append(s.length() > 40 ? s.substring(0, 40) + "…" : s).append('"');
+            }
+        }
+        android.graphics.drawable.Drawable bg = v.getBackground();
+        if (bg != null) sb.append(" bg=").append(drawableInfo(bg));
+        if (v instanceof android.widget.ImageView) {
+            android.graphics.drawable.Drawable d = ((android.widget.ImageView) v).getDrawable();
+            if (d != null) sb.append(" src=").append(drawableInfo(d));
+        }
+        sb.append('\n');
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) dumpView(sb, g.getChildAt(i), depth + 1);
+        }
+    }
+
+    private static String drawableInfo(android.graphics.drawable.Drawable d) {
+        android.graphics.Rect b = d.getBounds();
+        return d.getClass().getSimpleName() + "(" + d.getIntrinsicWidth() + "x" + d.getIntrinsicHeight()
+                + " @" + b.left + "," + b.top + "," + b.right + "," + b.bottom + ")";
+    }
+
     /** onMouse's action for a right-click (secondary button down and up). */
     private static final int ACTION_SECONDARY_CLICK = 100;
 

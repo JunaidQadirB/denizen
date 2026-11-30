@@ -745,8 +745,13 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     protected void dispatchDraw(Canvas canvas) {}
 
     @Override
+    /**
+     * The whole view, damaged directly: not through invalidate(), which views such as
+     * Material's progress indicator override to invalidate their drawable again (Android
+     * goes through invalidate(Rect) here for the same reason).
+     */
     public void invalidateDrawable(Drawable who) {
-        invalidate();
+        damage(0, 0, mRight - mLeft, mBottom - mTop);
     }
 
     @Override

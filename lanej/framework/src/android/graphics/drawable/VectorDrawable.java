@@ -153,6 +153,7 @@ public class VectorDrawable extends Drawable {
 
     @Override
     public void setTintList(ColorStateList tint) {
+        if (sameTint(mTint, tint)) return;
         mTint = tint;
         updateTint(getState());
         invalidateSelf();

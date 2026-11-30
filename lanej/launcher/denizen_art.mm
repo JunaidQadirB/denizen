@@ -26,6 +26,7 @@
 //       fling:<x0>,<y0>,<x1>,<y1>,<ms> (a drag spread over ms, so it has a velocity)
 //       scroll:<x>,<y>,<dy>  type:<text>  key:<back|enter|tab|del|esc|left|right|menu>  quit
 //       snap:<file.png> (the content view's pixels)  wsnap:<file.png> (the window, as composited)
+//       tree (the view hierarchy on stderr: class, id, bounds in px, visibility, text, drawables)
 //     Coordinates are points (dp) in the content view, from the top-left. The
 //     events go through NSWindow sendEvent:, the same path as real input.
 //   DENIZEN_FRAMEWORK_RES=<apk>   framework resources (default <root>/lib/java/res/denizen-framework-res.apk)
@@ -1997,6 +1998,13 @@ bool IgnoresRealKeys() {
     [self windowSnapshotTo:arg.UTF8String];
   } else if ([verb isEqualToString:@"snap"]) {
     [self snapshotTo:arg.UTF8String];
+  } else if ([verb isEqualToString:@"tree"]) {
+    // The view hierarchy, one view per line, on stderr (ViewRootImpl.dumpTree).
+    jclass rootClass = gEnv->GetObjectClass(self.root);
+    jmethodID dump = gEnv->GetMethodID(rootClass, "dumpTree", "()V");
+    if (dump != nullptr) gEnv->CallVoidMethod(self.root, dump);
+    CheckJava(gEnv, "ViewRootImpl.dumpTree");
+    gEnv->DeleteLocalRef(rootClass);
   } else if ([verb isEqualToString:@"quit"]) {
     [self.window performClose:nil];
     return;

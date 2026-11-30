@@ -69,6 +69,7 @@ public class BitmapDrawable extends Drawable {
 
     @Override
     public void setTintList(ColorStateList tint) {
+        if (sameTint(this.tint, tint)) return;
         this.tint = tint;
         updateTint(getState());
         invalidateSelf();

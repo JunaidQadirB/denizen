@@ -138,6 +138,17 @@ public class TypedArray {
         if (t >= TypedValue.TYPE_FIRST_INT && t <= TypedValue.TYPE_LAST_INT) {
             return raw(index, STYLE_DATA) != 0;
         }
+        if (t == TypedValue.TYPE_STRING) {
+            // As AOSP's XmlUtils.convertValueToBoolean: "true", "TRUE", "True" or a nonzero number.
+            String s = getString(index);
+            if (s == null) return defValue;
+            if (s.equals("1") || s.equals("true") || s.equals("TRUE") || s.equals("True")) return true;
+            try {
+                return parseXmlInt(s) != 0;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
         return defValue;
     }
 
@@ -146,7 +157,27 @@ public class TypedArray {
         if (t >= TypedValue.TYPE_FIRST_INT && t <= TypedValue.TYPE_LAST_INT) {
             return raw(index, STYLE_DATA);
         }
+        if (t == TypedValue.TYPE_STRING) {
+            String s = getString(index);
+            try {
+                return s == null ? defValue : parseXmlInt(s);
+            } catch (NumberFormatException e) {
+                return defValue;
+            }
+        }
         return defValue;
+    }
+
+    /** AOSP's XmlUtils.convertValueToInt: decimal, 0x/# hex, leading 0 octal, an optional minus. */
+    private static int parseXmlInt(String s) {
+        s = s.trim();
+        int sign = 1, i = 0;
+        if (s.startsWith("-")) { sign = -1; i = 1; }
+        int base = 10;
+        if (s.startsWith("0x", i) || s.startsWith("0X", i)) { i += 2; base = 16; }
+        else if (s.startsWith("#", i)) { i += 1; base = 16; }
+        else if (s.startsWith("0", i) && s.length() > i + 1) { i += 1; base = 8; }
+        return (int) (Long.parseLong(s.substring(i), base) * sign);
     }
 
     public int getInteger(int index, int defValue) {
@@ -160,6 +191,14 @@ public class TypedArray {
         }
         if (t >= TypedValue.TYPE_FIRST_INT && t <= TypedValue.TYPE_LAST_INT) {
             return raw(index, STYLE_DATA);
+        }
+        if (t == TypedValue.TYPE_STRING) {
+            String s = getString(index);
+            try {
+                return s == null ? defValue : Float.parseFloat(s);
+            } catch (NumberFormatException e) {
+                return defValue;
+            }
         }
         return defValue;
     }

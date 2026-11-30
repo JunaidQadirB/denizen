@@ -110,6 +110,16 @@ public abstract class Drawable {
 
     public void setTint(int tint) { setTintList(ColorStateList.valueOf(tint)); }
 
+    /**
+     * @hide Whether two tints draw the same: setting an unchanged tint must not invalidate,
+     * or a view that re-tints in invalidate() (Material's switch) recurses without end.
+     */
+    static boolean sameTint(ColorStateList a, ColorStateList b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        return !a.isStateful() && !b.isStateful() && a.getDefaultColor() == b.getDefaultColor();
+    }
+
     private android.graphics.ColorFilter mColorFilter;
     private int mChangingConfigurations;
 

@@ -143,6 +143,7 @@ public class GradientDrawable extends Drawable {
 
     @Override
     public void setTintList(ColorStateList tint) {
+        if (sameTint(this.tint, tint)) return;
         this.tint = tint;
         invalidateSelf();
     }
