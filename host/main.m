@@ -543,7 +543,7 @@ static bool presentDrawable(void* user_data, const FlutterMetalTexture* texture)
     if (gTestScript.length) dispatch_async(dispatch_get_main_queue(), ^{ runTestInput(); });
     if (gHost.quitAfterFirstFrame) {
       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        exit(0);
+        DZExitNow(0);
       });
     }
   }

@@ -2,8 +2,17 @@
 // an APK expects, answered natively on macOS with the Android wire format.
 #import <AppKit/AppKit.h>
 #import <FlutterEmbedder/FlutterEmbedder.h>
+#include <unistd.h>
 
 NS_ASSUME_NONNULL_BEGIN
+
+/// Ends a scripted run (--quit-after-first-frame, a finished integration test) at once.
+/// exit() would run C++ static destructors while the engine's raster thread may still be
+/// drawing, and that thread then aborts on a destroyed mutex (PersistentCache).
+static inline void DZExitNow(int code) {
+  fflush(NULL);
+  _exit(code);
+}
 
 @class DZTextInput;
 

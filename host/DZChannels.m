@@ -4,6 +4,7 @@
 #import "DZCameraX.h"
 #import "DZVideo.h"
 #import "DZLocalAuth.h"
+#import "DZWakelock.h"
 #import <Metal/Metal.h>
 #import "DZPlugin.h"
 #import "DZCamera.h"
@@ -19,6 +20,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   NSMutableSet<NSString*>* _warned;
   DZCameraX* _cameraX;
   DZLocalAuth* _localAuth;
+  DZWakelock* _wakelock;
   DZVideo* _video;
   NSMutableDictionary<NSString*, id<DZMethodPlugin>>* _plugins;
 }
@@ -101,7 +103,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
               failed.count ? ": " : "", [failed componentsJoinedByString:@", "].UTF8String);
       int code = failed.count ? 1 : 0;
       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        exit(code);
+        DZExitNow(code);
       });
     }
     return;
@@ -339,6 +341,10 @@ static NSData* pigeonOK(id value) { return [DZStandardCodec encode:@[ value ?: [
   if ([api isEqualToString:@"path_provider_android.PathProviderApi"]) return [self pathProvider:method];
   if ([api isEqualToString:@"shared_preferences_android.SharedPreferencesApi"]) return [self prefs:method args:args];
   if ([api isEqualToString:@"url_launcher_android.UrlLauncherApi"]) return [self urlLauncher:method args:args];
+  if ([api isEqualToString:@"wakelock_plus_platform_interface.WakelockPlusApi"]) {
+    if (!_wakelock) _wakelock = [DZWakelock new];
+    return [_wakelock handle:method args:args];
+  }
   [self warnOnce:channel];
   return nil;
 }
