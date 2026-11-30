@@ -381,13 +381,16 @@ index 993b1f7a..2f2b5614 100644
      initConstant(env, c, "UNIX_PATH_MAX", sizeof(sockaddr_un::sun_path));
      initConstant(env, c, "WCONTINUED", WCONTINUED);
 diff --git a/libcore/luni/src/main/native/libcore_io_Linux.cpp b/libcore/luni/src/main/native/libcore_io_Linux.cpp
-index 4e1937fa..26d76ce9 100644
+index 4e1937fa..25b1ea2f 100644
 --- a/libcore/luni/src/main/native/libcore_io_Linux.cpp
 +++ b/libcore/luni/src/main/native/libcore_io_Linux.cpp
-@@ -20,19 +20,21 @@
+@@ -20,19 +20,24 @@
  #include <errno.h>
  #include <fcntl.h>
  #include <ifaddrs.h>
++#if defined(__APPLE__)
++#include <net/if_dl.h>
++#endif
 +#if defined(__linux__)
  #include <linux/rtnetlink.h>
 +#include <netpacket/packet.h>
@@ -409,7 +412,7 @@ index 4e1937fa..26d76ce9 100644
  #include <sys/resource.h>
  #include <sys/socket.h>
  #include <sys/stat.h>
-@@ -1456,7 +1458,7 @@ static jobject Linux_getsockoptUcred(JNIEnv* env, jobject, jobject javaFd, jint
+@@ -1456,7 +1461,7 @@ static jobject Linux_getsockoptUcred(JNIEnv* env, jobject, jobject javaFd, jint
  }
  
  static jint Linux_gettid(JNIEnv* env __unused, jobject) {
@@ -418,6 +421,62 @@ index 4e1937fa..26d76ce9 100644
    return TEMP_FAILURE_RETRY(gettid());
  #else
    return syscall(__NR_gettid);
+@@ -1545,7 +1550,8 @@ static jobjectArray Linux_getifaddrs(JNIEnv* env, jobject) {
+         sockaddr_storage* broadAddr =
+             reinterpret_cast<sockaddr_storage*>(ifa->ifa_broadaddr);
+ 
+-        jobject addr, netmask, broad;
++        // Null unless a case below sets them (macOS lists families no case handles).
++        jobject addr = NULL, netmask = NULL, broad = NULL;
+         jbyteArray hwaddr = NULL;
+         if (interfaceAddr != NULL) {
+             switch (interfaceAddr->ss_family) {
+@@ -1556,9 +1562,23 @@ static jobjectArray Linux_getifaddrs(JNIEnv* env, jobject) {
+                 if ((addr = sockaddrToInetAddress(env, *interfaceAddr, NULL)) == NULL) {
+                     return NULL;
+                 }
++#if defined(__APPLE__)
++                // macOS can give no netmask, or one whose family is unset (only sa_len and
++                // the mask bytes): read it as the interface's family.
++                if (netmaskAddr != NULL) {
++                    sockaddr_storage mask = {};
++                    size_t len = netmaskAddr->ss_len ? netmaskAddr->ss_len : sizeof(mask);
++                    memcpy(&mask, netmaskAddr, len < sizeof(mask) ? len : sizeof(mask));
++                    mask.ss_family = interfaceAddr->ss_family;
++                    if ((netmask = sockaddrToInetAddress(env, mask, NULL)) == NULL) {
++                        return NULL;
++                    }
++                }
++#else
+                 if ((netmask = sockaddrToInetAddress(env, *netmaskAddr, NULL)) == NULL) {
+                     return NULL;
+                 }
++#endif
+                 if (broadAddr != NULL && (ifa->ifa_flags & IFF_BROADCAST)) {
+                     if ((broad = sockaddrToInetAddress(env, *broadAddr, NULL)) == NULL) {
+                         return NULL;
+@@ -1567,6 +1587,21 @@ static jobjectArray Linux_getifaddrs(JNIEnv* env, jobject) {
+                     broad = NULL;
+                 }
+                 break;
++#if defined(__APPLE__)
++            case AF_LINK: {
++                // macOS's link-layer entry: the interface's hardware (MAC) address.
++                const sockaddr_dl* sdl = reinterpret_cast<const sockaddr_dl*>(ifa->ifa_addr);
++                if (sdl->sdl_alen > 0) {
++                    hwaddr = env->NewByteArray(sdl->sdl_alen);
++                    if (hwaddr == NULL) {
++                        return NULL;
++                    }
++                    env->SetByteArrayRegion(hwaddr, 0, sdl->sdl_alen,
++                                            reinterpret_cast<const jbyte*>(LLADDR(sdl)));
++                }
++                break;
++            }
++#endif
+             case AF_PACKET:
+                 // Raw Interface.
+                 sockaddr_ll* sll = reinterpret_cast<sockaddr_ll*>(ifa->ifa_addr);
 diff --git a/libcore/ojluni/src/main/native/NativeThread.c b/libcore/ojluni/src/main/native/NativeThread.c
 index 42870b85..f55a9f77 100644
 --- a/libcore/ojluni/src/main/native/NativeThread.c

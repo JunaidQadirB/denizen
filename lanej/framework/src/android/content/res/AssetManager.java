@@ -138,8 +138,33 @@ public final class AssetManager {
         return nativeGetPooledString(nativePtr, cookie, index);
     }
 
+    /**
+     * Android's lookup: name may carry its own "package:" and "type/" (an "@" prefix is
+     * dropped); a part neither the name nor the defaults give means no match (0), as on Android.
+     */
     int getResourceIdentifier(String name, String defType, String defPackage) {
-        return nativeGetResourceIdentifier(nativePtr, name, defType, defPackage);
+        if (name == null || name.isEmpty()) return 0;
+        if (name.charAt(0) == '@') name = name.substring(1);
+        String pkg = defPackage, type = defType, entry = name;
+        int colon = entry.indexOf(':');
+        if (colon >= 0) {
+            pkg = entry.substring(0, colon);
+            entry = entry.substring(colon + 1);
+        }
+        int slash = entry.indexOf('/');
+        if (slash >= 0) {
+            type = entry.substring(0, slash);
+            entry = entry.substring(slash + 1);
+        }
+        if (type == null || type.isEmpty() || pkg == null || pkg.isEmpty() || entry.isEmpty()) {
+            // A bare number ("@0x7f010001" or "2130771969") is its own id.
+            try {
+                return entry.startsWith("0x") ? (int) Long.parseLong(entry.substring(2), 16) : Integer.parseInt(entry);
+            } catch (NumberFormatException e) {
+                return 0;
+            }
+        }
+        return nativeGetResourceIdentifier(nativePtr, entry, type, pkg);
     }
 
     String getResourceName(int resid) {
