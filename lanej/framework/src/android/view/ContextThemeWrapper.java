@@ -74,9 +74,14 @@ public class ContextThemeWrapper extends ContextWrapper {
                 theme.setTo(baseTheme);
             }
             if (themeResource != 0) {
-                theme.applyStyle(themeResource, true);
+                onApplyThemeResource(theme, themeResource, baseTheme == null);
             }
         }
         return theme;
+    }
+
+    /** Applies the wrapper's style to its theme; subclasses (AppCompat's activities) hook this. */
+    protected void onApplyThemeResource(Resources.Theme theme, int resId, boolean first) {
+        theme.applyStyle(resId, true);
     }
 }

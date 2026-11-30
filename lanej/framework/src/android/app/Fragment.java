@@ -14,7 +14,7 @@ import android.view.ViewGroup;
  * fragments added into a container view both work.
  */
 @Deprecated
-public class Fragment {
+public class Fragment implements View.OnCreateContextMenuListener {
     static final int INITIALIZING = 0;
     static final int CREATED = 1;
     static final int ACTIVITY_CREATED = 2;

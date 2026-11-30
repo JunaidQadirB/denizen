@@ -628,7 +628,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
             Service s = ensureService(copy);
             if (s == null) return;
             android.os.IBinder binder = s.onBind(copy);
-            mBindings.put(conn, new Object[] {cn, s});
+            mBindings.put(conn, new Object[] {cn, s, copy});
             if (binder != null) conn.onServiceConnected(cn, binder);
         });
         return true;
@@ -638,8 +638,10 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         Object[] b = mBindings.remove(conn);
         if (b == null) throw new IllegalArgumentException("Service not registered: " + conn);
         Service s = (Service) b[1];
-        s.onUnbind(null);
-        if (!mBindings.values().stream().anyMatch(x -> x[1] == s)) stopService(s);
+        if (!mBindings.values().stream().anyMatch(x -> x[1] == s)) {
+            s.onUnbind((Intent) b[2]);  // the last client gone, with the intent it bound with
+            stopService(s);
+        }
     }
 
     private void stopAllServices() {

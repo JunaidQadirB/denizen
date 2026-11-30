@@ -303,6 +303,52 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
         setSelectionFromTop(position, 0);
     }
 
+    /** The scroll position: the first visible item and its top. Public here, as on Android. */
+    @Override
+    public android.os.Parcelable onSaveInstanceState() {
+        SavedState ss = new SavedState(super.onSaveInstanceState());
+        ss.firstPosition = mFirstPosition;
+        ss.firstTop = mFirstTop;
+        return ss;
+    }
+
+    @Override
+    public void onRestoreInstanceState(android.os.Parcelable state) {
+        if (!(state instanceof SavedState)) {
+            super.onRestoreInstanceState(state);
+            return;
+        }
+        SavedState ss = (SavedState) state;
+        super.onRestoreInstanceState(ss.getSuperState());
+        setSelectionFromTop(ss.firstPosition, ss.firstTop);
+    }
+
+    static class SavedState extends BaseSavedState {
+        int firstPosition;
+        int firstTop;
+
+        SavedState(android.os.Parcelable superState) { super(superState); }
+
+        SavedState(android.os.Parcel in) {
+            super(in);
+            firstPosition = in.readInt();
+            firstTop = in.readInt();
+        }
+
+        @Override
+        public void writeToParcel(android.os.Parcel out, int flags) {
+            super.writeToParcel(out, flags);
+            out.writeInt(firstPosition);
+            out.writeInt(firstTop);
+        }
+
+        public static final android.os.Parcelable.Creator<SavedState> CREATOR =
+                new android.os.Parcelable.Creator<SavedState>() {
+                    @Override public SavedState createFromParcel(android.os.Parcel in) { return new SavedState(in); }
+                    @Override public SavedState[] newArray(int size) { return new SavedState[size]; }
+                };
+    }
+
     @Override
     public boolean onGenericMotionEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_SCROLL) {

@@ -49,7 +49,12 @@ public class FragmentManager {
 
     public int getBackStackEntryCount() { return 0; }
     public boolean popBackStackImmediate() { return false; }
+    public boolean popBackStackImmediate(String name, int flags) { return false; }
+    public boolean popBackStackImmediate(int id, int flags) { return false; }
     public void popBackStack() {}
+    public void popBackStack(String name, int flags) {}
+    public void popBackStack(int id, int flags) {}
+    public static final int POP_BACK_STACK_INCLUSIVE = 1;
     public boolean isDestroyed() { return mActivity.isDestroyed(); }
     public boolean isStateSaved() { return false; }
     public void addOnBackStackChangedListener(OnBackStackChangedListener l) { mBackStackListeners.add(l); }

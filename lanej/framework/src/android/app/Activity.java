@@ -53,6 +53,7 @@ public class Activity extends ContextThemeWrapper
     private boolean mFinishing;
     private boolean mDestroyed;
     private boolean mResumed;
+    private boolean mStarted;
     private Handler mHandler;
     int mResultCode = RESULT_CANCELED;
     Intent mResultData;
@@ -335,8 +336,10 @@ public class Activity extends ContextThemeWrapper
     public void clearOverrideActivityTransition(int overrideType) {}
     public void onPictureInPictureUiStateChanged(android.app.PictureInPictureUiState pipState) {}
 
+    @Override
     public void onCreateContextMenu(android.view.ContextMenu menu, android.view.View v,
             android.view.ContextMenu.ContextMenuInfo menuInfo) {}
+
 
     public void finish() {
         if (mFinishing) return;
@@ -701,7 +704,6 @@ public class Activity extends ContextThemeWrapper
     }
 
     private LoaderManager.Impl mLoaderManager;
-    private boolean mStarted;
 
     public LoaderManager getLoaderManager() {
         if (mLoaderManager == null) mLoaderManager = new LoaderManager.Impl(mStarted);
@@ -709,8 +711,8 @@ public class Activity extends ContextThemeWrapper
     }
 
     final void performStart() {
-        onStart();
         mStarted = true;
+        onStart();
         if (mLoaderManager != null) mLoaderManager.start();
         mFragments.dispatch(Fragment.STARTED);
     }
@@ -727,15 +729,19 @@ public class Activity extends ContextThemeWrapper
         if (mOptionsMenu == null && mDecor != null && mDecor.actionBar() != null) invalidateOptionsMenu();
     }
 
+    /** Only a resumed activity pauses (finish() in onCreate goes straight to onDestroy, as on Android). */
     final void performPause() {
+        if (!mResumed) return;
         mResumed = false;
         mFragments.dispatch(Fragment.STARTED);
         onPause();
     }
 
+    /** Only a started activity stops. */
     final void performStop() {
-        mFragments.dispatch(Fragment.ACTIVITY_CREATED);
+        if (!mStarted) return;
         mStarted = false;
+        mFragments.dispatch(Fragment.ACTIVITY_CREATED);
         if (mLoaderManager != null) mLoaderManager.stop();
         onStop();
     }

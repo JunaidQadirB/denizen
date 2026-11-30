@@ -312,7 +312,16 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     /** Recorded for callers that read it back; every view still draws (onDraw is cheap here). */
     public void setWillNotDraw(boolean willNotDraw) { mWillNotDraw = willNotDraw; }
     public boolean willNotDraw() { return mWillNotDraw; }
-    public boolean isHovered() { return false; }
+    /** Set by the app (the pointer does not hover views here); the drawable state is refreshed. */
+    public void setHovered(boolean hovered) {
+        if (mHovered == hovered) return;
+        mHovered = hovered;
+        refreshDrawableState();
+        onHoverChanged(hovered);
+    }
+    public boolean isHovered() { return mHovered; }
+    /** Recorded; a view's drawable state here is always its own. */
+    public void onHoverChanged(boolean hovered) {}
 
     public void bringToFront() {
         if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).bringChildToFront(this);
@@ -1063,6 +1072,10 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     }
 
     public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (mGenericMotionListener != null && isEnabled()
+                && mGenericMotionListener.onGenericMotion(this, event)) {
+            return true;
+        }
         return onGenericMotionEvent(event);
     }
 
@@ -1290,6 +1303,11 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
         void onScrollChange(View v, int scrollX, int scrollY, int oldScrollX, int oldScrollY);
     }
 
+    /** Told of generic motion events (scroll wheel, joystick) before onGenericMotionEvent. */
+    public interface OnGenericMotionListener {
+        boolean onGenericMotion(View v, MotionEvent event);
+    }
+
     /** Told when a long press asks for a context menu. */
     public interface OnCreateContextMenuListener {
         void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo menuInfo);
@@ -1315,6 +1333,8 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     private OnApplyWindowInsetsListener mInsetsListener;
     private OnScrollChangeListener mScrollChangeListener;
     private OnCreateContextMenuListener mContextMenuListener;
+    private OnGenericMotionListener mGenericMotionListener;
+    private boolean mHovered;
     private ViewTreeObserver mFloatingTreeObserver;
     private boolean mFitsSystemWindows;
     private int mSystemUiVisibility;
@@ -1460,6 +1480,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
         if (!mLongClickable) setLongClickable(true);  // as on Android: a context menu opens on a long press
         mContextMenuListener = l;
     }
+    public void setOnGenericMotionListener(OnGenericMotionListener l) { mGenericMotionListener = l; }
 
     /** @hide */
     void notifyAttachListeners(boolean attached) {
