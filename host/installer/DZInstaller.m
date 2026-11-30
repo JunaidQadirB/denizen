@@ -56,11 +56,9 @@
   NSString* text = [message stringByReplacingOccurrencesOfString:@" To try it anyway, add --force." withString:@""];
   text = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
   a.informativeText = text.length ? text : @"Unknown error";
-  // A copy icon: the title and message, exactly as shown, to the clipboard. The alert stays
-  // open; the icon turns into a checkmark to say it worked.
-  // As the modal reads, top to bottom: its title (the app's name), the headline, the reason.
-  self.errorText = [NSString stringWithFormat:@"%@\n%@\n\n%@", a.window.title.length ? a.window.title : @"Denizen Installer",
-                                              a.messageText, a.informativeText];
+  // A copy icon: the headline (with the APK name) and the reason, as shown, to the clipboard.
+  // The alert stays open; the icon turns into a checkmark to say it worked.
+  self.errorText = [NSString stringWithFormat:@"%@\n\n%@", a.messageText, a.informativeText];
   NSButton* copy = [NSButton buttonWithImage:[NSImage imageWithSystemSymbolName:@"doc.on.doc"
                                                        accessibilityDescription:@"Copy error"]
                                       target:self
