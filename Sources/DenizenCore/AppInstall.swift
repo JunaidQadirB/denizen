@@ -62,6 +62,8 @@ public struct ApkIdentity: Equatable {
     public let label: String
     public let versionName: String?
     public var versionCode: String? = nil
+    /// The permissions the manifest asks for (android.permission.RECORD_AUDIO, ...).
+    public var permissions: [String] = []
 
     public static func read(apk path: String) -> ApkIdentity {
         if let aapt = findAapt2(), let out = try? Zip.run(aapt, ["dump", "badging", path]) {
@@ -79,6 +81,7 @@ public struct ApkIdentity: Equatable {
             return String(rest[..<end])
         }
         var pkg: String?, version: String?, code: String?, label: String?
+        var permissions: [String] = []
         for line in text.split(separator: "\n") {
             if line.hasPrefix("package:") {
                 pkg = attr(line, "name")
@@ -86,10 +89,14 @@ public struct ApkIdentity: Equatable {
                 code = attr(line, "versionCode")
             } else if line.hasPrefix("application-label:") {
                 label = line.split(separator: "'", omittingEmptySubsequences: false).dropFirst().first.map(String.init)
+            } else if line.hasPrefix("uses-permission:") || line.hasPrefix("uses-permission-sdk-23:"),
+                      let name = attr(line, "name"), !permissions.contains(name) {
+                permissions.append(name)
             }
         }
         let stem = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
-        return ApkIdentity(package: pkg ?? stem, label: label ?? pkg ?? stem, versionName: version, versionCode: code)
+        return ApkIdentity(package: pkg ?? stem, label: label ?? pkg ?? stem, versionName: version, versionCode: code,
+                           permissions: permissions)
     }
 
     static func findAapt2() -> String? {

@@ -76,6 +76,7 @@ public enum JavaAppBundle {
             "NSHumanReadableCopyright": MacAppBundle.credit,
             "DenizenLane": "J",
         ]
+        plist.merge(privacyUsage(permissions: id.permissions)) { _, new in new }
         let icns = resources.appendingPathComponent("AppIcon.icns")
         if try MacAppBundle.writeIcon(apk: apkCopy.path, to: icns)
             || renderIcon(launcher: exe, apk: apkCopy, appsDir: appsDir, to: icns) {
@@ -85,6 +86,17 @@ public enum JavaAppBundle {
         try plistData.write(to: contents.appendingPathComponent("Info.plist"))
         try Zip.run("/usr/bin/codesign", ["--force", "--sign", "-", appURL.path])
         return MacAppBundle(appURL: try MacAppBundle.commit(staging: appURL, to: finalURL))
+    }
+
+    /// Info.plist usage descriptions for the Android permissions that map to a macOS privacy
+    /// prompt. macOS refuses microphone access to an app whose Info.plist has no
+    /// NSMicrophoneUsageDescription, so an app asking for RECORD_AUDIO gets one.
+    static func privacyUsage(permissions: [String]) -> [String: String] {
+        var usage: [String: String] = [:]
+        if permissions.contains("android.permission.RECORD_AUDIO") {
+            usage["NSMicrophoneUsageDescription"] = "This Android app records audio with your microphone."
+        }
+        return usage
     }
 
     /// An icon with no PNG in the APK (a vector or adaptive icon): denizen-art draws it with
