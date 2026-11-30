@@ -34,8 +34,12 @@ public enum ProbeReport {
     }
 
     public static func json(_ p: ApkProbe) -> String {
+        let id = ApkIdentity.read(apk: p.apkPath)
         var obj: [String: Any] = [
             "apk": p.apkPath,
+            "package": id.package,
+            "label": id.label,
+            "versionName": id.versionName ?? NSNull(),
             "lane": p.lane.rawValue,
             "abis": p.abis,
             "dexCount": p.dexCount,

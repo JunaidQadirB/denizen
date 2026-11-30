@@ -1,6 +1,9 @@
-// Denizen Installer.app: double-click an .apk (or drop it on the Dock icon) to
-// install it as a Mac app with the bundled `denizen`, then open it.
+// Denizen Installer.app: double-click an .apk (or drop it on the Dock icon) to install it
+// as a Mac app with the bundled `denizen`. It asks first (what the app is, where it came
+// from, that it runs with the user's access) and offers to open it after, never on its own.
 #import <AppKit/AppKit.h>
+#import <CoreServices/CoreServices.h>
+#include <sys/xattr.h>
 
 @interface DZInstallerDelegate : NSObject <NSApplicationDelegate>
 @property(nonatomic) BOOL handledFile;
@@ -15,11 +18,72 @@
   [NSApp terminate:nil];
 }
 
-- (void)install:(NSURL*)apk {
-  [self install:apk force:NO];
+/// Runs the bundled denizen with args; returns its output, or nil (status in *status).
+- (NSString*)denizen:(NSArray<NSString*>*)args status:(int*)status {
+  NSTask* task = [NSTask new];
+  task.executableURL = [NSURL fileURLWithPath:[NSBundle.mainBundle pathForResource:@"denizen" ofType:nil]];
+  task.arguments = args;
+  NSPipe* out = [NSPipe pipe];
+  task.standardOutput = out;
+  task.standardError = out;
+  if (![task launchAndReturnError:nil]) return nil;
+  NSData* data = [out.fileHandleForReading readDataToEndOfFile];
+  [task waitUntilExit];
+  if (status) *status = task.terminationStatus;
+  return [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] ?: @"";
 }
 
-/// force: install an app Denizen knows it can't run yet (the alert's Try Anyway).
+/// Where the file came from: the download's site if macOS recorded one (the quarantine flag
+/// and "Where from"), else nil for a file that didn't come from the internet.
+static NSString* downloadSource(NSURL* apk) {
+  if (getxattr(apk.fileSystemRepresentation, "com.apple.quarantine", NULL, 0, 0, 0) < 0) return nil;
+  MDItemRef item = MDItemCreateWithURL(NULL, (__bridge CFURLRef)apk);
+  NSArray* from = item ? CFBridgingRelease(MDItemCopyAttribute(item, kMDItemWhereFroms)) : nil;
+  if (item) CFRelease(item);
+  for (NSString* s in from) {
+    NSString* host = [NSURL URLWithString:s].host;
+    if (host.length) return host;
+  }
+  return @"the internet";
+}
+
+/// Before anything is installed: what the app is, where it came from, and that it will run
+/// with this Mac user's access. Nothing installs or launches without a click here.
+- (void)install:(NSURL*)apk {
+  [NSApp activateIgnoringOtherApps:YES];
+  int status = 0;
+  NSString* json = [self denizen:@[ @"probe", apk.path, @"--json" ] status:&status];
+  NSDictionary* probe = json && status == 0
+      ? [NSJSONSerialization JSONObjectWithData:[json dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil]
+      : nil;
+  if (![probe isKindOfClass:[NSDictionary class]]) {
+    [self fail:apk message:json.length ? json : @"This file isn't an Android app Denizen can read."];
+    return;
+  }
+  NSString* label = [probe[@"label"] isKindOfClass:[NSString class]] ? probe[@"label"] : apk.lastPathComponent;
+  NSString* version = [probe[@"versionName"] isKindOfClass:[NSString class]] ? probe[@"versionName"] : nil;
+  NSString* package = [probe[@"package"] isKindOfClass:[NSString class]] ? probe[@"package"] : @"";
+  NSString* unsupported = [probe[@"unsupportedReason"] isKindOfClass:[NSString class]] ? probe[@"unsupportedReason"] : nil;
+  NSString* source = downloadSource(apk);
+
+  NSAlert* a = [NSAlert new];
+  a.messageText = [NSString stringWithFormat:@"Install “%@”?", label];
+  NSMutableString* info = [NSMutableString stringWithFormat:@"%@%@\n%@", label,
+                                                           version.length ? [@" " stringByAppendingString:version] : @"",
+                                                           package];
+  [info appendFormat:@"\n%@", source ? [NSString stringWithFormat:@"Downloaded from %@.", source]
+                                     : @"From a file on this Mac."];
+  [info appendString:@"\n\nIt will run with the same access to your files and network as other apps you install. "
+                     @"Install only apps you trust."];
+  if (unsupported) [info appendFormat:@"\n\n%@", unsupported];
+  a.informativeText = info;
+  [a addButtonWithTitle:unsupported ? @"Install Anyway" : @"Install"];
+  [a addButtonWithTitle:@"Cancel"];
+  if ([a runModal] != NSAlertFirstButtonReturn) return;
+  [self install:apk force:unsupported != nil];
+}
+
+/// force: install an app Denizen knows it can't run yet (Install Anyway / Try Anyway).
 - (void)install:(NSURL*)apk force:(BOOL)force {
   NSString* denizen = [NSBundle.mainBundle pathForResource:@"denizen" ofType:nil];
   NSTask* task = [NSTask new];
@@ -40,13 +104,30 @@
     [self fail:apk message:text];
     return;
   }
-  // "installed: /path/App.app"
+  // "installed: /path/App.app": offer to open it; it doesn't start on its own.
   for (NSString* line in [text componentsSeparatedByString:@"\n"]) {
-    if ([line hasPrefix:@"installed: "]) {
-      NSURL* appURL = [NSURL fileURLWithPath:[line substringFromIndex:11]];
+    if (![line hasPrefix:@"installed: "]) continue;
+    NSURL* appURL = [NSURL fileURLWithPath:[line substringFromIndex:11]];
+    NSAlert* done = [NSAlert new];
+    done.messageText = [NSString stringWithFormat:@"“%@” is installed",
+                                                  appURL.URLByDeletingPathExtension.lastPathComponent];
+    done.informativeText = [NSString stringWithFormat:@"It's in %@, so you can open it from Launchpad, Spotlight "
+                                                      @"or Raycast like any other app.",
+                                                      [appURL.URLByDeletingLastPathComponent.path
+                                                          stringByAbbreviatingWithTildeInPath]];
+    NSImage* icon = [NSWorkspace.sharedWorkspace iconForFile:appURL.path];
+    if (icon) done.icon = icon;
+    [done addButtonWithTitle:@"Open"];
+    [done addButtonWithTitle:@"Done"];
+    if ([done runModal] == NSAlertFirstButtonReturn) {
+      // Wait for the launch, or the installer quits (and cancels it) right after this.
+      dispatch_semaphore_t launched = dispatch_semaphore_create(0);
       [NSWorkspace.sharedWorkspace openApplicationAtURL:appURL
                                           configuration:[NSWorkspaceOpenConfiguration configuration]
-                                      completionHandler:nil];
+                                      completionHandler:^(NSRunningApplication* app, NSError* error) {
+                                        dispatch_semaphore_signal(launched);
+                                      }];
+      dispatch_semaphore_wait(launched, dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_SEC));
     }
   }
 }
@@ -109,7 +190,7 @@ static void installMenus(void) {
     NSAlert* a = [NSAlert new];
     a.messageText = @"Denizen Installer";
     a.informativeText = @"Double-click an .apk file, or drop one on this app, to install it as a Mac app.\n\n"
-                        @"Flutter apps and classic Android-view apps run natively. Jetpack Compose apps aren't supported yet.";
+                        @"Flutter apps and classic Android-view apps run natively. Jetpack Compose support is early: apps Denizen hasn't verified install with Install Anyway.";
     [a runModal];
     [NSApp terminate:nil];
   });

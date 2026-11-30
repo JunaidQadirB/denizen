@@ -218,6 +218,7 @@ public abstract class Drawable {
             case "nine-patch": d = new NinePatchDrawable(); break;
             case "vector": d = new VectorDrawable(); break;
             case "animated-vector": d = new AnimatedVectorDrawable(); break;
+            case "adaptive-icon": d = new AdaptiveIconDrawable(); break;
             case "color": d = new ColorDrawable(); break;
             default:
                 d = new EmptyDrawable(parser.getName());

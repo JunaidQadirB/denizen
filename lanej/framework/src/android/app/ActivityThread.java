@@ -203,6 +203,11 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         Resources resources = new Resources(assets, metrics);
         resources.getConfiguration().setTo(configuration(metrics));
         Manifest manifest = readManifest(resources);
+        String iconOut = System.getenv("DENIZEN_RENDER_ICON");
+        if (iconOut != null) {  // install time: the launcher icon as a Mac app icon PNG, then quit
+            renderIcon(resources, manifest, iconOut);
+            return;
+        }
         CharSequence label = manifest.app.nonLocalizedLabel;
         nativeSetAppName(label != null && label.length() > 0 ? label.toString() : manifest.pkg.packageName);
         if (manifest.launcherActivity == null) {
@@ -743,6 +748,34 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
     PackageManager packageManager() { return mPackageManager; }
 
     // ---------------------------------------------------------------- manifest
+
+    /**
+     * Draws the app's launcher icon (the launcher activity's, else the application's) as a
+     * 1024px Mac app icon: an adaptive icon is masked to the Mac's rounded square on its
+     * 824px grid; any other icon keeps its own shape inside that square. Writes a PNG.
+     */
+    static void renderIcon(Resources res, Manifest manifest, String out) throws Exception {
+        ActivityInfo launcher = manifest.launcherActivity == null ? null : manifest.activities.get(manifest.launcherActivity);
+        int id = launcher != null && launcher.icon != 0 ? launcher.icon : manifest.app.icon;
+        if (id == 0) throw new IllegalStateException("no launcher icon in the manifest");
+        android.graphics.drawable.Drawable d = res.getDrawable(id, null);
+        int size = 1024;
+        int inset = 100;  // Apple's grid: an 824px body in a 1024px canvas
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(size, size,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        android.graphics.RectF body = new android.graphics.RectF(inset, inset, size - inset, size - inset);
+        if (d instanceof android.graphics.drawable.AdaptiveIconDrawable) {
+            android.graphics.Path mask = new android.graphics.Path();
+            mask.addRoundRect(body, 185, 185, android.graphics.Path.Direction.CW);
+            canvas.clipPath(mask);
+        }
+        d.setBounds(inset, inset, size - inset, size - inset);
+        d.draw(canvas);
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(out)) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fos);
+        }
+    }
 
     static Manifest readManifest(Resources res) throws Exception {
         Manifest m = new Manifest();
