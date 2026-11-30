@@ -2291,7 +2291,10 @@ int main(int argc, char** argv) {
     // An exception out of main: thrown before the first frame (Application.onCreate, the
     // launcher activity) or by the app while closing.
     CheckJava(gEnv, "ActivityThread.main");
-    gVm->DestroyJavaVM();
-    return 0;
+    // The app is closed. Android ends the process here without waiting for the app's own
+    // threads; DestroyJavaVM would wait for every non-daemon thread, and an app thread still
+    // working (a background task, a test's worker) would keep the process alive forever.
+    fflush(nullptr);
+    _exit(0);
   }
 }
