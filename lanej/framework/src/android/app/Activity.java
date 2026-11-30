@@ -74,7 +74,8 @@ public class Activity extends ContextThemeWrapper
         mHandler = new Handler(Looper.getMainLooper());
         LayoutInflater.from(this).setPrivateFactory(this);
         mWindow = new Window(this, () -> {
-            mDecor = new DecorView(this, mNoTitle || mWindow.hasFeature(Window.FEATURE_NO_TITLE));
+            // A child activity (a TabActivity's tab) never gets an action bar, as on Android.
+            mDecor = new DecorView(this, mNoTitle || mParent != null || mWindow.hasFeature(Window.FEATURE_NO_TITLE));
             if (mDecor.actionBar() != null) {
                 mActionBar = new ActionBar(mDecor.actionBar(), mTitle, this, true);
             }
@@ -209,8 +210,12 @@ public class Activity extends ContextThemeWrapper
     public int getRequestedOrientation() { return -1; }
     public void setDefaultKeyMode(int mode) {}
     public int getTaskId() { return 1; }
-    public final boolean isChild() { return false; }
-    public final Activity getParent() { return null; }
+    /** Set for an activity embedded by a LocalActivityManager (a TabActivity's tab). */
+    Activity mParent;
+    final ActivityThread thread() { return mThread; }
+    protected void onChildTitleChanged(Activity childActivity, CharSequence title) {}
+    public final boolean isChild() { return mParent != null; }
+    public final Activity getParent() { return mParent; }
     public void dump(String prefix, java.io.FileDescriptor fd, java.io.PrintWriter writer, String[] args) {}
 
     /** Permissions are granted to Mac apps at install; every request succeeds at once. */
@@ -365,6 +370,10 @@ public class Activity extends ContextThemeWrapper
 
     public void finish() {
         if (mFinishing) return;
+        if (mParent != null) {  // a tab's activity finishing finishes the activity holding it, as on Android
+            mParent.finish();
+            return;
+        }
         mFinishing = true;
         mThread.finishActivity(this);
     }

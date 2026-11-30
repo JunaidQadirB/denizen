@@ -356,6 +356,34 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         return a;
     }
 
+    /**
+     * LocalActivityManager: an activity created inside another (a TabActivity's tab). It is
+     * created, started and resumed but not shown as the window; its decor view is the tab's
+     * content. Not on the back stack: it lives and dies with its parent.
+     */
+    Activity embed(Intent intent, Activity parent) throws ReflectiveOperationException {
+        ComponentName cn = intent.getComponent();
+        ActivityInfo info = cn == null ? null : mManifest.activity(cn.getClassName());
+        if (info == null) throw new ActivityNotFoundException("Unable to find explicit activity " + cn);
+        Activity a = (Activity) mBase.getClassLoader().loadClass(info.name).newInstance();
+        int theme = info.theme != 0 ? info.theme : mBase.themeResource();
+        a.attach(mBase, this, mApp, intent, titleOf(info), theme);
+        a.mParent = parent;
+        a.performCreate(null);
+        if (!a.isFinishing()) {
+            a.performStart();
+            a.performResume();
+        }
+        return a;
+    }
+
+    /** An embedded activity going away with its parent (or its tab). */
+    void destroyEmbedded(Activity a) {
+        a.performPause();
+        a.performStop();
+        a.performDestroy();
+    }
+
     private void show(Activity a) {
         mRoot.setView(a.getDecor());
         mRoot.setTitle(a.getTitle());

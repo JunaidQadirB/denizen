@@ -193,12 +193,55 @@ public class TabHost extends FrameLayout {
             return this;
         }
 
-        /** Activity content needs LocalActivityManager, which this runtime does not have. */
+        /** A whole activity as the content, through the LocalActivityManager given to setup. */
         public TabSpec setContent(Intent intent) {
-            throw new UnsupportedOperationException("TabHost activity content (setContent(Intent)) is not supported");
+            if (mLocalActivityManager == null) {
+                throw new IllegalStateException("Did you forget to call 'public void setup(LocalActivityManager activityGroup)'?");
+            }
+            mContentStrategy = new IntentContentStrategy(mTag, intent);
+            return this;
         }
 
         public String getTag() { return mTag; }
+    }
+
+    private android.app.LocalActivityManager mLocalActivityManager;
+
+    /** setup(), plus the LocalActivityManager that runs tabs whose content is an activity. */
+    public void setup(android.app.LocalActivityManager activityGroup) {
+        setup();
+        mLocalActivityManager = activityGroup;
+    }
+
+    private final class IntentContentStrategy implements ContentStrategy {
+        private final String mTag;
+        private final Intent mIntent;
+        private View mLaunchedView;
+
+        IntentContentStrategy(String tag, Intent intent) {
+            mTag = tag;
+            mIntent = intent;
+        }
+
+        @Override
+        public View getContentView() {
+            android.view.Window w = mLocalActivityManager.startActivity(mTag, mIntent);
+            View wd = w != null ? w.getDecorView() : null;
+            if (mLaunchedView != wd && mLaunchedView != null && mLaunchedView.getParent() != null) {
+                mTabContent.removeView(mLaunchedView);
+            }
+            mLaunchedView = wd;
+            if (mLaunchedView != null) {
+                mLaunchedView.setVisibility(View.VISIBLE);
+                mLaunchedView.setFocusableInTouchMode(true);
+            }
+            return mLaunchedView;
+        }
+
+        @Override
+        public void tabClosed() {
+            if (mLaunchedView != null) mLaunchedView.setVisibility(View.GONE);
+        }
     }
 
     private final class ViewIdContentStrategy implements ContentStrategy {
