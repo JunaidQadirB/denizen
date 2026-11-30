@@ -50,6 +50,23 @@ if ! grep -q 'denizen: insets as system-bar padding' "$EMB"; then
   grep -q 'denizen: insets as system-bar padding' "$EMB" || { echo "patch 3 did not apply" >&2; exit 1; }
 fi
 
+# Patch 4: dart:ui natives whose stack arguments Android and Apple lay out differently
+# (SemanticsUpdateBuilder::updateNode, NativeSemanticsFlags::initSemanticsFlags,
+# Canvas::drawAtlas) are reached through generated thunks that repack those arguments,
+# so semantics (integration tests, accessibility) and drawAtlas work. See gen_abi_thunks.py.
+UI=$SRC/flutter/lib/ui
+mkdir -p "$UI/denizen"
+python3 "$HERE/gen_abi_thunks.py" "$UI" "$UI/denizen"
+cp "$HERE/android_abi.cc" "$UI/denizen/android_abi.cc"
+if ! grep -q 'denizen/android_abi.cc' "$UI/BUILD.gn"; then
+  perl -0pi -e 's/(\n  sources = \[\n)/$1    "denizen\/android_abi.cc",\n    "denizen\/android_abi_thunks.S",\n/' "$UI/BUILD.gn"
+  grep -q 'denizen/android_abi.cc' "$UI/BUILD.gn" || { echo "patch 4 (BUILD.gn) did not apply" >&2; exit 1; }
+fi
+if ! grep -q 'WrapAndroidAbiNatives' "$UI/dart_ui.cc"; then
+  perl -0pi -e 's/(namespace \{\n\nstd::once_flag g_dispatchers_init_flag;)/namespace denizen {\nvoid WrapAndroidAbiNatives(std::unordered_map<std::string_view, void*>& dispatchers);\n}  \/\/ namespace denizen\n\n$1/; s/(  FFI_METHOD_LIST\(FFI_METHOD_INSERT\)\n)/$1  denizen::WrapAndroidAbiNatives(g_function_dispatchers);\n/' "$UI/dart_ui.cc"
+  grep -q 'denizen::WrapAndroidAbiNatives(g_function_dispatchers)' "$UI/dart_ui.cc" || { echo "patch 4 (dart_ui.cc) did not apply" >&2; exit 1; }
+fi
+
 cd "$SRC"
 python3 flutter/tools/gn \
   --runtime-mode "$MODE" --mac-cpu arm64 --no-lto --no-rbe --no-goma \

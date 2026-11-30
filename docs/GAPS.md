@@ -37,7 +37,7 @@ From driving a real flow under `denizen run`; the app itself ran correctly.
 
 | Item | Plan |
 |---|---|
-| **Script Flutter apps by meaning** (biggest win) | A lane F script hook like lane J's `DENIZEN_SCRIPT`: find a widget by its text in the semantics tree, tap, type, wait. Today the host's `--test-input` only takes coordinates. Needs the FFI ABI fix first: Android-compiled `SemanticsUpdateBuilder.updateNode` crashes the macOS engine (too many stack arguments, laid out differently), which is why the marketing showcase runs with `semanticsEnabled: false`. |
+| **Script Flutter apps by meaning** (biggest win) | A lane F script hook like lane J's `DENIZEN_SCRIPT`: find a widget by its text in the semantics tree, tap, type, wait. Today the host's `--test-input` only takes coordinates. The blocker is gone: engine patch 4 (`engine/gen_abi_thunks.py`) fixed the stack-argument ABI crash in `updateNode`, `initSemanticsFlags` and `drawAtlas`, so the semantics tree works and unmodified integration tests run (Note A Spend's `note_line_flow_test`: 7/7 headless). |
 | **Settle / wait step** | Wait until no frame has been scheduled for N ms before a capture, so screenshots don't catch a drawer mid-slide. |
 | **Discoverability** | `denizen` isn't on PATH from a repo build (add `denizen link` or document `swift build -c release` + a symlink); `probe` lives only at `/Volumes/aom/rivals/bin/probe`, not in the repo. |
 | **Log noise** | "notification (not shown: run as an installed .app) — Spent anything today?" logs 5+ times at start under `denizen run`: log each distinct notification once. |
