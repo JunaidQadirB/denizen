@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Embedded in denizen-art (__TEXT,__info_plist). An installed app's stub execs denizen-art, so
+     macOS's privacy checks (TCC) see denizen-art's own Info.plist when an app opens the microphone;
+     without a usage description there, the request is refused. The installed .app's Info.plist
+     carries the same key for apps that ask for RECORD_AUDIO (JavaAppBundle). -->
+<plist version="1.0">
+<dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>This Android app records audio with your microphone.</string>
+</dict>
+</plist>

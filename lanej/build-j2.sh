@@ -202,13 +202,19 @@ install -m 755 "$here/launcher/denizen-compile" "$OUT_DIR/bin/denizen-compile"
 clang -O2 -Wall -Werror "$here/launcher/denizen_app_stub.c" -o "$OUT_DIR/bin/denizen-app-stub"
 
 step "launcher: denizen-art"
+# Ogg Vorbis for MediaPlayer and SoundPool (Core Audio has no Vorbis decoder): stb_vorbis, vendored.
+clang -O2 -g -w -c "$here/launcher/third_party/stb_vorbis.c" -o "$work/stb_vorbis.o"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \
   -I"$ART_SRC/libnativehelper/include/nativehelper" -I"$ART_SRC/libandroidfw/include" \
   "$here/launcher/denizen_art.mm" "$here/launcher/denizen_sqlite.mm" "$here/launcher/denizen_audio.mm" \
+  "$here/launcher/denizen_media.mm" "$work/stb_vorbis.o" \
   -o "$OUT_DIR/bin/denizen-art" \
   -L"$OUT_DIR/lib/art" -lart -landroidfw -lsqlite3 -Wl,-rpath,@executable_path/../lib/art \
+  -Wl,-sectcreate,__TEXT,__info_plist,"$here/launcher/denizen-art-Info.plist" \
   -framework AppKit -framework CoreText -framework CoreGraphics -framework ImageIO -framework QuartzCore -framework IOSurface \
   -framework AudioToolbox
+# android.media plays and records on AudioToolbox alone: AVFoundation would cost every app its load time.
+if otool -L "$OUT_DIR/bin/denizen-art" | grep -q AVFoundation.framework; then die "denizen-art links AVFoundation"; fi
 
 step "launcher: libdenizen-webkit.dylib (android.webkit on WKWebView, opened on first use)"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \

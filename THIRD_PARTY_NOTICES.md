@@ -316,3 +316,31 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 The Flutter runtime ships Roboto (`runtime/<rev>/fonts/Roboto-*.ttf`, copied from the Flutter
 SDK's `material_fonts` cache), because Android apps expect it as the system font. Roboto is
 Copyright Google LLC, licensed under the Apache License, Version 2.0 (text in the AOSP notice above).
+
+## stb_vorbis
+
+denizen-art decodes Ogg Vorbis (MediaPlayer, SoundPool) with stb_vorbis v1.25 by Sean Barrett,
+vendored unmodified as `lanej/launcher/third_party/stb_vorbis.c` from
+https://github.com/nothings/stb at commit 033efa1bcb750136ac98e997d53833b758e0089b
+(SHA-256 of the file: 97a8febc738e6a29fafc8d8bc557c7f17ad3db7ba6544485f59395cc6008b764). It is
+offered under the MIT License or as public domain (the Unlicense); Denizen uses it under the MIT
+License:
+
+```
+Copyright (c) 2017 Sean Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
