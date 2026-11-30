@@ -58,6 +58,11 @@ inflatedId layout listViewStyle divider dividerHeight listSelector choiceMode en
 drawSelectorOnTop checkedTextViewStyle stretchColumns shrinkColumns collapseColumns layout_column layout_span
 firstDayOfWeek minDate maxDate popupWindowStyle spinnerStyle spinnerMode dropDownWidth prompt dropDownSelector paddingMode start end
 targetActivity authorities exported initOrder grantUriPermissions multiprocess
+thumb track textOn textOff showText switchMinWidth switchPadding thumbTextPadding switchTextAppearance
+splitTrack thumbTint thumbTintMode trackTint trackTintMode switchStyle colorForeground
+seekBarStyle thumbOffset tickMark tickMarkTint tickMarkTintMode buttonStyleToggle
+ratingBarStyle ratingBarStyleSmall ratingBarStyleIndicator numStars rating stepSize isIndicator digits
+innerRadius thickness innerRadiusRatio thicknessRatio
 """.split()
 
 STYLES = """

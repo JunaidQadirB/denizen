@@ -1,59 +1,59 @@
 package android.graphics.drawable;
 
 import android.content.res.Attrs;
-import android.content.res.ColorStateList;
 import android.content.res.Resources;
 import android.content.res.TypedArray;
-import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.util.AttributeSet;
 import java.io.IOException;
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
-/** Draws another drawable inset by fixed distances; the insets add to its padding. */
-public class InsetDrawable extends Drawable implements Drawable.Callback {
+/**
+ * Draws another drawable inset by fixed distances; the insets add to its padding. A
+ * DrawableWrapper, as Android's (Material Components casts it to one).
+ */
+public class InsetDrawable extends DrawableWrapper {
     private static final int[] ATTRS = {Attrs.drawable, Attrs.insetLeft, Attrs.insetRight,
             Attrs.insetTop, Attrs.insetBottom, Attrs.inset};  // sorted
 
-    private Drawable drawable;
     private final Rect insets = new Rect();
 
-    InsetDrawable() {}
+    InsetDrawable() {
+        super(null);
+    }
 
     public InsetDrawable(Drawable drawable, int left, int top, int right, int bottom) {
-        setDrawable(drawable);
+        super(drawable);
         insets.set(left, top, right, bottom);
+        onBoundsChange(getBounds());
     }
 
     public InsetDrawable(Drawable drawable, int inset) {
         this(drawable, inset, inset, inset, inset);
     }
 
-    public Drawable getDrawable() { return drawable; }
-
+    @Override
     public void setDrawable(Drawable d) {
-        if (drawable != null) drawable.setCallback(null);
-        drawable = d;
-        if (d != null) d.setCallback(this);
+        super.setDrawable(d);
+        onBoundsChange(getBounds());  // the wrapper gave it our whole bounds; inset them
     }
 
     @Override
     protected void onBoundsChange(Rect b) {
-        if (drawable != null) {
-            drawable.setBounds(b.left + insets.left, b.top + insets.top, b.right - insets.right,
-                    b.bottom - insets.bottom);
+        Drawable d = getDrawable();
+        if (d == null) return;
+        if (insets == null) {  // DrawableWrapper's constructor, before our fields are set
+            d.setBounds(b);
+            return;
         }
-    }
-
-    @Override
-    public void draw(Canvas canvas) {
-        if (drawable != null) drawable.draw(canvas);
+        d.setBounds(b.left + insets.left, b.top + insets.top, b.right - insets.right, b.bottom - insets.bottom);
     }
 
     @Override
     public boolean getPadding(Rect padding) {
-        boolean has = drawable != null && drawable.getPadding(padding);
+        Drawable d = getDrawable();
+        boolean has = d != null && d.getPadding(padding);
         if (!has) padding.set(0, 0, 0, 0);
         padding.left += insets.left;
         padding.top += insets.top;
@@ -64,32 +64,16 @@ public class InsetDrawable extends Drawable implements Drawable.Callback {
 
     @Override
     public int getIntrinsicWidth() {
-        int w = drawable == null ? -1 : drawable.getIntrinsicWidth();
+        Drawable d = getDrawable();
+        int w = d == null ? -1 : d.getIntrinsicWidth();
         return w < 0 ? -1 : w + insets.left + insets.right;
     }
 
     @Override
     public int getIntrinsicHeight() {
-        int h = drawable == null ? -1 : drawable.getIntrinsicHeight();
+        Drawable d = getDrawable();
+        int h = d == null ? -1 : d.getIntrinsicHeight();
         return h < 0 ? -1 : h + insets.top + insets.bottom;
-    }
-
-    @Override public boolean isStateful() { return drawable != null && drawable.isStateful(); }
-
-    @Override
-    protected boolean onStateChange(int[] state) {
-        return drawable != null && drawable.setState(state);
-    }
-
-    @Override
-    public void setAlpha(int alpha) {
-        super.setAlpha(alpha);
-        if (drawable != null) drawable.setAlpha(alpha);
-    }
-
-    @Override
-    public void setTintList(ColorStateList tint) {
-        if (drawable != null) drawable.setTintList(tint);
     }
 
     @Override
@@ -100,15 +84,5 @@ public class InsetDrawable extends Drawable implements Drawable.Callback {
         insets.set(a.getDimensionPixelOffset(1, all), a.getDimensionPixelOffset(3, all),
                 a.getDimensionPixelOffset(2, all), a.getDimensionPixelOffset(4, all));
         setDrawable(itemDrawable(r, parser, a, 0, theme));
-    }
-
-    @Override public void invalidateDrawable(Drawable who) { invalidateSelf(); }
-    @Override public void scheduleDrawable(Drawable who, Runnable what, long when) {}
-    @Override public void unscheduleDrawable(Drawable who, Runnable what) {}
-
-    @Override
-    public void getOutline(android.graphics.Outline outline) {
-        if (drawable != null) drawable.getOutline(outline);
-        else outline.setEmpty();
     }
 }

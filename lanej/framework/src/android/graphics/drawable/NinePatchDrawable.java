@@ -116,7 +116,7 @@ public class NinePatchDrawable extends Drawable {
     public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs, Resources.Theme theme)
             throws XmlPullParserException, IOException {
         targetDensity = r.getDisplayMetrics().densityDpi;
-        TypedArray a = obtain(r, theme, attrs, new int[] {Attrs.src, Attrs.tint, Attrs.alpha});
+        TypedArray a = obtain(r, theme, attrs, new int[] {Attrs.src, Attrs.tint, Attrs.alpha, Attrs.tintMode});
         Drawable src = a.getDrawable(0);
         if (src instanceof NinePatchDrawable) {
             bitmap = ((NinePatchDrawable) src).bitmap;
@@ -129,6 +129,12 @@ public class NinePatchDrawable extends Drawable {
             setTintList(t);
         }
         setAlpha(Math.round(a.getFloat(2, 1f) * 255));
+        // android:tintMode (attrs.xml values): Material's switch thumb multiplies, keeping its shadow.
+        switch (a.getInt(3, -1)) {
+            case 9: setTintMode(android.graphics.PorterDuff.Mode.SRC_ATOP); break;
+            case 14: setTintMode(android.graphics.PorterDuff.Mode.MULTIPLY); break;
+            default: break;  // src_in, the default
+        }
         skipChildren(parser);
     }
 
