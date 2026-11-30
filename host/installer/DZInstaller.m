@@ -16,10 +16,15 @@
 }
 
 - (void)install:(NSURL*)apk {
+  [self install:apk force:NO];
+}
+
+/// force: install an app Denizen knows it can't run yet (the alert's Try Anyway).
+- (void)install:(NSURL*)apk force:(BOOL)force {
   NSString* denizen = [NSBundle.mainBundle pathForResource:@"denizen" ofType:nil];
   NSTask* task = [NSTask new];
   task.executableURL = [NSURL fileURLWithPath:denizen];
-  task.arguments = @[ @"install", apk.path ];
+  task.arguments = force ? @[ @"install", apk.path, @"--force" ] : @[ @"install", apk.path ];
   NSPipe* out = [NSPipe pipe];
   task.standardOutput = out;
   task.standardError = out;
@@ -52,8 +57,11 @@
   [NSApp activateIgnoringOtherApps:YES];
   NSAlert* a = [NSAlert new];
   a.messageText = [NSString stringWithFormat:@"Couldn't install %@", apk.lastPathComponent];
-  // The CLI's "add --force" hint is for the terminal; there is nothing to add here.
-  NSString* text = [message stringByReplacingOccurrencesOfString:@" To try it anyway, add --force." withString:@""];
+  // The CLI's "add --force" hint marks an app Denizen knows it can't run yet: here it becomes
+  // a Try Anyway button instead of text.
+  NSString* hint = @" To try it anyway, add --force.";
+  BOOL canForce = [message containsString:hint];
+  NSString* text = [message stringByReplacingOccurrencesOfString:hint withString:@""];
   text = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
   a.informativeText = text.length ? text : @"Unknown error";
   // A copy icon: the headline (with the APK name) and the reason, as shown, to the clipboard.
@@ -67,7 +75,9 @@
   copy.toolTip = @"Copy the error";
   copy.frame = NSMakeRect(0, 0, 24, 24);
   a.accessoryView = copy;
-  [a runModal];
+  [a addButtonWithTitle:@"OK"];
+  if (canForce) [a addButtonWithTitle:@"Try Anyway"];
+  if ([a runModal] == NSAlertSecondButtonReturn && canForce) [self install:apk force:YES];
 }
 
 - (void)copyError:(NSButton*)sender {
