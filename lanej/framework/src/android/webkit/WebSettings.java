@@ -82,4 +82,66 @@ public abstract class WebSettings {
     public abstract int getMinimumFontSize();
     public abstract void setDefaultFontSize(int size);
     public abstract int getDefaultFontSize();
+
+    // ---- settings WKWebView has no counterpart for (most removed or deprecated on Android too):
+    // kept so apps that still set them run, and read back as set.
+
+    public enum RenderPriority { NORMAL, HIGH, LOW }
+    public enum ZoomDensity { FAR, MEDIUM, CLOSE }
+    public enum TextSize {
+        SMALLEST(50), SMALLER(75), NORMAL(100), LARGER(150), LARGEST(200);
+        final int value;
+        TextSize(int size) { value = size; }
+    }
+
+    public static final int FORCE_DARK_OFF = 0;
+    public static final int FORCE_DARK_AUTO = 1;
+    public static final int FORCE_DARK_ON = 2;
+
+    private int mForceDark = FORCE_DARK_AUTO;
+    private boolean mAlgorithmicDarkening;
+    private int mDefaultFixedFontSize = 13;
+    private int mMinimumLogicalFontSize = 8;
+    private boolean mSavePassword;
+    private boolean mNeedInitialFocus = true;
+    private String mStandardFont = "sans-serif", mFixedFont = "monospace", mSansSerifFont = "sans-serif",
+            mSerifFont = "serif", mCursiveFont = "cursive", mFantasyFont = "fantasy";
+
+    public void setSavePassword(boolean save) { mSavePassword = save; }
+    public boolean getSavePassword() { return mSavePassword; }
+    public void setAppCacheEnabled(boolean flag) {}
+    public void setAppCachePath(String appCachePath) {}
+    public void setAppCacheMaxSize(long appCacheMaxSize) {}
+    public void setDatabasePath(String databasePath) {}
+    public void setGeolocationDatabasePath(String databasePath) {}
+    public void setPluginState(PluginState state) {}
+    public PluginState getPluginState() { return PluginState.OFF; }
+    public void setRenderPriority(RenderPriority priority) {}
+    public void setEnableSmoothTransition(boolean enable) {}
+    public void setLightTouchEnabled(boolean enabled) {}
+    public void setDefaultZoom(ZoomDensity zoom) {}
+    public void setNeedInitialFocus(boolean flag) { mNeedInitialFocus = flag; }
+    public void setTextSize(TextSize t) { setTextZoom(t.value); }
+    public void setForceDark(int forceDark) { mForceDark = forceDark; }
+    public int getForceDark() { return mForceDark; }
+    public void setAlgorithmicDarkeningAllowed(boolean allow) { mAlgorithmicDarkening = allow; }
+    public boolean isAlgorithmicDarkeningAllowed() { return mAlgorithmicDarkening; }
+    public void setDefaultFixedFontSize(int size) { mDefaultFixedFontSize = size; }
+    public int getDefaultFixedFontSize() { return mDefaultFixedFontSize; }
+    public void setMinimumLogicalFontSize(int size) { mMinimumLogicalFontSize = size; }
+    public int getMinimumLogicalFontSize() { return mMinimumLogicalFontSize; }
+    public void setStandardFontFamily(String font) { mStandardFont = font; }
+    public String getStandardFontFamily() { return mStandardFont; }
+    public void setFixedFontFamily(String font) { mFixedFont = font; }
+    public String getFixedFontFamily() { return mFixedFont; }
+    public void setSansSerifFontFamily(String font) { mSansSerifFont = font; }
+    public String getSansSerifFontFamily() { return mSansSerifFont; }
+    public void setSerifFontFamily(String font) { mSerifFont = font; }
+    public String getSerifFontFamily() { return mSerifFont; }
+    public void setCursiveFontFamily(String font) { mCursiveFont = font; }
+    public String getCursiveFontFamily() { return mCursiveFont; }
+    public void setFantasyFontFamily(String font) { mFantasyFont = font; }
+    public String getFantasyFontFamily() { return mFantasyFont; }
+    public void setDisabledActionModeMenuItems(int menuItems) {}
+    public int getDisabledActionModeMenuItems() { return 0; }
 }

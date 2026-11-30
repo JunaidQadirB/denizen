@@ -34,7 +34,7 @@ import android.view.accessibility.AccessibilityEvent;
  * wrapper AppCompat installs), as on Android.
  */
 public class Activity extends ContextThemeWrapper
-        implements KeyEvent.Callback, Window.Callback, LayoutInflater.Factory2 {
+        implements KeyEvent.Callback, Window.Callback, LayoutInflater.Factory2, View.OnCreateContextMenuListener {
     private final java.util.List<Object[]> mBackCallbacks = new java.util.ArrayList<>();  // {priority, callback}
     public static final int RESULT_CANCELED = 0;
     public static final int RESULT_OK = -1;
@@ -76,7 +76,7 @@ public class Activity extends ContextThemeWrapper
             mDecor = new DecorView(this, mNoTitle || mWindow.hasFeature(Window.FEATURE_NO_TITLE));
             mDecor.setTitle(mTitle);
             if (mDecor.actionBar() != null) {
-                mActionBar = new ActionBar(mDecor.actionBar());
+                mActionBar = new ActionBar(mDecor.actionBar(), this);
             }
             return new ViewGroup[] {mDecor, mDecor.content()};
         });
@@ -351,12 +351,74 @@ public class Activity extends ContextThemeWrapper
     public boolean isDestroyed() { return mDestroyed; }
     public boolean isTaskRoot() { return mThread.isRoot(this); }
     public boolean moveTaskToBack(boolean nonRoot) { return false; }
-    public void invalidateOptionsMenu() {}
     public void overridePendingTransition(int enterAnim, int exitAnim) {}
-    public void closeOptionsMenu() {}
-    public void openOptionsMenu() {}
 
     // ---------------------------------------------------------------- menus
+
+    private com.android.internal.view.menu.MenuBuilder mOptionsMenu;
+    private boolean mMenuInvalidated;
+    private com.android.internal.view.menu.MenuPopupHelper mMenuPopup;
+
+    /** Rebuilds the options menu on the next pass of the main loop (once, however often it is asked). */
+    public void invalidateOptionsMenu() {
+        if (mMenuInvalidated || mHandler == null) return;
+        mMenuInvalidated = true;
+        mHandler.post(() -> {
+            mMenuInvalidated = false;
+            if (!mDestroyed) rebuildOptionsMenu();
+        });
+    }
+
+    private void rebuildOptionsMenu() {
+        com.android.internal.view.menu.MenuBuilder menu = new com.android.internal.view.menu.MenuBuilder(
+                mActionBar != null ? mActionBar.getThemedContext() : this);
+        menu.setCallback((m, item) -> onMenuItemSelected(Window.FEATURE_OPTIONS_PANEL, item));
+        boolean show = onCreatePanelMenu(Window.FEATURE_OPTIONS_PANEL, menu)
+                && onPreparePanel(Window.FEATURE_OPTIONS_PANEL, null, menu);
+        mOptionsMenu = show ? menu : null;
+        if (mDecor != null && mDecor.actionBar() != null) {
+            final DecorView.ActionBarView bar = mDecor.actionBar();
+            bar.setMenu(mOptionsMenu);
+            // Items changed later (setVisible, setTitle, ...) show at once, as on Android.
+            if (mOptionsMenu != null) mOptionsMenu.setOnChangedListener(() -> bar.setMenu(menu));
+        }
+    }
+
+    /** The menu key or openOptionsMenu: the overflow list (anchored to the bar, else the window's top end). */
+    public void openOptionsMenu() {
+        if (mOptionsMenu == null || mMenuInvalidated) rebuildOptionsMenu();
+        if (mOptionsMenu == null) return;
+        onPreparePanel(Window.FEATURE_OPTIONS_PANEL, null, mOptionsMenu);
+        if (mDecor != null && mDecor.actionBar() != null && mDecor.actionBar().getVisibility() == View.VISIBLE) {
+            mDecor.actionBar().showOverflow();
+            return;
+        }
+        View anchor = getWindow().peekDecorView();
+        if (anchor == null) return;
+        mMenuPopup = new com.android.internal.view.menu.MenuPopupHelper(this, mOptionsMenu, anchor);
+        mMenuPopup.setGravity(android.view.Gravity.END);
+        final Menu shown = mOptionsMenu;
+        mMenuPopup.setOnDismissListener(() -> onPanelClosed(Window.FEATURE_OPTIONS_PANEL, shown));
+        mMenuPopup.show();
+    }
+
+    public void closeOptionsMenu() {
+        if (mMenuPopup != null) mMenuPopup.dismiss();
+        if (mDecor != null && mDecor.actionBar() != null) mDecor.actionBar().closeOverflow();
+    }
+
+    /** The bar's Up arrow: an android.R.id.home item, as Android sends it. */
+    void navigateHome() {
+        com.android.internal.view.menu.MenuBuilder m = new com.android.internal.view.menu.MenuBuilder(this);
+        onMenuItemSelected(Window.FEATURE_OPTIONS_PANEL, m.add(0, DecorView.ActionBarView.HOME_ID, 0, ""));
+    }
+
+    public void registerForContextMenu(View view) { view.setOnCreateContextMenuListener(this); }
+    public void unregisterForContextMenu(View view) { view.setOnCreateContextMenuListener(null); }
+    public void openContextMenu(View view) { view.showContextMenu(); }
+    public void closeContextMenu() {}
+    public boolean onContextItemSelected(MenuItem item) { return false; }
+    public void onContextMenuClosed(Menu menu) {}
 
     public boolean onCreateOptionsMenu(Menu menu) { return true; }
     public boolean onPrepareOptionsMenu(Menu menu) { return true; }
@@ -428,19 +490,28 @@ public class Activity extends ContextThemeWrapper
 
     @Override
     public boolean onCreatePanelMenu(int featureId, Menu menu) {
-        return featureId == Window.FEATURE_OPTIONS_PANEL && onCreateOptionsMenu(menu);
+        if (featureId != Window.FEATURE_OPTIONS_PANEL) return false;
+        boolean show = onCreateOptionsMenu(menu);
+        return mFragments.dispatchCreateOptionsMenu(menu, getMenuInflater()) | show;
     }
 
     @Override
     public boolean onPreparePanel(int featureId, View view, Menu menu) {
-        return featureId != Window.FEATURE_OPTIONS_PANEL || onPrepareOptionsMenu(menu);
+        if (featureId != Window.FEATURE_OPTIONS_PANEL) return true;
+        boolean show = onPrepareOptionsMenu(menu);
+        mFragments.dispatchPrepareOptionsMenu(menu);
+        return show;
     }
 
     @Override public boolean onMenuOpened(int featureId, Menu menu) { return true; }
 
     @Override
     public boolean onMenuItemSelected(int featureId, MenuItem item) {
+        if (featureId == Window.FEATURE_CONTEXT_MENU) {
+            return onContextItemSelected(item) || mFragments.dispatchContextItemSelected(item);
+        }
         if (onOptionsItemSelected(item)) return true;
+        if (mFragments.dispatchOptionsItemSelected(item)) return true;
         if (item.getItemId() == 0x0102002c && mActionBar != null) {  // android.R.id.home
             return onNavigateUp();
         }
@@ -490,6 +561,10 @@ public class Activity extends ContextThemeWrapper
             onBackPressed();
             return true;
         }
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            openOptionsMenu();
+            return true;
+        }
         return false;
     }
 
@@ -530,6 +605,9 @@ public class Activity extends ContextThemeWrapper
         mResumed = true;
         mFragments.dispatch(Fragment.RESUMED);
         onPostResume();
+        // The platform action bar shows the options menu. Without one (AppCompat draws its own
+        // bar) the menu is built only when asked for, so the app's own item references stay valid.
+        if (mOptionsMenu == null && mDecor != null && mDecor.actionBar() != null) invalidateOptionsMenu();
     }
 
     final void performPause() {

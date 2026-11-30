@@ -15,7 +15,7 @@ import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
 /** Shows the first child whose state spec matches the current state (a <selector>). */
-public class StateListDrawable extends Drawable implements Drawable.Callback {
+public class StateListDrawable extends DrawableContainer {
     private final List<int[]> specs = new ArrayList<>();
     private final List<Drawable> drawables = new ArrayList<>();
     private int current = -1;
@@ -32,6 +32,20 @@ public class StateListDrawable extends Drawable implements Drawable.Callback {
     @Override
     public Drawable getCurrent() {
         return current >= 0 ? drawables.get(current) : null;
+    }
+
+    @Override
+    Drawable[] children() { return drawables.toArray(new Drawable[0]); }
+
+    public int getStateCount() { return specs.size(); }
+    public int[] getStateSet(int index) { return specs.get(index); }
+    public Drawable getStateDrawable(int index) { return drawables.get(index); }
+
+    public int findStateDrawableIndex(int[] stateSet) {
+        for (int i = 0; i < specs.size(); i++) {
+            if (StateSet.stateSetMatches(specs.get(i), stateSet)) return i;
+        }
+        return -1;
     }
 
     @Override public boolean isStateful() { return true; }

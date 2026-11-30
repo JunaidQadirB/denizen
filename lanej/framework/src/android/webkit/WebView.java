@@ -75,6 +75,40 @@ public class WebView extends AbsoluteLayout {
     /** As on Android: lets Safari's Web Inspector attach to WebViews created afterwards. */
     public static void setWebContentsDebuggingEnabled(boolean enabled) { sDebuggingEnabled = enabled; }
 
+    // ---- static calls about the WebView provider (on Android, the WebView APK)
+
+    /** The class loader of the WebView implementation: ours lives in the framework. */
+    public static ClassLoader getWebViewClassLoader() { return WebView.class.getClassLoader(); }
+
+    /** The WebView provider package. Here it is WebKit; apps compare the version, so give one. */
+    public static android.content.pm.PackageInfo getCurrentWebViewPackage() {
+        android.content.pm.PackageInfo info = new android.content.pm.PackageInfo();
+        info.packageName = "com.android.webview";
+        info.versionName = "120.0.6099.0";
+        info.versionCode = 609900000;
+        return info;
+    }
+
+    public static void setDataDirectorySuffix(String suffix) {}
+    public static void disableWebView() {}
+    public static void startSafeBrowsing(Context context, ValueCallback<Boolean> callback) {
+        if (callback != null) callback.onReceiveValue(false);
+    }
+    public static void setSafeBrowsingAllowlist(java.util.Set<String> hosts, ValueCallback<Boolean> callback) {
+        if (callback != null) callback.onReceiveValue(true);
+    }
+    public static android.net.Uri getSafeBrowsingPrivacyPolicyUrl() {
+        return android.net.Uri.parse("https://policies.google.com/privacy");
+    }
+    public static void clearClientCertPreferences(Runnable onCleared) {
+        if (onCleared != null) onCleared.run();
+    }
+    public static void enableSlowWholeDocumentDraw() {}
+
+    public void setRendererPriorityPolicy(int rendererRequestedPriority, boolean waivedWhenNotVisible) {}
+    public int getRendererRequestedPriority() { return 2; }
+    public boolean getRendererPriorityWaivedWhenNotVisible() { return false; }
+
     /** @hide WebKit's own user agent string. */
     static String defaultUserAgent() {
         WebKitLoader.ensure();

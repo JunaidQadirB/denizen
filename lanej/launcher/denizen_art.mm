@@ -22,9 +22,9 @@
 //   DENIZEN_HEADLESS=1            no Dock icon, no focus, window off screen (scripted input still works)
 //   DENIZEN_FIRST_FRAME_LOG=1     log the first frame's time since process start
 //   DENIZEN_SCRIPT=<steps>        after the first frame, run ';'-separated steps:
-//       wait:<ms>  click:<x>,<y>  down:<x>,<y>  up:<x>,<y>  drag:<x0>,<y0>,<x1>,<y1>
+//       wait:<ms>  click:<x>,<y>  rclick:<x>,<y> (right-click)  down:<x>,<y>  up:<x>,<y>  drag:<x0>,<y0>,<x1>,<y1>
 //       fling:<x0>,<y0>,<x1>,<y1>,<ms> (a drag spread over ms, so it has a velocity)
-//       scroll:<x>,<y>,<dy>  type:<text>  key:<back|enter|tab|del|esc|left|right>  quit
+//       scroll:<x>,<y>,<dy>  type:<text>  key:<back|enter|tab|del|esc|left|right|menu>  quit
 //       snap:<file.png> (the content view's pixels)  wsnap:<file.png> (the window, as composited)
 //     Coordinates are points (dp) in the content view, from the top-left. The
 //     events go through NSWindow sendEvent:, the same path as real input.
@@ -59,6 +59,7 @@
 #include <algorithm>
 #include <fcntl.h>
 #include <map>
+#include <mutex>
 #include <string>
 #include <tuple>
 #include <utility>
@@ -278,12 +279,67 @@ jstring FromUtf16(JNIEnv* env, const char16_t* chars, size_t len) {
 
 // ------------------------------------------------------------------ fonts
 
-// key (Typeface.nativeKey): bits 0-1 style (2 = italic), bits 4-7 weight/100, bits 8-9 family.
+// Fonts an app loaded from its own files (Typeface.createFromFile/Asset, Resources.getFont):
+// family 3 is the first. Never unregistered; an app loads a handful.
+std::mutex gCustomFontsLock;
+std::vector<CTFontDescriptorRef> gCustomFonts;
+
+// Typeface.nativeRegisterFont: a font file's bytes -> its family number, or -1 if it is no font.
+jint Typeface_registerFont(JNIEnv* env, jclass, jbyteArray bytes) {
+  jsize n = env->GetArrayLength(bytes);
+  NSMutableData* data = [NSMutableData dataWithLength:static_cast<NSUInteger>(n)];
+  env->GetByteArrayRegion(bytes, 0, n, static_cast<jbyte*>(data.mutableBytes));
+  CTFontDescriptorRef d = CTFontManagerCreateFontDescriptorFromData((__bridge CFDataRef)data);
+  if (d == nullptr) return -1;
+  std::lock_guard<std::mutex> lock(gCustomFontsLock);
+  if (gCustomFonts.size() >= 250) {
+    CFRelease(d);
+    return -1;
+  }
+  gCustomFonts.push_back(d);
+  return static_cast<jint>(gCustomFonts.size() - 1 + 3);
+}
+
+// A face of a custom font at a size: the file's own face, made bold or italic when asked for
+// and the font has such a face (else the face itself, as Android draws it).
+CTFontRef CustomFontFor(float size, int family, int key) {
+  CTFontDescriptorRef d;
+  {
+    std::lock_guard<std::mutex> lock(gCustomFontsLock);
+    size_t i = static_cast<size_t>(family - 3);
+    if (i >= gCustomFonts.size()) return nullptr;
+    d = gCustomFonts[i];
+  }
+  CTFontRef font = CTFontCreateWithFontDescriptor(d, size, nullptr);
+  CTFontSymbolicTraits want = 0;
+  if (((key >> 4) & 0xf) >= 6) want |= kCTFontTraitBold;
+  if (key & 2) want |= kCTFontTraitItalic;
+  if (want != 0 && (CTFontGetSymbolicTraits(font) & want) != want) {
+    CTFontRef styled = CTFontCreateCopyWithSymbolicTraits(font, size, nullptr, want, want);
+    if (styled != nullptr) {
+      CFRelease(font);
+      font = styled;
+    }
+  }
+  return font;
+}
+
+// key (Typeface.nativeKey): bits 0-1 style (2 = italic), bits 4-7 weight/100, bits 8-15 family
+// (0 sans-serif, 1 serif, 2 monospace, 3 and up the app's own fonts).
 CTFontRef FontFor(float size, int key) {
+  static std::mutex lock;
   static std::map<std::pair<float, int>, CTFontRef> cache;
+  std::lock_guard<std::mutex> guard(lock);
   auto cacheKey = std::make_pair(size, key);
   auto it = cache.find(cacheKey);
   if (it != cache.end()) return it->second;
+  if (((key >> 8) & 0xff) >= 3) {
+    CTFontRef custom = CustomFontFor(size, (key >> 8) & 0xff, key);
+    if (custom != nullptr) {
+      cache[cacheKey] = custom;  // kept for the life of the process
+      return custom;
+    }
+  }
   int hundreds = (key >> 4) & 0xf;
   if (hundreds == 0) hundreds = (key & 1) ? 7 : 4;
   static const NSFontWeight kWeights[] = {
@@ -292,7 +348,7 @@ CTFontRef FontFor(float size, int key) {
       NSFontWeightHeavy, NSFontWeightBlack};
   NSFont* font = [NSFont systemFontOfSize:size weight:kWeights[hundreds > 9 ? 9 : hundreds]];
   NSFontDescriptor* d = font.fontDescriptor;
-  int family = (key >> 8) & 0x3;
+  int family = (key >> 8) & 0xff;
   if (family == 1) d = [d fontDescriptorWithDesign:NSFontDescriptorSystemDesignSerif] ?: d;
   if (family == 2) d = [d fontDescriptorWithDesign:NSFontDescriptorSystemDesignMonospaced] ?: d;
   if (key & 2) d = [d fontDescriptorWithSymbolicTraits:d.symbolicTraits | NSFontDescriptorTraitItalic];
@@ -1302,6 +1358,7 @@ int AndroidKeyCode(unsigned short mac) {
       {0x24, 66}, {0x4C, 160}, {0x33, 67}, {0x75, 112}, {0x30, 61}, {0x31, 62},
       {0x35, 111}, {0x7B, 21}, {0x7C, 22}, {0x7D, 20}, {0x7E, 19}, {0x73, 122},
       {0x77, 123}, {0x74, 92}, {0x79, 93},                                     // controls
+      {0x78, 82}, {0x6E, 82},  // F2 and the PC context-menu key: KEYCODE_MENU, as on Android's emulator
       {0x2B, 55}, {0x2F, 56}, {0x1B, 69}, {0x18, 70}, {0x21, 71}, {0x1E, 72},
       {0x29, 74}, {0x27, 75}, {0x2C, 76}, {0x2A, 73}, {0x32, 68},              // punctuation
   };
@@ -1340,6 +1397,8 @@ struct Tile {
   IOSurfaceRef shown;
   double changedAt;                    // when the tile last changed (spare buffers go after a pause)
 };
+
+bool gControlClick = false;  // a Control-click is in progress (it is a right-click)
 
 @interface DZView : NSView
 @property(nonatomic) jobject root;  // global ref to the ViewRootImpl
@@ -1609,14 +1668,30 @@ CGContextRef SurfaceContext(IOSurfaceRef s) {
   CheckJava(gEnv, "ViewRootImpl.onMouse");
 }
 - (void)mouseDown:(NSEvent*)event {
+  if (event.modifierFlags & NSEventModifierFlagControl) {
+    gControlClick = true;  // its drags and release belong to the right-click
+    [self rightMouseDown:event];
+    return;
+  }
   [self sendMouse:0 event:event];  // ACTION_DOWN
 }
 - (void)mouseDragged:(NSEvent*)event {
+  if (gControlClick) return;
   [self sendMouse:2 event:event];  // ACTION_MOVE
 }
 - (void)mouseUp:(NSEvent*)event {
+  if (gControlClick) {
+    gControlClick = false;
+    return;
+  }
   [self sendMouse:1 event:event];  // ACTION_UP
 }
+// A right-click (or Control-click) is Android's long press: it opens context menus and item
+// actions. The press and release happen at once, on the button going down.
+- (void)rightMouseDown:(NSEvent*)event {
+  [self sendMouse:100 event:event];  // ViewRootImpl.ACTION_SECONDARY_CLICK
+}
+- (void)rightMouseUp:(NSEvent*)event {}
 - (void)otherMouseUp:(NSEvent*)event {
   if (event.buttonNumber == 3) [self sendBackKey];  // the mouse's back button
 }
@@ -1863,6 +1938,9 @@ bool IgnoresRealKeys() {
   } else if ([verb isEqualToString:@"click"] && nums.count == 2) {
     [self postMouse:NSEventTypeLeftMouseDown x:nums[0].doubleValue y:nums[1].doubleValue];
     [self postMouse:NSEventTypeLeftMouseUp x:nums[0].doubleValue y:nums[1].doubleValue];
+  } else if ([verb isEqualToString:@"rclick"] && nums.count == 2) {
+    [self postMouse:NSEventTypeRightMouseDown x:nums[0].doubleValue y:nums[1].doubleValue];
+    [self postMouse:NSEventTypeRightMouseUp x:nums[0].doubleValue y:nums[1].doubleValue];
   } else if ([verb isEqualToString:@"down"] && nums.count == 2) {
     [self postMouse:NSEventTypeLeftMouseDown x:nums[0].doubleValue y:nums[1].doubleValue];
   } else if ([verb isEqualToString:@"up"] && nums.count == 2) {
@@ -1909,6 +1987,7 @@ bool IgnoresRealKeys() {
     static NSDictionary<NSString*, NSArray*>* const kKeys = @{
       @"enter" : @[ @0x24, @"\r" ], @"tab" : @[ @0x30, @"\t" ], @"del" : @[ @0x33, @"\x7f" ],
       @"esc" : @[ @0x35, @"\x1b" ], @"back" : @[ @0x35, @"\x1b" ],
+      @"menu" : @[ @0x78, @"" ],  // F2 (NSF2FunctionKey): KEYCODE_MENU
       @"left" : @[ @0x7B, @"" ], @"right" : @[ @0x7C, @"" ],
     };
     NSArray* k = kKeys[arg];
@@ -2153,6 +2232,9 @@ void RegisterNatives(JNIEnv* env) {
       NM("nativeMeasureText", "(Ljava/lang/String;FI)F", Paint_measureText),
       NM("nativeGetFontMetrics", "(FI[F)V", Paint_getFontMetrics),
   };
+  static const JNINativeMethod typeface[] = {
+      NM("nativeRegisterFont", "([B)I", Typeface_registerFont),
+  };
   static const JNINativeMethod canvas[] = {
       NM("nativeSave", "(J)V", Canvas_save),
       NM("nativeRestore", "(J)V", Canvas_restore),
@@ -2252,6 +2334,7 @@ void RegisterNatives(JNIEnv* env) {
   };
   REGISTER("android/graphics/Path", path);
   REGISTER("android/graphics/Paint", paint);
+  REGISTER("android/graphics/Typeface", typeface);
   REGISTER("android/graphics/Canvas", canvas);
   REGISTER("android/graphics/Bitmap", bitmap);
   REGISTER("android/content/res/AssetManager", assets);

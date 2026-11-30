@@ -14,7 +14,7 @@ import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserException;
 
 /** Shows the first child whose [minLevel, maxLevel] holds the current level (a <level-list>). */
-public class LevelListDrawable extends Drawable implements Drawable.Callback {
+public class LevelListDrawable extends DrawableContainer {
     private static final int[] ATTRS = sortedAttrs(Attrs.minLevel, Attrs.maxLevel, Attrs.drawable);
 
     private final List<int[]> mRanges = new ArrayList<>();
@@ -44,6 +44,9 @@ public class LevelListDrawable extends Drawable implements Drawable.Callback {
     public Drawable getCurrent() {
         return mCurrent >= 0 ? mDrawables.get(mCurrent) : null;
     }
+
+    @Override
+    Drawable[] children() { return mDrawables.toArray(new Drawable[0]); }
 
     @Override
     protected boolean onLevelChange(int level) {

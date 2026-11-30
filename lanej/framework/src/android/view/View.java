@@ -83,7 +83,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
             Attrs.paddingRight, Attrs.paddingBottom, Attrs.paddingStart, Attrs.paddingEnd,
             Attrs.focusable, Attrs.focusableInTouchMode, Attrs.visibility, Attrs.clickable,
             Attrs.minWidth, Attrs.minHeight, Attrs.onClick, Attrs.alpha,
-            Attrs.contentDescription, Attrs.elevation);
+            Attrs.contentDescription, Attrs.elevation, Attrs.longClickable, Attrs.duplicateParentState);
 
     /** @hide A copy of ids sorted ascending, as obtainStyledAttributes wants. */
     public static int[] sorted(int... ids) {
@@ -160,6 +160,8 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
         mTag = a.getTextAttr(Attrs.tag);
         mEnabled = a.getBooleanAttr(Attrs.enabled, true);
         mClickable = a.getBooleanAttr(Attrs.clickable, false);
+        mLongClickable = a.getBooleanAttr(Attrs.longClickable, mLongClickable);
+        mDuplicateParentState = a.getBooleanAttr(Attrs.duplicateParentState, false);
         mFocusable = a.getBooleanAttr(Attrs.focusable, false);
         mFocusableInTouchMode = a.getBooleanAttr(Attrs.focusableInTouchMode, false);
         if (mFocusableInTouchMode) {
@@ -835,7 +837,22 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
         return mDrawableState;
     }
 
+    private boolean mDuplicateParentState;
+
+    /** The view takes its drawable state (pressed, focused, ...) from its parent. */
+    public void setDuplicateParentStateEnabled(boolean enabled) {
+        if (mDuplicateParentState != enabled) {
+            mDuplicateParentState = enabled;
+            refreshDrawableState();
+        }
+    }
+
+    public boolean isDuplicateParentStateEnabled() { return mDuplicateParentState; }
+
     protected int[] onCreateDrawableState(int extraSpace) {
+        if (mDuplicateParentState && mParent instanceof View) {
+            return ((View) mParent).onCreateDrawableState(extraSpace);
+        }
         int[] s = new int[7 + extraSpace];
         int n = 0;
         s[n++] = Attrs.state_window_focused;
@@ -910,9 +927,13 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
         return false;
     }
 
+    /** The long-click listener, else the context menu (as Android does). */
     public boolean performLongClick() {
-        return mOnLongClickListener != null && mOnLongClickListener.onLongClick(this);
+        if (mOnLongClickListener != null && mOnLongClickListener.onLongClick(this)) return true;
+        return showContextMenu();
     }
+
+    public boolean performLongClick(float x, float y) { return performLongClick(); }
 
     /** Resolves android:onClick="name" to a public name(View) method on the context. */
     private static final class DeclaredOnClickListener implements OnClickListener {
@@ -990,14 +1011,26 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 setPressed(true);
+                mHasPerformedLongPress = false;
+                if (mLongClickable) {
+                    postLongPress(() -> {
+                        mPendingLongPress = null;
+                        if (mPressed && performLongClick()) {
+                            mHasPerformedLongPress = true;
+                            setPressed(false);
+                        }
+                    });
+                }
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (!pointInView(event.getX(), event.getY(), touchSlop())) {
+                    cancelLongPress();
                     setPressed(false);
                 }
                 break;
             case MotionEvent.ACTION_UP:
-                if (mPressed) {
+                cancelLongPress();
+                if (mPressed && !mHasPerformedLongPress) {
                     boolean focusTaken = false;
                     if (mFocusable && mFocusableInTouchMode && !isFocused()) {
                         focusTaken = requestFocus();
@@ -1007,8 +1040,10 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
                         performClick();
                     }
                 }
+                setPressed(false);
                 break;
             case MotionEvent.ACTION_CANCEL:
+                cancelLongPress();
                 setPressed(false);
                 break;
             default:
@@ -1311,7 +1346,92 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 
     public KeyEvent.DispatcherState getKeyDispatcherState() { return new KeyEvent.DispatcherState(); }
     public final void cancelPendingInputEvents() {}
-    public void cancelLongPress() {}
+    // ---------------------------------------------------------------- long press and context menus
+
+    private Runnable mPendingLongPress;
+    private boolean mHasPerformedLongPress;
+    private static View sLongPressOwner;  // the view whose long press is pending (a right-click fires it now)
+
+    /**
+     * @hide Runs r after the long-press timeout unless cancelled first (moving off, lifting,
+     * cancel). AbsListView uses it for item long presses.
+     */
+    protected final void postLongPress(Runnable r) {
+        cancelLongPress();
+        mPendingLongPress = r;
+        sLongPressOwner = this;
+        postDelayed(r, ViewConfiguration.getLongPressTimeout());
+    }
+
+    public void cancelLongPress() {
+        if (mPendingLongPress != null) {
+            removeCallbacks(mPendingLongPress);
+            mPendingLongPress = null;
+        }
+        if (sLongPressOwner == this) sLongPressOwner = null;
+    }
+
+    /**
+     * @hide A right-click: the long press the button-down scheduled happens now, as holding
+     * would make it happen. False when the press scheduled none.
+     */
+    public static boolean firePendingLongPress() {
+        View v = sLongPressOwner;
+        if (v == null || v.mPendingLongPress == null) return false;
+        Runnable r = v.mPendingLongPress;
+        v.cancelLongPress();
+        r.run();
+        return true;
+    }
+
+    /** @hide Whether the current press already ended in a long press (then lifting does not click). */
+    protected final boolean hasPerformedLongPress() { return mHasPerformedLongPress; }
+    protected final void setHasPerformedLongPress(boolean performed) { mHasPerformedLongPress = performed; }
+
+    protected ContextMenu.ContextMenuInfo getContextMenuInfo() { return null; }
+    protected void onCreateContextMenu(ContextMenu menu) {}
+
+    /**
+     * Fills a context menu: this view's own items, its listener's (an Activity that called
+     * registerForContextMenu), then each parent's, each with that view's ContextMenuInfo.
+     */
+    public void createContextMenu(ContextMenu menu) {
+        ContextMenu.ContextMenuInfo info = getContextMenuInfo();
+        if (menu instanceof com.android.internal.view.menu.ContextMenuBuilder) {
+            ((com.android.internal.view.menu.ContextMenuBuilder) menu).setMenuInfo(info);
+        }
+        onCreateContextMenu(menu);
+        if (mContextMenuListener != null) mContextMenuListener.onCreateContextMenu(menu, this, info);
+        if (mParent != null) mParent.createContextMenu(menu);
+    }
+
+    /** Builds this view's context menu and shows it as a dialog; false when it has no items. */
+    public boolean showContextMenu() {
+        com.android.internal.view.menu.ContextMenuBuilder menu =
+                new com.android.internal.view.menu.ContextMenuBuilder(getContext());
+        createContextMenu(menu);
+        if (!menu.hasVisibleItems()) return false;
+        final android.app.Activity activity = findActivity(getContext());
+        menu.setCallback((m, item) -> activity != null
+                && activity.onMenuItemSelected(Window.FEATURE_CONTEXT_MENU, item));
+        com.android.internal.view.menu.MenuPopupHelper helper =
+                new com.android.internal.view.menu.MenuPopupHelper(getContext(), menu, this);
+        if (activity != null) helper.setOnDismissListener(() -> activity.onContextMenuClosed(menu));
+        helper.showAsDialog(menu.getHeaderTitle());
+        return true;
+    }
+
+    public boolean showContextMenu(float x, float y) { return showContextMenu(); }
+
+    /** @hide The Activity a context leads to through its wrappers, or null. */
+    public static android.app.Activity findActivity(Context context) {
+        for (int i = 0; context != null && i < 16; i++) {
+            if (context instanceof android.app.Activity) return (android.app.Activity) context;
+            if (!(context instanceof android.content.ContextWrapper)) break;
+            context = ((android.content.ContextWrapper) context).getBaseContext();
+        }
+        return null;
+    }
 
     public void setOnApplyWindowInsetsListener(OnApplyWindowInsetsListener listener) { mInsetsListener = listener; }
 
@@ -1336,7 +1456,10 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public void addOnLayoutChangeListener(OnLayoutChangeListener l) { mLayoutChangeListeners.add(l); }
     public void removeOnLayoutChangeListener(OnLayoutChangeListener l) { mLayoutChangeListeners.remove(l); }
     public void setOnScrollChangeListener(OnScrollChangeListener l) { mScrollChangeListener = l; }
-    public void setOnCreateContextMenuListener(OnCreateContextMenuListener l) { mContextMenuListener = l; }
+    public void setOnCreateContextMenuListener(OnCreateContextMenuListener l) {
+        if (!mLongClickable) setLongClickable(true);  // as on Android: a context menu opens on a long press
+        mContextMenuListener = l;
+    }
 
     /** @hide */
     void notifyAttachListeners(boolean attached) {
@@ -1595,7 +1718,6 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
     public void setAnimation(android.view.animation.Animation animation) {}
     public android.view.animation.Animation getAnimation() { return null; }
     public boolean performContextClick() { return false; }
-    public boolean showContextMenu() { return false; }
     public boolean isScrollContainer() { return false; }
     public int getVerticalScrollbarWidth() { return 0; }
     public boolean awakenScrollBars() { return false; }

@@ -351,6 +351,54 @@ public class Resources {
         return name.substring(name.lastIndexOf('/') + 1);
     }
 
+    /** "drawable", "string", ...: the middle part of "package:type/entry". */
+    public String getResourceTypeName(int resid) {
+        String name = getResourceName(resid);
+        int colon = name.indexOf(':');
+        int slash = name.indexOf('/', colon + 1);
+        return name.substring(colon + 1, slash < 0 ? name.length() : slash);
+    }
+
+    public String getResourcePackageName(int resid) {
+        String name = getResourceName(resid);
+        int colon = name.indexOf(':');
+        return colon < 0 ? "" : name.substring(0, colon);
+    }
+
+    /**
+     * A font resource: a font file (res/font/x.ttf) or a font-family XML, whose first font
+     * with a matching weight and style (or simply the first) is loaded.
+     */
+    public android.graphics.Typeface getFont(int id) {
+        TypedValue value = new TypedValue();
+        getValue(id, value, true);
+        if (value.type != TypedValue.TYPE_STRING || value.string == null) {
+            throw new NotFoundException("Font resource ID #0x" + Integer.toHexString(id));
+        }
+        String file = value.string.toString();
+        if (file.endsWith(".xml")) {
+            try (XmlResourceParser p = assets.openXmlBlock(value.assetCookie, file)) {
+                int type;
+                while ((type = p.next()) != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                    if (type != org.xmlpull.v1.XmlPullParser.START_TAG || !"font".equals(p.getName())) continue;
+                    for (int i = 0; i < p.getAttributeCount(); i++) {
+                        if ("font".equals(p.getAttributeName(i))) {
+                            int ref = p.getAttributeResourceValue(i, 0);
+                            if (ref != 0 && ref != id) return getFont(ref);
+                        }
+                    }
+                }
+            } catch (NotFoundException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new NotFoundException("Font resource ID #0x" + Integer.toHexString(id), e);
+            }
+            // A downloadable font (a provider query): not available here; the default face.
+            return android.graphics.Typeface.DEFAULT;
+        }
+        return android.graphics.Typeface.createFromData(file, assets.readFile(value.assetCookie, file));
+    }
+
     public InputStream openRawResource(int id) {
         TypedValue value = new TypedValue();
         getValue(id, value, true);

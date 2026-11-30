@@ -472,9 +472,22 @@ public final class ViewRootImpl implements ViewParent {
         canvas.restore();
     }
 
-    /** Mouse button 1 as a finger: action is ACTION_DOWN, ACTION_MOVE or ACTION_UP; pixels. */
+    /** onMouse's action for a right-click (secondary button down and up). */
+    private static final int ACTION_SECONDARY_CLICK = 100;
+
+    /**
+     * Mouse button 1 as a finger: action is ACTION_DOWN, ACTION_MOVE or ACTION_UP; pixels.
+     * ACTION_SECONDARY_CLICK is a right-click.
+     */
     private void onMouse(int action, float x, float y) {
         if (mView == null) return;
+        if (action == ACTION_SECONDARY_CLICK) {
+            // A right-click is a long press: press, fire the long press the press scheduled, cancel.
+            onMouse(MotionEvent.ACTION_DOWN, x, y);
+            View.firePendingLongPress();
+            onMouse(MotionEvent.ACTION_CANCEL, x, y);
+            return;
+        }
         long now = SystemClock.uptimeMillis();
         if (action == MotionEvent.ACTION_DOWN) mDownTime = now;
         MotionEvent ev = MotionEvent.obtain(mDownTime, now, action, x, y, 0);

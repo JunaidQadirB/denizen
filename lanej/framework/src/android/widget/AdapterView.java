@@ -69,8 +69,35 @@ public abstract class AdapterView<T extends Adapter> extends ViewGroup {
         return true;
     }
 
+    /** The item long-click listener, else the context menu with the item's AdapterContextMenuInfo. */
     boolean performItemLongClick(View view, int position, long id) {
-        return mOnItemLongClickListener != null && mOnItemLongClickListener.onItemLongClick(this, view, position, id);
+        if (mOnItemLongClickListener != null && mOnItemLongClickListener.onItemLongClick(this, view, position, id)) {
+            return true;
+        }
+        mContextMenuInfo = new AdapterContextMenuInfo(view, position, id);
+        try {
+            return view.showContextMenu();
+        } finally {
+            mContextMenuInfo = null;
+        }
+    }
+
+    private android.view.ContextMenu.ContextMenuInfo mContextMenuInfo;
+
+    @Override
+    protected android.view.ContextMenu.ContextMenuInfo getContextMenuInfo() { return mContextMenuInfo; }
+
+    /** The item a context menu was opened for. */
+    public static class AdapterContextMenuInfo implements android.view.ContextMenu.ContextMenuInfo {
+        public View targetView;
+        public int position;
+        public long id;
+
+        public AdapterContextMenuInfo(View targetView, int position, long id) {
+            this.targetView = targetView;
+            this.position = position;
+            this.id = id;
+        }
     }
 
     void fireItemSelected(View view, int position, long id) {

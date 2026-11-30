@@ -74,14 +74,30 @@ final class DecorView extends LinearLayout {
         if (mActionBar != null) mActionBar.setTitle(title);
     }
 
-    /** The bar itself: background plus a title, vertically centred, inset 16 dp. */
-    static final class ActionBarView extends FrameLayout {
+    /**
+     * The bar itself: an Up arrow (with DISPLAY_HOME_AS_UP), the title, then the options
+     * menu's action items and an overflow button for the rest, as Android's action bar lays
+     * them out. Glyphs are drawn in the title's color.
+     */
+    static final class ActionBarView extends LinearLayout {
+        static final int HOME_ID = 0x0102002c;  // android.R.id.home
+
         private final TextView mTitle;
+        private final Glyph mUp;
+        private final LinearLayout mActions;
+        private final Glyph mOverflow;
         private final Paint mShadow = new Paint();
+        private final float mDp;
+        private com.android.internal.view.menu.MenuBuilder mMenu;
+        private com.android.internal.view.menu.MenuPopupHelper mOverflowPopup;
+        private Runnable mOnUp;
+        private View mCustomView;
 
         ActionBarView(Context context, int style, int height) {
             super(context);
-            float dp = context.getResources().getDisplayMetrics().density;
+            setOrientation(HORIZONTAL);
+            setGravity(Gravity.CENTER_VERTICAL);
+            mDp = context.getResources().getDisplayMetrics().density;
             TypedArray a = context.getTheme().obtainStyledAttributes(null, BAR_ATTRS,
                     Attrs.actionBarStyle, style);
             Drawable bg = a.getDrawableAttr(Attrs.background);
@@ -95,12 +111,28 @@ final class DecorView extends LinearLayout {
             } else {
                 mTitle.setTextSize(20);
             }
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER_VERTICAL | Gravity.START);
-            lp.leftMargin = Math.round(16 * dp);
-            lp.rightMargin = Math.round(16 * dp);
+            int bar = height > 0 ? height : Math.round(56 * mDp);
+
+            mUp = new Glyph(context, Glyph.UP);
+            mUp.setVisibility(GONE);
+            mUp.setOnClickListener(v -> { if (mOnUp != null) mOnUp.run(); });
+            addView(mUp, new LinearLayout.LayoutParams(bar, bar));
+
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            lp.leftMargin = Math.round(16 * mDp);
+            lp.rightMargin = Math.round(8 * mDp);
             addView(mTitle, lp);
+
+            mActions = new LinearLayout(context);
+            mActions.setOrientation(HORIZONTAL);
+            mActions.setGravity(Gravity.CENTER_VERTICAL);
+            addView(mActions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, bar));
+
+            mOverflow = new Glyph(context, Glyph.OVERFLOW);
+            mOverflow.setVisibility(GONE);
+            mOverflow.setContentDescription("More options");
+            mOverflow.setOnClickListener(v -> showOverflow());
+            addView(mOverflow, new LinearLayout.LayoutParams(Math.round(48 * mDp), bar));
             mShadow.setColor(0x33000000);
         }
 
@@ -112,10 +144,162 @@ final class DecorView extends LinearLayout {
             return mTitle.getText();
         }
 
+        void setTitleVisible(boolean visible) {
+            mTitle.setVisibility(visible ? VISIBLE : INVISIBLE);
+        }
+
+        void setHomeAsUp(boolean up, Runnable onUp) {
+            mOnUp = onUp;
+            mUp.setVisibility(up ? VISIBLE : GONE);
+            ((LinearLayout.LayoutParams) mTitle.getLayoutParams()).leftMargin = Math.round((up ? 8 : 16) * mDp);
+            mTitle.requestLayout();
+        }
+
+        void setCustomView(View view) {
+            if (mCustomView != null) removeView(mCustomView);
+            mCustomView = view;
+            if (view != null) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+                addView(view, indexOfChild(mTitle) + 1, lp);
+            }
+        }
+
+        View getCustomView() { return mCustomView; }
+
+        int glyphColor() { return mTitle.getCurrentTextColor(); }
+
+        /** Shows a menu's items: the ones asking for the bar (room for about half the width), the rest behind ⋮. */
+        void setMenu(com.android.internal.view.menu.MenuBuilder menu) {
+            mMenu = menu;
+            if (mOverflowPopup != null) mOverflowPopup.dismiss();
+            mActions.removeAllViews();
+            boolean overflow = false;
+            if (menu != null) {
+                int room = Math.max(2, Math.round((getWidth() > 0 ? getWidth() : 360 * mDp) / (2 * 48 * mDp)));
+                for (com.android.internal.view.menu.MenuItemImpl item : menu.getVisibleItems()) {
+                    boolean inBar = item.requiresActionButton() || (item.requestsActionButton() && room > 0);
+                    if (!inBar) {
+                        overflow = true;
+                        continue;
+                    }
+                    room--;
+                    mActions.addView(actionButton(item));
+                }
+            }
+            mOverflow.setVisibility(overflow ? VISIBLE : GONE);
+        }
+
+        private View actionButton(com.android.internal.view.menu.MenuItemImpl item) {
+            View custom = item.getActionView();
+            if (custom != null) {
+                if (custom.getParent() instanceof ViewGroup) ((ViewGroup) custom.getParent()).removeView(custom);
+                return custom;
+            }
+            Drawable icon = item.getIcon();
+            View button;
+            if (icon != null && !item.showsTextAsAction()) {
+                android.widget.ImageView image = new android.widget.ImageView(getContext());
+                image.setImageDrawable(icon.mutate());
+                image.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+                if (item.getIconTintList() != null) image.setImageTintList(item.getIconTintList());
+                image.setLayoutParams(new LinearLayout.LayoutParams(Math.round(48 * mDp), ViewGroup.LayoutParams.MATCH_PARENT));
+                image.setContentDescription(item.getTitle());
+                button = image;
+            } else {
+                TextView text = new TextView(getContext());
+                text.setText(item.getTitle());
+                text.setAllCaps(true);
+                text.setTextSize(14);
+                text.setTextColor(glyphColor());
+                text.setGravity(Gravity.CENTER);
+                text.setPadding(Math.round(12 * mDp), 0, Math.round(12 * mDp), 0);
+                text.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                button = text;
+            }
+            button.setEnabled(item.isEnabled());
+            button.setAlpha(item.isEnabled() ? 1f : 0.4f);
+            button.setClickable(true);
+            button.setOnClickListener(v -> {
+                if (item.hasSubMenu()) {
+                    com.android.internal.view.menu.MenuPopupHelper sub = new com.android.internal.view.menu.MenuPopupHelper(
+                            getContext(), (com.android.internal.view.menu.MenuBuilder) item.getSubMenu(), v);
+                    sub.setGravity(Gravity.END);
+                    sub.show();
+                } else {
+                    item.getMenu().performItemAction(item, 0);
+                }
+            });
+            button.setOnLongClickListener(v -> true);
+            return button;
+        }
+
+        /** Opens the overflow list (also the menu key's and openOptionsMenu's action). */
+        boolean showOverflow() {
+            if (mMenu == null) return false;
+            com.android.internal.view.menu.MenuBuilder rest = mMenu;
+            mOverflowPopup = new com.android.internal.view.menu.MenuPopupHelper(getContext(), rest,
+                    mOverflow.getVisibility() == VISIBLE ? mOverflow : this);
+            mOverflowPopup.setGravity(Gravity.END);
+            mOverflowPopup.showOverflowOf(rest, mActionsShown());
+            return true;
+        }
+
+        private java.util.Set<android.view.MenuItem> mActionsShown() {
+            java.util.Set<android.view.MenuItem> shown = new java.util.HashSet<>();
+            if (mMenu == null) return shown;
+            int room = Math.max(2, Math.round((getWidth() > 0 ? getWidth() : 360 * mDp) / (2 * 48 * mDp)));
+            for (com.android.internal.view.menu.MenuItemImpl item : mMenu.getVisibleItems()) {
+                if (item.requiresActionButton() || (item.requestsActionButton() && room > 0)) {
+                    room--;
+                    shown.add(item);
+                }
+            }
+            return shown;
+        }
+
+        void closeOverflow() {
+            if (mOverflowPopup != null) mOverflowPopup.dismiss();
+        }
+
         @Override
         public void draw(Canvas canvas) {
             super.draw(canvas);
             canvas.drawRect(0, getHeight() - 1, getWidth(), getHeight(), mShadow);
+        }
+
+        /** The Up arrow and the overflow dots, drawn in the bar's title color. */
+        private final class Glyph extends View {
+            static final int UP = 0;
+            static final int OVERFLOW = 1;
+            private final int mKind;
+            private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            Glyph(Context context, int kind) {
+                super(context);
+                mKind = kind;
+                setClickable(true);
+                setFocusable(true);
+            }
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                int color = glyphColor();
+                mPaint.setColor(isPressed() ? (color & 0x00FFFFFF) | 0x99000000 : color);
+                float cx = getWidth() / 2f;
+                float cy = getHeight() / 2f;
+                float u = mDp;
+                if (mKind == UP) {
+                    mPaint.setStyle(Paint.Style.STROKE);
+                    mPaint.setStrokeWidth(2 * u);
+                    mPaint.setStrokeCap(Paint.Cap.SQUARE);
+                    canvas.drawLine(cx - 8 * u, cy, cx + 8 * u, cy, mPaint);
+                    canvas.drawLine(cx - 8 * u, cy, cx - 2 * u, cy - 6 * u, mPaint);
+                    canvas.drawLine(cx - 8 * u, cy, cx - 2 * u, cy + 6 * u, mPaint);
+                } else {
+                    mPaint.setStyle(Paint.Style.FILL);
+                    for (int i = -1; i <= 1; i++) canvas.drawCircle(cx, cy + i * 6 * u, 2 * u, mPaint);
+                }
+            }
         }
     }
 }

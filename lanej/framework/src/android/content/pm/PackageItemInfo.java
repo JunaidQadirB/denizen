@@ -32,6 +32,22 @@ public class PackageItemInfo {
         return name != null ? name : packageName;
     }
 
+    /**
+     * The XML resource a meta-data entry points at (android:resource), opened, or null when
+     * there is no such entry. FileProvider reads its paths this way.
+     */
+    public android.content.res.XmlResourceParser loadXmlMetaData(PackageManager pm, String name) {
+        if (metaData == null) return null;
+        int resid = metaData.getInt(name);
+        if (resid == 0) return null;
+        try {
+            return pm.getResourcesForApplication(packageName).getXml(resid);
+        } catch (Exception e) {
+            android.util.Log.w("PackageItemInfo", "meta-data " + name + " of " + this.name + ": " + e);
+            return null;
+        }
+    }
+
     public Drawable loadIcon(PackageManager pm) {
         return pm.getDrawable(packageName, icon, null);
     }

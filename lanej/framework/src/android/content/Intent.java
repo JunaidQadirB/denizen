@@ -161,6 +161,60 @@ public class Intent implements Cloneable, android.os.Parcelable {
         return info == null ? null : new ComponentName(info.activityInfo.packageName, info.activityInfo.name);
     }
 
+    /**
+     * An <intent> element of a resource XML (preference screens, shortcuts): android:action,
+     * data, mimeType, targetPackage and targetClass, with <category> and <extra> children.
+     */
+    public static Intent parseIntent(android.content.res.Resources resources,
+            org.xmlpull.v1.XmlPullParser parser, android.util.AttributeSet attrs)
+            throws org.xmlpull.v1.XmlPullParserException, java.io.IOException {
+        Intent intent = new Intent();
+        String pkg = xmlString(resources, attrs, "targetPackage");
+        String cls = xmlString(resources, attrs, "targetClass");
+        if (pkg != null && cls != null) intent.setComponent(new ComponentName(pkg, cls));
+        intent.setAction(xmlString(resources, attrs, "action"));
+        String data = xmlString(resources, attrs, "data");
+        String mime = xmlString(resources, attrs, "mimeType");
+        intent.setDataAndType(data == null ? null : Uri.parse(data), mime);
+        int depth = parser.getDepth();
+        int type;
+        while ((type = parser.next()) != org.xmlpull.v1.XmlPullParser.END_DOCUMENT
+                && (type != org.xmlpull.v1.XmlPullParser.END_TAG || parser.getDepth() > depth)) {
+            if (type != org.xmlpull.v1.XmlPullParser.START_TAG) continue;
+            String tag = parser.getName();
+            if ("category".equals(tag)) {
+                String c = xmlString(resources, attrs, "name");
+                if (c != null) intent.addCategory(c);
+            } else if ("extra".equals(tag)) {
+                String name = xmlString(resources, attrs, "name");
+                String value = xmlString(resources, attrs, "value");
+                if (name != null) intent.putExtra(name, value);
+            }
+            // Skip the element's own children.
+            int inner = parser.getDepth();
+            while ((type = parser.next()) != org.xmlpull.v1.XmlPullParser.END_DOCUMENT
+                    && (type != org.xmlpull.v1.XmlPullParser.END_TAG || parser.getDepth() > inner)) {}
+        }
+        return intent;
+    }
+
+    /** An android: attribute of the current element by name, references resolved; null if absent. */
+    private static String xmlString(android.content.res.Resources res, android.util.AttributeSet attrs, String name) {
+        for (int i = 0; i < attrs.getAttributeCount(); i++) {
+            if (!name.equals(attrs.getAttributeName(i))) continue;
+            int ref = attrs.getAttributeResourceValue(i, 0);
+            if (ref != 0 && res != null) {
+                try {
+                    return res.getString(ref);
+                } catch (RuntimeException e) {
+                    // not a string resource: fall back to the raw value
+                }
+            }
+            return attrs.getAttributeValue(i);
+        }
+        return null;
+    }
+
     public static Intent makeMainActivity(ComponentName mainActivity) {
         return new Intent(ACTION_MAIN).setComponent(mainActivity).addCategory(CATEGORY_LAUNCHER);
     }

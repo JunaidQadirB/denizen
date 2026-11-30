@@ -71,6 +71,37 @@ public class FragmentManager {
         f.mActivity = null;
     }
 
+    // ---- options and context menus: fragments add to the Activity's, in the order they were added
+
+    boolean dispatchCreateOptionsMenu(android.view.Menu menu, android.view.MenuInflater inflater) {
+        boolean show = false;
+        for (Fragment f : new ArrayList<>(mAdded)) {
+            if (f.showsMenu()) {
+                f.onCreateOptionsMenu(menu, inflater);
+                show = true;
+            }
+        }
+        return show;
+    }
+
+    void dispatchPrepareOptionsMenu(android.view.Menu menu) {
+        for (Fragment f : new ArrayList<>(mAdded)) if (f.showsMenu()) f.onPrepareOptionsMenu(menu);
+    }
+
+    boolean dispatchOptionsItemSelected(android.view.MenuItem item) {
+        for (Fragment f : new ArrayList<>(mAdded)) {
+            if (f.showsMenu() && f.onOptionsItemSelected(item)) return true;
+        }
+        return false;
+    }
+
+    boolean dispatchContextItemSelected(android.view.MenuItem item) {
+        for (Fragment f : new ArrayList<>(mAdded)) {
+            if (f.isAdded() && !f.isHidden() && f.onContextItemSelected(item)) return true;
+        }
+        return false;
+    }
+
     /** Moves every fragment to the Activity's new state. */
     void dispatch(int state) {
         executePendingTransactions();

@@ -338,12 +338,27 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
                 mDragging = false;
                 mMotionPosition = positionAt(ev.getY());
                 View child = childAt(mMotionPosition);
-                if (child != null && mAdapter.isEnabled(mMotionPosition)) child.setPressed(true);
+                setHasPerformedLongPress(false);
+                if (child != null && mAdapter.isEnabled(mMotionPosition)) {
+                    child.setPressed(true);
+                    final int position = mMotionPosition;
+                    if (isLongClickable() || getOnItemLongClickListener() != null) {
+                        postLongPress(() -> {
+                            View c = childAt(position);
+                            if (c == null || mDragging || mMotionPosition != position) return;
+                            if (performItemLongClick(c, position, mAdapter.getItemId(position))) {
+                                setHasPerformedLongPress(true);
+                                c.setPressed(false);
+                            }
+                        });
+                    }
+                }
                 return true;
             }
             case MotionEvent.ACTION_MOVE: {
                 if (!mDragging && Math.abs(ev.getY() - mDownY) > android.view.ViewConfiguration.get(getContext()).getScaledTouchSlop()) {
                     mDragging = true;
+                    cancelLongPress();
                     View child = childAt(mMotionPosition);
                     if (child != null) child.setPressed(false);
                 }
@@ -354,9 +369,10 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
                 return true;
             }
             case MotionEvent.ACTION_UP: {
+                cancelLongPress();
                 View child = childAt(mMotionPosition);
                 if (child != null) child.setPressed(false);
-                if (!mDragging && child != null && mAdapter != null && mAdapter.isEnabled(mMotionPosition)) {
+                if (!mDragging && !hasPerformedLongPress() && child != null && mAdapter != null && mAdapter.isEnabled(mMotionPosition)) {
                     performItemClick(child, mMotionPosition, mAdapter.getItemId(mMotionPosition));
                 }
                 mDragging = false;
@@ -364,6 +380,7 @@ public abstract class AbsListView extends AdapterView<ListAdapter> {
                 return true;
             }
             case MotionEvent.ACTION_CANCEL: {
+                cancelLongPress();
                 View child = childAt(mMotionPosition);
                 if (child != null) child.setPressed(false);
                 mDragging = false;

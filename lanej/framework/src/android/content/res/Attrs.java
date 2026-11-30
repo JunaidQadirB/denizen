@@ -79,6 +79,8 @@ public final class Attrs {
     public static final int focusableInTouchMode = 0x010100db;
     public static final int visibility = 0x010100dc;
     public static final int clickable = 0x010100e5;
+    public static final int longClickable = 0x010100e6;
+    public static final int duplicateParentState = 0x010100e9;
     public static final int layout = 0x010100f2;
     public static final int inflatedId = 0x010100f3;
     public static final int layout_width = 0x010100f4;

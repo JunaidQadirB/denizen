@@ -63,8 +63,41 @@ public class Fragment {
     public void setArguments(Bundle args) { mArguments = args; }
     public final Bundle getArguments() { return mArguments; }
     public void setRetainInstance(boolean retain) {}
-    public void setHasOptionsMenu(boolean hasMenu) {}
-    public void setMenuVisibility(boolean menuVisible) {}
+    boolean mHasMenu;
+    boolean mMenuVisible = true;
+
+    public void setHasOptionsMenu(boolean hasMenu) {
+        if (mHasMenu != hasMenu) {
+            mHasMenu = hasMenu;
+            if (mActivity != null && !mHidden) mActivity.invalidateOptionsMenu();
+        }
+    }
+
+    public void setMenuVisibility(boolean menuVisible) {
+        if (mMenuVisible != menuVisible) {
+            mMenuVisible = menuVisible;
+            if (mHasMenu && mActivity != null && !mHidden) mActivity.invalidateOptionsMenu();
+        }
+    }
+
+    boolean showsMenu() { return mHasMenu && mMenuVisible && !mHidden && isAdded(); }
+
+    public void onCreateOptionsMenu(android.view.Menu menu, android.view.MenuInflater inflater) {}
+    public void onPrepareOptionsMenu(android.view.Menu menu) {}
+    public boolean onOptionsItemSelected(android.view.MenuItem item) { return false; }
+    public void onOptionsMenuClosed(android.view.Menu menu) {}
+    public void onDestroyOptionsMenu() {}
+    public boolean onContextItemSelected(android.view.MenuItem item) { return false; }
+
+    public void onCreateContextMenu(android.view.ContextMenu menu, View v, android.view.ContextMenu.ContextMenuInfo menuInfo) {
+        if (mActivity != null) mActivity.onCreateContextMenu(menu, v, menuInfo);
+    }
+
+    public void registerForContextMenu(View view) {
+        view.setOnCreateContextMenuListener((menu, v, info) -> onCreateContextMenu(menu, v, info));
+    }
+
+    public void unregisterForContextMenu(View view) { view.setOnCreateContextMenuListener(null); }
     public void setUserVisibleHint(boolean isVisibleToUser) {}
     public void startActivity(Intent intent) { mActivity.startActivity(intent); }
     public void startActivityForResult(Intent intent, int requestCode) { mActivity.startActivityForResult(intent, requestCode); }

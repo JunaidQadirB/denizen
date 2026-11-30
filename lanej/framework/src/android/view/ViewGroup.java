@@ -649,8 +649,27 @@ public abstract class ViewGroup extends View implements ViewParent {
         return super.dispatchGenericMotionEvent(ev);
     }
 
+    /**
+     * As Android: pressing a group presses its children that take no clicks of their own
+     * (a list row's text and icon), and unpressing it unpresses them all.
+     */
     @Override
-    protected void dispatchSetPressed(boolean pressed) {}
+    protected void dispatchSetPressed(boolean pressed) {
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (!pressed || (!child.isClickable() && !child.isLongClickable())) child.setPressed(pressed);
+        }
+    }
+
+    /** Children that duplicate this group's state follow it. */
+    @Override
+    protected void drawableStateChanged() {
+        super.drawableStateChanged();
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child.isDuplicateParentStateEnabled()) child.refreshDrawableState();
+        }
+    }
 
     // ---------------------------------------------------------------- focus
 
