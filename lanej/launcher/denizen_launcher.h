@@ -15,3 +15,6 @@ extern "C" void DzRegisterWebKitNatives(JNIEnv* env, DzCheckJavaFn checkJava);
 
 // Registers android.database.sqlite's natives (denizen_sqlite.mm, linked into denizen-art).
 void DzRegisterSqliteNatives(JNIEnv* env, DzCheckJavaFn checkJava);
+
+// Registers android.media.AudioTrack's natives (denizen_audio.mm, linked into denizen-art).
+void DzRegisterAudioNatives(JNIEnv* env, DzCheckJavaFn checkJava);

@@ -25,6 +25,11 @@ public class RippleDrawable extends LayerDrawable {
     private boolean active;
     private final Paint paint = new Paint();
     private final RectF rect = new RectF();
+    private int radius = RADIUS_AUTO;
+    private float hotspotX = Float.NaN;
+    private float hotspotY = Float.NaN;
+
+    public static final int RADIUS_AUTO = -1;
 
     RippleDrawable() {}
 
@@ -37,6 +42,29 @@ public class RippleDrawable extends LayerDrawable {
     public void setColor(ColorStateList color) {
         this.color = color;
         invalidateSelf();
+    }
+
+    /** The ripple circle's radius in pixels, or RADIUS_AUTO (the bounds are covered). */
+    public void setRadius(int radius) { this.radius = radius; invalidateSelf(); }
+    public int getRadius() { return radius; }
+
+    @Override
+    public void setHotspot(float x, float y) {
+        hotspotX = x;
+        hotspotY = y;
+        if (active) invalidateSelf();
+    }
+
+    @Override
+    public Rect getDirtyBounds() {
+        Rect b = new Rect(getBounds());
+        if (radius > 0) {
+            float cx = Float.isNaN(hotspotX) ? b.exactCenterX() : hotspotX;
+            float cy = Float.isNaN(hotspotY) ? b.exactCenterY() : hotspotY;
+            b.union((int) Math.floor(cx - radius), (int) Math.floor(cy - radius),
+                    (int) Math.ceil(cx + radius), (int) Math.ceil(cy + radius));
+        }
+        return b;
     }
 
     @Override public boolean isStateful() { return true; }
@@ -67,8 +95,19 @@ public class RippleDrawable extends LayerDrawable {
             if ((c >>> 24) == 0xFF) c = (c & 0x00FFFFFF) | 0x40000000;  // keep content visible
             paint.setColor(c);
             rect.set(b.left, b.top, b.right, b.bottom);
-            float radius = cornerRadius();
-            canvas.drawRoundRect(rect, radius, radius, paint);
+            if (radius > 0 && layers.isEmpty()) {
+                // A ripple with a set radius (Compose's): a circle at the touch point,
+                // inside the bounds.
+                float cx = Float.isNaN(hotspotX) ? rect.centerX() : hotspotX;
+                float cy = Float.isNaN(hotspotY) ? rect.centerY() : hotspotY;
+                int save = canvas.save();
+                canvas.clipRect(rect);
+                canvas.drawCircle(cx, cy, radius, paint);
+                canvas.restoreToCount(save);
+            } else {
+                float corner = cornerRadius();
+                canvas.drawRoundRect(rect, corner, corner, paint);
+            }
         }
     }
 

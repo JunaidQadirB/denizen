@@ -39,6 +39,16 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 
     protected static final int[] EMPTY_STATE_SET = {};
 
+    /**
+     * @hide What a window shares with its views. AndroidX's WindowInsetsCompat reads
+     * mVisibleInsets through reflection (ViewRootImpl.mAttachInfo); a Mac window has none.
+     */
+    static final class AttachInfo {
+        final android.graphics.Rect mVisibleInsets = new android.graphics.Rect();
+        final android.graphics.Rect mStableInsets = new android.graphics.Rect();
+        final android.graphics.Rect mContentInsets = new android.graphics.Rect();
+    }
+
     /** Packs a size and a mode into an int, exactly as Android does. */
     public static class MeasureSpec {
         private static final int MODE_SHIFT = 30;
@@ -270,17 +280,27 @@ public class View implements Drawable.Callback, KeyEvent.Callback {
 
     /** @hide Called by ViewGroup and ViewRootImpl when the tree joins or leaves a window. */
     void dispatchAttachedToWindow(boolean attached) {
-        if (mAttached == attached) return;
-        mAttached = attached;
+        if (mAttached == attached || mDetaching) return;
         if (attached) {
+            mAttached = true;
             refreshDrawableState();
             onAttachedToWindow();
             notifyAttachListeners(true);
         } else {
-            onDetachedFromWindow();
-            notifyAttachListeners(false);
+            // As on Android, the view still counts as attached (getHandler, isAttachedToWindow)
+            // until its detach callbacks have run.
+            mDetaching = true;
+            try {
+                onDetachedFromWindow();
+                notifyAttachListeners(false);
+            } finally {
+                mDetaching = false;
+                mAttached = false;
+            }
         }
     }
+
+    private boolean mDetaching;
 
     protected void onAttachedToWindow() {}
     protected void onDetachedFromWindow() {}

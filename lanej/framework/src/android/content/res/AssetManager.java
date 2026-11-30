@@ -25,6 +25,98 @@ public final class AssetManager {
     /** @hide */
     public String getApkPath() { return apkPath; }
 
+    // --- The APK's assets/ directory, read straight from its zip. ---
+
+    public static final int ACCESS_UNKNOWN = 0;
+    public static final int ACCESS_RANDOM = 1;
+    public static final int ACCESS_STREAMING = 2;
+    public static final int ACCESS_BUFFER = 3;
+
+    private java.util.zip.ZipFile zip;
+
+    private synchronized java.util.zip.ZipFile zip() throws java.io.IOException {
+        if (zip == null) zip = new java.util.zip.ZipFile(apkPath);
+        return zip;
+    }
+
+    private static String assetPath(String fileName) {
+        while (fileName.startsWith("/")) fileName = fileName.substring(1);
+        return "assets/" + fileName;
+    }
+
+    public java.io.InputStream open(String fileName) throws java.io.IOException {
+        return open(fileName, ACCESS_STREAMING);
+    }
+
+    public java.io.InputStream open(String fileName, int accessMode) throws java.io.IOException {
+        return openEntry(assetPath(fileName), fileName);
+    }
+
+    /** A file anywhere in the APK (e.g. "res/raw/x.ogg"), as Android's openNonAsset. */
+    public java.io.InputStream openNonAsset(String fileName) throws java.io.IOException {
+        return openEntry(fileName, fileName);
+    }
+
+    private java.io.InputStream openEntry(String path, String name) throws java.io.IOException {
+        java.util.zip.ZipFile z = zip();
+        java.util.zip.ZipEntry e = z.getEntry(path);
+        if (e == null || e.isDirectory()) throw new java.io.FileNotFoundException(name);
+        return z.getInputStream(e);
+    }
+
+    /** The names directly under an assets/ directory ("" for the top), files and directories. */
+    public String[] list(String path) throws java.io.IOException {
+        String dir = assetPath(path);
+        if (!dir.endsWith("/")) dir += "/";
+        java.util.TreeSet<String> names = new java.util.TreeSet<>();
+        java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip().entries();
+        while (entries.hasMoreElements()) {
+            String n = entries.nextElement().getName();
+            if (!n.startsWith(dir) || n.length() == dir.length()) continue;
+            String rest = n.substring(dir.length());
+            int slash = rest.indexOf('/');
+            names.add(slash < 0 ? rest : rest.substring(0, slash));
+        }
+        return names.toArray(new String[0]);
+    }
+
+    /**
+     * A file descriptor for an uncompressed asset; compressed ones throw FileNotFoundException,
+     * as on Android. The asset is copied out to a temporary file the descriptor reads.
+     */
+    public AssetFileDescriptor openFd(String fileName) throws java.io.IOException {
+        return openEntryFd(assetPath(fileName), fileName);
+    }
+
+    public AssetFileDescriptor openNonAssetFd(String fileName) throws java.io.IOException {
+        return openEntryFd(fileName, fileName);
+    }
+
+    private AssetFileDescriptor openEntryFd(String path, String name) throws java.io.IOException {
+        java.util.zip.ZipFile z = zip();
+        java.util.zip.ZipEntry e = z.getEntry(path);
+        if (e == null || e.isDirectory()) throw new java.io.FileNotFoundException(name);
+        if (e.getMethod() != java.util.zip.ZipEntry.STORED) {
+            throw new java.io.FileNotFoundException(
+                    "This file can not be opened as a file descriptor; it is probably compressed");
+        }
+        java.io.File tmp = java.io.File.createTempFile("asset", null);
+        try {
+            try (java.io.InputStream in = z.getInputStream(e);
+                    java.io.OutputStream out = new java.io.FileOutputStream(tmp)) {
+                byte[] buf = new byte[65536];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            }
+            android.os.ParcelFileDescriptor pfd =
+                    android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+            return new AssetFileDescriptor(pfd, 0, e.getSize());
+        } finally {
+            tmp.delete();  // an open descriptor keeps the data
+        }
+    }
+
+    public void close() {}
+
     /** @hide Device configuration used to pick resources (density, SDK, screen in dp). */
     public void setConfiguration(int densityDpi, int sdkVersion, int screenWidthDp,
             int screenHeightDp) {

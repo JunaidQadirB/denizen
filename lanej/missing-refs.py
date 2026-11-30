@@ -4,7 +4,8 @@ framework doesn't have, resolved the way ART links: a method or field may live o
 superclass or (for methods) an interface. App classes are followed up to the framework
 class they extend, so `MyActivity.getWindow()` counts as a call into Activity.
 
-    lanej/missing-refs.py <app.apk> [runtime dex dir]
+    lanej/missing-refs.py [-v] <app.apk> [runtime dex dir]
+      -v: under each missing class, the members the app uses from it
       runtime dex dir: default ~/Library/Application Support/Denizen/art/lib/java/dex/art
 
 These are static references, an upper bound: AndroidX keeps code for newer Android
@@ -109,8 +110,10 @@ def is_platform(desc):
 
 
 def main():
-    apk = sys.argv[1]
-    rt = sys.argv[2] if len(sys.argv) > 2 else os.path.expanduser(
+    args = [a for a in sys.argv[1:] if a != '-v']
+    verbose = len(args) != len(sys.argv) - 1
+    apk = args[0]
+    rt = args[1] if len(args) > 1 else os.path.expanduser(
         '~/Library/Application Support/Denizen/art/lib/java/dex/art')
     platform = merge(os.path.join(rt, j) for j in sorted(os.listdir(rt)) if j.endswith('.jar'))
     app_dexes = list(dexes(apk))
@@ -151,6 +154,7 @@ def main():
 
     missing_classes = set()
     missing = collections.defaultdict(set)  # class -> members
+    used = collections.defaultdict(set)  # missing class -> the members the app uses
     for d in app_dexes:
         for t in d.types:
             base = t.lstrip('[')
@@ -165,6 +169,7 @@ def main():
                     continue  # app or library code all the way up
                 if root not in platform:
                     missing_classes.add(root)
+                    used[root].add(f'{name}{sig}' if kind == 'm' else f'{name}:{sig}')
                     continue
                 if lookup(cls, (kind, name, sig)) is False:
                     owner = cls if is_platform(cls) else root
@@ -180,6 +185,9 @@ def main():
     print()
     for c in sorted(missing_classes):
         print(f'  class  {pretty(c)}')
+        if verbose:
+            for m in sorted(used[c]):
+                print(f'      {m}')
     print()
     for c, ms in sorted(missing.items(), key=lambda kv: -len(kv[1])):
         print(f'  {pretty(c)} ({len(ms)})')

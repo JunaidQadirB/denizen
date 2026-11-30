@@ -198,9 +198,11 @@ install -m 755 "$here/launcher/denizen-compile" "$OUT_DIR/bin/denizen-compile"
 step "launcher: denizen-art"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \
   -I"$ART_SRC/libnativehelper/include/nativehelper" -I"$ART_SRC/libandroidfw/include" \
-  "$here/launcher/denizen_art.mm" "$here/launcher/denizen_sqlite.mm" -o "$OUT_DIR/bin/denizen-art" \
+  "$here/launcher/denizen_art.mm" "$here/launcher/denizen_sqlite.mm" "$here/launcher/denizen_audio.mm" \
+  -o "$OUT_DIR/bin/denizen-art" \
   -L"$OUT_DIR/lib/art" -lart -landroidfw -lsqlite3 -Wl,-rpath,@executable_path/../lib/art \
-  -framework AppKit -framework CoreText -framework CoreGraphics -framework ImageIO -framework QuartzCore -framework IOSurface
+  -framework AppKit -framework CoreText -framework CoreGraphics -framework ImageIO -framework QuartzCore -framework IOSurface \
+  -framework AudioToolbox
 
 step "launcher: libdenizen-webkit.dylib (android.webkit on WKWebView, opened on first use)"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \

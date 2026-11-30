@@ -45,6 +45,10 @@ public class TypedValue {
     public int data;
     public int assetCookie;
     public int resourceId;
+    /** Configuration changes that would give this value another result (none tracked here: 0). */
+    public int changingConfigurations;
+    /** The resource the value was resolved from, before references were followed. */
+    public int sourceResourceId;
     /** Density of the configuration the value came from (dpi; 0 = default, 0xffff = none). */
     public int density;
 

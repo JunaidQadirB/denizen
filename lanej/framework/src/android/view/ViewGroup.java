@@ -270,10 +270,12 @@ public abstract class ViewGroup extends View implements ViewParent {
 
     @Override
     void dispatchAttachedToWindow(boolean attached) {
-        super.dispatchAttachedToWindow(attached);
-        for (View child : mChildren) {
+        // Parents attach before their children and detach after them, as on Android.
+        if (attached) super.dispatchAttachedToWindow(true);
+        for (View child : new java.util.ArrayList<>(mChildren)) {
             child.dispatchAttachedToWindow(attached);
         }
+        if (!attached) super.dispatchAttachedToWindow(false);
     }
 
     protected LayoutParams generateDefaultLayoutParams() {

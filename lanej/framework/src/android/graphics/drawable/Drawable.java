@@ -131,6 +131,8 @@ public abstract class Drawable {
     public void setAutoMirrored(boolean mirrored) {}
     public boolean isAutoMirrored() { return false; }
     public void setHotspot(float x, float y) {}
+    /** The area drawing may touch: the bounds, unless a subclass draws outside them. */
+    public android.graphics.Rect getDirtyBounds() { return getBounds(); }
     public void setHotspotBounds(int left, int top, int right, int bottom) {}
     public void getHotspotBounds(android.graphics.Rect outRect) { outRect.set(getBounds()); }
     public boolean setLayoutDirection(int layoutDirection) { return false; }

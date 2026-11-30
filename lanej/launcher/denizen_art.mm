@@ -2349,6 +2349,7 @@ int main(int argc, char** argv) {
 
     RegisterNatives(gEnv);
     DzRegisterSqliteNatives(gEnv, CheckJava);
+    DzRegisterAudioNatives(gEnv, CheckJava);
 
     jclass thread = gEnv->FindClass("android/app/ActivityThread");
     if (thread == nullptr) {

@@ -21,6 +21,8 @@ import java.util.List;
 public final class ViewRootImpl implements ViewParent {
     /** The window token views hand out (getWindowToken); identity only. */
     final android.os.IBinder token = new android.os.Binder();
+    /** Read by AndroidX through reflection (visible insets: none on a Mac window). */
+    final View.AttachInfo mAttachInfo = new View.AttachInfo();
     /** Where key events and the window's close go (Activity, via ActivityThread). */
     public interface WindowCallback {
         boolean dispatchKeyEvent(KeyEvent event);
