@@ -6,6 +6,7 @@
 #import "DZLocalAuth.h"
 #import "DZWakelock.h"
 #import "DZAudio.h"
+#import "DZJustAudio.h"
 #import <Metal/Metal.h>
 #import "DZPlugin.h"
 #import "DZCamera.h"
@@ -23,6 +24,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
   DZLocalAuth* _localAuth;
   DZWakelock* _wakelock;
   DZAudio* _audio;
+  DZJustAudio* _justAudio;
   DZVideo* _video;
   NSMutableDictionary<NSString*, id<DZMethodPlugin>>* _plugins;
 }
@@ -52,7 +54,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
 // Plugin classes are looked up by name so each lives in its own file.
 - (void)loadPlugins {
   _plugins = [NSMutableDictionary dictionary];
-  for (NSString* name in @[ @"DZNotifications", @"DZFilePicker", @"DZShare", @"DZQuietPlugins", @"DZSqflite", @"DZSecureStorage", @"DZDeviceBits", @"DZLocation" ]) {
+  for (NSString* name in @[ @"DZNotifications", @"DZFilePicker", @"DZShare", @"DZQuietPlugins", @"DZSqflite", @"DZSecureStorage", @"DZDeviceBits", @"DZLocation", @"DZAudioSession" ]) {
     Class cls = NSClassFromString(name);
     if (!cls) continue;
     id<DZMethodPlugin> p = [cls new];
@@ -126,6 +128,21 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
                replied = YES;
                FlutterEngineSendPlatformMessageResponse(self.engine, handle, out.bytes, out.length);
              }];
+    return;
+  }
+  if ([DZJustAudio handles:channel]) {
+    if (!_justAudio) {
+      _justAudio = [DZJustAudio new];
+      _justAudio.assetsDir = self.assetsDir;
+      __weak DZChannels* weak = self;
+      _justAudio.sendEvent = ^(NSString* events, NSData* envelope) { [weak send:events data:envelope]; };
+    }
+    const FlutterPlatformMessageResponseHandle* handle = m->response_handle;
+    [_justAudio handle:channel
+                  data:data
+                 reply:^(NSData* out) {
+                   if (handle) FlutterEngineSendPlatformMessageResponse(self.engine, handle, out.bytes, out ? out.length : 0);
+                 }];
     return;
   }
   if ([DZAudio handles:channel]) {

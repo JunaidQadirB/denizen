@@ -6,7 +6,7 @@ As of 2026-11-29 05:15 PKT. Ordered by value to you, then effort.
 
 | Gap | Effect today | Plan | Effort |
 |---|---|---|---|
-| Audio: `just_audio` | No sound in apps that use it (`audioplayers` is done) | AVQueuePlayer per player id; its playback-event stream and concatenating sources | 3 h |
+| `just_audio` leftovers | DASH and silence sources fail to load; shuffle plays in order; pitch, skip-silence and the Android equalizer do nothing | DASH has no AVFoundation player (convert or skip); shuffle order from the `shuffleOrder` lists | 2 h |
 | App-specific Java channels (e.g. Note A Spend `quick_capture`, `backup_folder`) | MissingPluginException; that feature is off | Needs lane J in general. For your own apps: a tiny per-app stand-in file (backup folder = NSOpenPanel dir) | 1 h per app |
 | Unverified paths | llama titles, notification delivery and tap, location fix, Keychain prompt | Run each in an installed .app with you present (needs your clicks for prompts) | 1 h with you |
 
@@ -79,7 +79,6 @@ Order: 1-3 (see, act, wait), then 4-5, then 6-7. Unblocked by engine patch 4 (se
 
 ## Recommended order
 
-1. P1 plugins: `just_audio`. (Done: `audioplayers` on AVPlayer; `local_auth`, Touch ID with the Mac password as fallback; `wakelock_plus`, a display-sleep power assertion while the app holds the lock.)
-2. "Other Flutter versions" automation. It's the biggest blocker for running *any* Flutter APK, not just ones built with 3.50.
-3. Distribution: one signed, notarized APK Installer with prebuilt engines, so it runs without the Flutter SDK.
-4. Lane J: DuckDuckGo's native libraries, then Compose (apps using it are refused with a reason until then).
+1. "Other Flutter versions" automation. It's the biggest blocker for running *any* Flutter APK, not just ones built with 3.50.
+2. Distribution: one signed, notarized APK Installer with prebuilt engines, so it runs without the Flutter SDK.
+3. Lane J: DuckDuckGo's native libraries, then Compose (apps using it are refused with a reason until then).

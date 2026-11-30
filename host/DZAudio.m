@@ -3,6 +3,7 @@
 #import <AVFoundation/AVFoundation.h>
 
 #import "DZCodec.h"
+#import "DZPlugin.h"
 
 static NSString* const kMethods = @"xyz.luan/audioplayers";
 static NSString* const kGlobal = @"xyz.luan/audioplayers.global";
@@ -278,6 +279,54 @@ static DZReleaseMode ReleaseModeFrom(id value) {
     return;
   }
   reply(OK(@1));
+}
+
+@end
+
+#pragma mark - audio_session
+
+/// audio_session (used by just_audio and others): a Mac app always has audio focus, so
+/// focus requests succeed, and the Android volume and routing queries get a phone's
+/// ordinary answers (normal ringer, speaker, nothing muted).
+@interface DZAudioSession : NSObject <DZMethodPlugin>
+@end
+
+@implementation DZAudioSession {
+  id _configuration;
+}
+
+- (NSArray<NSString*>*)channels {
+  return @[ @"com.ryanheise.audio_session", @"com.ryanheise.android_audio_manager" ];
+}
+
+- (void)handle:(DZMethodCall*)call channel:(NSString*)channel reply:(DZReply)reply {
+  NSString* m = call.method;
+  NSArray* args = [call.arguments isKindOfClass:[NSArray class]] ? call.arguments : @[];
+  if ([m isEqualToString:@"setConfiguration"]) {
+    _configuration = args.firstObject == [NSNull null] ? nil : args.firstObject;
+    reply(DZOk(nil));
+  } else if ([m isEqualToString:@"getConfiguration"]) {
+    reply(DZOk(_configuration));
+  } else if ([@[ @"requestAudioFocus", @"abandonAudioFocus", @"isSpeakerphoneOn" ] containsObject:m]) {
+    reply(DZOk(@YES));
+  } else if ([m hasPrefix:@"is"]) {  // isVolumeFixed, isStreamMute, isMicrophoneMute, isMusicActive…
+    reply(DZOk(@NO));
+  } else if ([m isEqualToString:@"getRingerMode"]) {
+    reply(DZOk(@2));  // RINGER_MODE_NORMAL
+  } else if ([m isEqualToString:@"getStreamMaxVolume"] || [m isEqualToString:@"getStreamVolume"]) {
+    reply(DZOk(@15));
+  } else if ([m isEqualToString:@"getStreamVolumeDb"]) {
+    reply(DZOk(@0.0));
+  } else if ([@[ @"getStreamMinVolume", @"getMode", @"getAllowedCapturePolicy", @"generateAudioSessionId" ] containsObject:m]) {
+    reply(DZOk(@0));
+  } else if ([m isEqualToString:@"getAvailableCommunicationDevices"] || [m isEqualToString:@"getDevices"] ||
+             [m isEqualToString:@"getMicrophones"]) {
+    reply(DZOk(@[]));
+  } else if ([m isEqualToString:@"getParameters"]) {
+    reply(DZOk(@""));
+  } else {
+    reply(DZOk(nil));  // adjust*/set* volume and routing, sound effects: nothing to change on a Mac
+  }
 }
 
 @end

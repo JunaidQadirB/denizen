@@ -31,7 +31,7 @@ fi
 OBJ=$(mktemp -d)
 trap 'rm -rf "$OBJ"' EXIT
 CFLAGS=(-O2 -fobjc-arc -Wall -Werror -I"$HERE" -F"$RT")
-for src in main.m DZChannels.m DZCodec.m DZCamera.m DZPermissions.m DZCameraX.m DZNotifications.m DZSystemPlugins.m DZDataPlugins.m DZLocation.m DZVideo.m DZLocalAuth.m DZWakelock.m DZAudio.m DZRecorder.m; do
+for src in main.m DZChannels.m DZCodec.m DZCamera.m DZPermissions.m DZCameraX.m DZNotifications.m DZSystemPlugins.m DZDataPlugins.m DZLocation.m DZVideo.m DZLocalAuth.m DZWakelock.m DZAudio.m DZJustAudio.m DZRecorder.m; do
   clang "${CFLAGS[@]}" -c "$HERE/$src" -o "$OBJ/${src%.*}.o"
 done
 for src in DZKeys.mm third_party/flutter_keymap/KeyCodeMap.g.mm; do

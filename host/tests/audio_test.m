@@ -1,4 +1,4 @@
-// clang -fobjc-arc -I.. ../DZCodec.m ../DZAudio.m audio_test.m -framework Foundation -framework AVFoundation -framework CoreMedia -o audio_test && ./audio_test
+// clang -fobjc-arc -I.. ../DZCodec.m ../DZAudio.m audio_test.m -framework Foundation -framework AVFoundation -framework CoreMedia -framework AppKit -o audio_test && ./audio_test
 // Plays a macOS system sound at volume 0 through the audioplayers protocol.
 #import <Foundation/Foundation.h>
 #import "DZAudio.h"
