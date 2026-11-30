@@ -194,6 +194,8 @@ mkdir -p "$jars/oat/arm64"
   > "$work/boot-image.log" 2>&1 || { cat "$work/boot-image.log"; die "dex2oat failed on the boot image"; }
 echo "    $(wc -l < "$work/image-classes.txt" | tr -d ' ') image classes, $(du -ch "$jars"/oat/arm64/boot* | tail -1 | cut -f1) on disk"
 install -m 755 "$here/launcher/denizen-compile" "$OUT_DIR/bin/denizen-compile"
+# An installed app's executable (JavaAppBundle copies it into Contents/MacOS).
+clang -O2 -Wall -Werror "$here/launcher/denizen_app_stub.c" -o "$OUT_DIR/bin/denizen-app-stub"
 
 step "launcher: denizen-art"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \

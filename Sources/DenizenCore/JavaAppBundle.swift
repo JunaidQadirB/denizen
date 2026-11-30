@@ -46,10 +46,21 @@ public enum JavaAppBundle {
         try fm.createDirectory(at: resources, withIntermediateDirectories: true)
 
         let exeName = MacAppBundle.safeName(id.label).replacingOccurrences(of: " ", with: "")
-        let script = macos.appendingPathComponent(exeName)
-        try launchScript(launcher: exe.path, apk: apkCopy.path, appsDir: appDir.deletingLastPathComponent().path)
-            .write(to: script, atomically: true, encoding: .utf8)
-        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        let bundleExe = macos.appendingPathComponent(exeName)
+        let appsDir = appDir.deletingLastPathComponent().path
+        // A Mach-O stub (bin/denizen-app-stub) reading Resources/denizen-launch: app search
+        // (Raycast, Alfred) can skip a bundle whose executable is a script. Older runtimes
+        // without the stub get the script.
+        let stub = runtimeRoot(paths: paths).appendingPathComponent("bin/denizen-app-stub")
+        if fm.isExecutableFile(atPath: stub.path) {
+            try fm.copyItem(at: stub, to: bundleExe)
+            try "\(exe.path)\n\(apkCopy.path)\n\(appsDir)\n"
+                .write(to: resources.appendingPathComponent("denizen-launch"), atomically: true, encoding: .utf8)
+        } else {
+            try launchScript(launcher: exe.path, apk: apkCopy.path, appsDir: appsDir)
+                .write(to: bundleExe, atomically: true, encoding: .utf8)
+        }
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bundleExe.path)
 
         var plist: [String: Any] = [
             "CFBundleExecutable": exeName,
