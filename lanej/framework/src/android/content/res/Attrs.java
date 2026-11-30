@@ -21,6 +21,7 @@ public final class Attrs {
     public static final int configChanges = 0x0101001f;
     public static final int value = 0x01010024;
     public static final int resource = 0x01010025;
+    public static final int colorForeground = 0x01010030;
     public static final int colorBackground = 0x01010031;
     public static final int backgroundDimAmount = 0x01010032;
     public static final int disabledAlpha = 0x01010033;
@@ -33,6 +34,7 @@ public final class Attrs {
     public static final int textAppearanceMedium = 0x01010041;
     public static final int textAppearanceSmall = 0x01010042;
     public static final int buttonStyle = 0x01010048;
+    public static final int buttonStyleToggle = 0x0101004b;
     public static final int windowBackground = 0x01010054;
     public static final int windowNoTitle = 0x01010056;
     public static final int windowIsFloating = 0x01010057;
@@ -47,6 +49,9 @@ public final class Attrs {
     public static final int popupWindowStyle = 0x01010076;
     public static final int progressBarStyle = 0x01010077;
     public static final int progressBarStyleHorizontal = 0x01010078;
+    public static final int seekBarStyle = 0x0101007b;
+    public static final int ratingBarStyle = 0x0101007c;
+    public static final int ratingBarStyleSmall = 0x0101007d;
     public static final int radioButtonStyle = 0x0101007e;
     public static final int scrollViewStyle = 0x01010080;
     public static final int spinnerStyle = 0x01010081;
@@ -111,6 +116,8 @@ public final class Attrs {
     public static final int maxWidth = 0x0101011f;
     public static final int maxHeight = 0x01010120;
     public static final int tint = 0x01010121;
+    public static final int textOn = 0x01010124;
+    public static final int textOff = 0x01010125;
     public static final int baselineAligned = 0x01010126;
     public static final int weightSum = 0x01010128;
     public static final int divider = 0x01010129;
@@ -125,6 +132,12 @@ public final class Attrs {
     public static final int progressDrawable = 0x0101013c;
     public static final int minWidth = 0x0101013f;
     public static final int minHeight = 0x01010140;
+    public static final int thumb = 0x01010142;
+    public static final int thumbOffset = 0x01010143;
+    public static final int numStars = 0x01010144;
+    public static final int rating = 0x01010145;
+    public static final int stepSize = 0x01010146;
+    public static final int isIndicator = 0x01010147;
     public static final int checkedButton = 0x01010148;
     public static final int stretchColumns = 0x01010149;
     public static final int shrinkColumns = 0x0101014a;
@@ -142,6 +155,7 @@ public final class Attrs {
     public static final int singleLine = 0x0101015d;
     public static final int includeFontPadding = 0x0101015f;
     public static final int maxLength = 0x01010160;
+    public static final int digits = 0x01010166;
     public static final int editable = 0x0101016b;
     public static final int drawableTop = 0x0101016d;
     public static final int drawableBottom = 0x0101016e;
@@ -178,6 +192,8 @@ public final class Attrs {
     public static final int visible = 0x01010194;
     public static final int drawable = 0x01010199;
     public static final int shape = 0x0101019a;
+    public static final int innerRadiusRatio = 0x0101019b;
+    public static final int thicknessRatio = 0x0101019c;
     public static final int startColor = 0x0101019d;
     public static final int endColor = 0x0101019e;
     public static final int angle = 0x010101a0;
@@ -218,6 +234,7 @@ public final class Attrs {
     public static final int centerColor = 0x0101020b;
     public static final int minSdkVersion = 0x0101020c;
     public static final int windowFullscreen = 0x0101020d;
+    public static final int ratingBarStyleIndicator = 0x01010210;
     public static final int listDivider = 0x01010214;
     public static final int lineSpacingExtra = 0x01010217;
     public static final int lineSpacingMultiplier = 0x01010218;
@@ -227,6 +244,8 @@ public final class Attrs {
     public static final int versionName = 0x0101021c;
     public static final int backgroundDimEnabled = 0x0101021f;
     public static final int inputType = 0x01010220;
+    public static final int innerRadius = 0x0101025f;
+    public static final int thickness = 0x01010260;
     public static final int dropDownWidth = 0x01010262;
     public static final int dropDownAnchor = 0x01010263;
     public static final int imeOptions = 0x01010264;
@@ -267,6 +286,11 @@ public final class Attrs {
     public static final int windowMinWidthMajor = 0x01010356;
     public static final int windowMinWidthMinor = 0x01010357;
     public static final int windowCloseOnTouchOutside = 0x0101035b;
+    public static final int switchTextAppearance = 0x0101036e;
+    public static final int track = 0x0101036f;
+    public static final int switchMinWidth = 0x01010370;
+    public static final int switchPadding = 0x01010371;
+    public static final int thumbTextPadding = 0x01010372;
     public static final int rowCount = 0x01010375;
     public static final int rowOrderPreserved = 0x01010376;
     public static final int columnCount = 0x01010377;
@@ -320,7 +344,9 @@ public final class Attrs {
     public static final int colorPrimary = 0x01010433;
     public static final int colorPrimaryDark = 0x01010434;
     public static final int colorAccent = 0x01010435;
+    public static final int switchStyle = 0x0101043f;
     public static final int elevation = 0x01010440;
+    public static final int splitTrack = 0x0101044c;
     public static final int paddingMode = 0x01010457;
     public static final int layout_rowWeight = 0x01010458;
     public static final int layout_columnWeight = 0x01010459;
@@ -330,15 +356,23 @@ public final class Attrs {
     public static final int progressTint = 0x01010463;
     public static final int progressBackgroundTint = 0x01010465;
     public static final int buttonTint = 0x0101046f;
+    public static final int thumbTint = 0x01010471;
+    public static final int thumbTintMode = 0x01010472;
     public static final int popupElevation = 0x0101048c;
     public static final int checkMarkTint = 0x010104a7;
+    public static final int showText = 0x010104ad;
     public static final int inset = 0x010104b5;
     public static final int strokeAlpha = 0x010104cb;
     public static final int fillAlpha = 0x010104cc;
     public static final int dialogPreferredPadding = 0x010104d3;
+    public static final int trackTint = 0x010104d9;
+    public static final int trackTintMode = 0x010104da;
     public static final int start = 0x010104db;
     public static final int end = 0x010104dc;
     public static final int colorBackgroundFloating = 0x010104e2;
+    public static final int tickMark = 0x0101050a;
+    public static final int tickMarkTint = 0x0101050b;
+    public static final int tickMarkTintMode = 0x0101050c;
     public static final int fillType = 0x0101051e;
     public static final int min = 0x01010539;
 

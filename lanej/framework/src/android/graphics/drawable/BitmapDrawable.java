@@ -24,7 +24,9 @@ public class BitmapDrawable extends Drawable {
     private int tintColor;
     private final RectF dst = new RectF();
 
-    BitmapDrawable() {}
+    /** Deprecated public API on Android: an empty drawable (no bitmap), sized -1. */
+    @Deprecated
+    public BitmapDrawable() {}
 
     public BitmapDrawable(Resources res, Bitmap bitmap) {
         this.bitmap = bitmap;

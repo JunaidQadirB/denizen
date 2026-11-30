@@ -34,6 +34,11 @@ public class GradientDrawable extends Drawable {
     private Rect padding;
     private int width = -1;
     private int height = -1;
+    // A ring's inner radius and thickness: pixels, or (when -1) the width divided by the ratio.
+    private int ringInnerRadius = -1;
+    private int ringThickness = -1;
+    private float ringInnerRadiusRatio = 3f;
+    private float ringThicknessRatio = 9f;
     private final Paint paint = new Paint();
     private final RectF rect = new RectF();
 
@@ -205,7 +210,7 @@ public class GradientDrawable extends Drawable {
             paint.setColor(modulateAlpha(tinted(fill, state), getAlpha()));
             drawShape(canvas);
         }
-        if (stroke != null && strokeWidth > 0) {
+        if (stroke != null && strokeWidth > 0 && shape != RING) {  // a ring's outline is not drawn
             paint.setStyle(Paint.Style.STROKE);
             paint.setStrokeWidth(strokeWidth);
             paint.setColor(modulateAlpha(tinted(stroke.getColorForState(state, stroke.getDefaultColor()), state), getAlpha()));
@@ -219,7 +224,19 @@ public class GradientDrawable extends Drawable {
     }
 
     private void drawShape(Canvas canvas) {
-        if (shape == OVAL) {
+        if (shape == RING) {
+            // A centered annulus (SeekBar's disabled thumb): drawn as a circle stroked to the ring's width.
+            Rect b = getBounds();
+            float thickness = ringThickness >= 0 ? ringThickness : b.width() / ringThicknessRatio;
+            float inner = ringInnerRadius >= 0 ? ringInnerRadius : b.width() / ringInnerRadiusRatio;
+            Paint.Style style = paint.getStyle();
+            float width = paint.getStrokeWidth();
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(thickness);
+            canvas.drawCircle(b.exactCenterX(), b.exactCenterY(), inner + thickness / 2, paint);
+            paint.setStyle(style);
+            paint.setStrokeWidth(width);
+        } else if (shape == OVAL) {
             canvas.drawOval(rect, paint);
         } else {
             float r = Math.min(radius, Math.min(rect.width(), rect.height()) / 2);
@@ -230,10 +247,15 @@ public class GradientDrawable extends Drawable {
     @Override
     public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs, Resources.Theme theme)
             throws XmlPullParserException, IOException {
-        int[] rootAttrs = {Attrs.shape, Attrs.tint};
+        int[] rootAttrs = {Attrs.shape, Attrs.tint, Attrs.innerRadius, Attrs.thickness, Attrs.innerRadiusRatio,
+                Attrs.thicknessRatio};
         java.util.Arrays.sort(rootAttrs);
         TypedArray a = obtain(r, theme, attrs, rootAttrs);
         shape = a.getInt(java.util.Arrays.binarySearch(rootAttrs, Attrs.shape), RECTANGLE);
+        ringInnerRadius = a.getDimensionPixelSize(java.util.Arrays.binarySearch(rootAttrs, Attrs.innerRadius), -1);
+        ringThickness = a.getDimensionPixelSize(java.util.Arrays.binarySearch(rootAttrs, Attrs.thickness), -1);
+        ringInnerRadiusRatio = a.getFloat(java.util.Arrays.binarySearch(rootAttrs, Attrs.innerRadiusRatio), 3f);
+        ringThicknessRatio = a.getFloat(java.util.Arrays.binarySearch(rootAttrs, Attrs.thicknessRatio), 9f);
         ColorStateList tintList = a.getColorStateList(java.util.Arrays.binarySearch(rootAttrs, Attrs.tint));
         if (tintList != null) tint = tintList;
         int depth = parser.getDepth();

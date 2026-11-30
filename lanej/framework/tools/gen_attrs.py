@@ -66,6 +66,11 @@ format12Hour format24Hour timeZone
 rowCount columnCount useDefaultMargins alignmentMode rowOrderPreserved columnOrderPreserved
 layout_row layout_rowSpan layout_rowWeight layout_columnSpan layout_columnWeight
 autoCompleteTextViewStyle completionHint completionThreshold dropDownAnchor dropDownHeight
+thumb track textOn textOff showText switchMinWidth switchPadding thumbTextPadding switchTextAppearance
+splitTrack thumbTint thumbTintMode trackTint trackTintMode switchStyle colorForeground
+seekBarStyle thumbOffset tickMark tickMarkTint tickMarkTintMode buttonStyleToggle
+ratingBarStyle ratingBarStyleSmall ratingBarStyleIndicator numStars rating stepSize isIndicator digits
+innerRadius thickness innerRadiusRatio thicknessRatio
 """.split()
 
 STYLES = """

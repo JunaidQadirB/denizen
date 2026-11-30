@@ -133,21 +133,45 @@ public class ProgressBar extends View {
 
     public synchronized void setMin(int min) {
         mMin = Math.min(min, mMax);
-        setProgress(mProgress);
+        setProgressInternal(mProgress, false);
+        refreshLevels();
     }
 
     public synchronized void setMax(int max) {
         mMax = Math.max(max, mMin);
-        setProgress(mProgress);
+        setProgressInternal(mProgress, false);
+        refreshLevels();
     }
 
     public synchronized void setProgress(int progress) {
-        mProgress = clamp(progress);
-        refreshLevels();
+        setProgressInternal(progress, false);
     }
 
     public void setProgress(int progress, boolean animate) {
         setProgress(progress);
+    }
+
+    /**
+     * Sets the progress, clamped to [min, max]. Returns whether it changed; a change refreshes
+     * the drawable levels and calls {@link #onProgressRefresh} (SeekBar tells its listener).
+     */
+    synchronized boolean setProgressInternal(int progress, boolean fromUser) {
+        if (mIndeterminate) return false;
+        int clamped = clamp(progress);
+        if (clamped == mProgress) return false;
+        mProgress = clamped;
+        refreshLevels();
+        onProgressRefresh(getScale(), fromUser, mProgress);
+        return true;
+    }
+
+    /** Called after the progress changed; scale is its position in [0, 1]. */
+    void onProgressRefresh(float scale, boolean fromUser, int progress) {}
+
+    /** Where the progress sits between min and max, from 0 to 1. */
+    float getScale() {
+        int range = mMax - mMin;
+        return range > 0 ? (mProgress - mMin) / (float) range : 0f;
     }
 
     public synchronized void setSecondaryProgress(int secondaryProgress) {
