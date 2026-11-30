@@ -66,10 +66,13 @@ public enum InstalledApps {
         try fm.copyItem(at: runtime.appendingPathComponent("denizen-installer"),
                         to: contents.appendingPathComponent("MacOS/Denizen Installer"))
         try fm.copyItem(at: denizenExecutable.resolvingSymlinksInPath(), to: contents.appendingPathComponent("Resources/denizen"))
+        let icon = runtime.appendingPathComponent("Denizen.icns")
+        let hasIcon = fm.fileExists(atPath: icon.path)
+        if hasIcon { try fm.copyItem(at: icon, to: contents.appendingPathComponent("Resources/Denizen.icns")) }
 
         let apkType = "com.android.package-archive"
         let foreignApkTypes = ["org.macapk.apk"]
-        let plist: [String: Any] = [
+        var plist: [String: Any] = [
             "CFBundleExecutable": "Denizen Installer",
             "CFBundleIdentifier": "denizen.installer",
             "CFBundleName": "Denizen Installer",
@@ -92,6 +95,7 @@ public enum InstalledApps {
                 "UTTypeTagSpecification": ["public.filename-extension": ["apk"], "public.mime-type": ["application/vnd.android.package-archive"]],
             ]],
         ]
+        if hasIcon { plist["CFBundleIconFile"] = "Denizen" }
         try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
             .write(to: contents.appendingPathComponent("Info.plist"))
         try Zip.run("/usr/bin/codesign", ["--force", "--deep", "--sign", "-", app.path])

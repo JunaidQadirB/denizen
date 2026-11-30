@@ -54,3 +54,5 @@ echo "runtime staged: $RT"
 # Denizen Installer.app's executable (assembled by `denizen setup`).
 clang -O2 -fobjc-arc -Wall -Werror "$HERE/installer/DZInstaller.m" -framework AppKit -framework CoreServices -o "$RT/denizen-installer"
 echo "installer staged: $RT/denizen-installer"
+# Its icon (assets/icon: make-icon.py, then build-icns.sh, regenerate it).
+cp "$HERE/../assets/icon/Denizen.icns" "$RT/Denizen.icns"
