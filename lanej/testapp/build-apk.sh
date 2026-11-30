@@ -4,7 +4,7 @@
 #
 #   lanej/testapp/build-apk.sh <out-dir> [<app-dir> <name>]   -> <out-dir>/<name>.apk
 #
-# <app-dir> holds AndroidManifest.xml, res/ and src/; it defaults to this directory (hello).
+# <app-dir> holds AndroidManifest.xml, res/, src/ and optionally assets/; it defaults to this directory (hello).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -25,7 +25,9 @@ rm -rf "$work"
 mkdir -p "$work/compiled" "$work/gen" "$work/classes" "$work/dex"
 
 "$bt/aapt2" compile --dir "$app/res" -o "$work/compiled/res.zip"
-"$bt/aapt2" link -I "$platform" --manifest "$app/AndroidManifest.xml" \
+assets=()
+[[ -d "$app/assets" ]] && assets=(-A "$app/assets")  # stored uncompressed when media, as AGP does
+"$bt/aapt2" link -I "$platform" --manifest "$app/AndroidManifest.xml" ${assets[@]+"${assets[@]}"} \
   --java "$work/gen" -o "$work/unaligned.apk" "$work/compiled/res.zip"
 
 "$JAVA_HOME/bin/javac" --release 8 -nowarn -classpath "$platform" -d "$work/classes" \
