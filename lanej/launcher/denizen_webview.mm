@@ -535,6 +535,19 @@ jlong WebView_create(JNIEnv* env, jclass, jobject self, jstring package, jboolea
                                                                   forMainFrameOnly:NO]];
   DZWebView* view = [[DZWebView alloc] initWithFrame:NSZeroRect configuration:config];
   intercept.view = view;
+  // Headless test runs keep the window off screen, where WebKit treats the page as hidden and
+  // stops painting it; there (only there) occlusion detection is switched off so snapshots
+  // show the page. The switch is WebKit SPI, used only if present.
+  const char* headless = getenv("DENIZEN_HEADLESS");
+  SEL occlusion = NSSelectorFromString(@"_setWindowOcclusionDetectionEnabled:");
+  if (headless != nullptr && strcmp(headless, "1") == 0 && [view respondsToSelector:occlusion]) {
+    NSMethodSignature* sig = [view methodSignatureForSelector:occlusion];
+    NSInvocation* call = [NSInvocation invocationWithMethodSignature:sig];
+    BOOL no = NO;
+    call.selector = occlusion;
+    [call setArgument:&no atIndex:2];
+    [call invokeWithTarget:view];
+  }
   [config.userContentController addScriptMessageHandler:view name:@"denizenConsole"];
   view.target = env->NewGlobalRef(self);
   view.navigationDelegate = view;
