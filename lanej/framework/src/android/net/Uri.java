@@ -288,10 +288,14 @@ public final class Uri implements Parcelable, Comparable<Uri> {
         }
 
         public Builder appendEncodedPath(String newSegment) {
+            // AOSP's PathPart.appendEncodedSegment, exactly: an empty path becomes "/" + segment,
+            // a path ending in '/' gets the segment, any other gets "/" + segment. (Appending "/"
+            // to an empty path gives "//"; Capacitor's route matching depends on it.)
             mOpaque = null;
             String base = mPath == null ? "" : mPath;
-            if (base.endsWith("/")) base = base.substring(0, base.length() - 1);
-            mPath = base + (newSegment.startsWith("/") ? "" : "/") + newSegment;
+            if (base.isEmpty()) mPath = "/" + newSegment;
+            else if (base.endsWith("/")) mPath = base + newSegment;
+            else mPath = base + "/" + newSegment;
             return this;
         }
 

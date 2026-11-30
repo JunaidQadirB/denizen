@@ -488,9 +488,13 @@ public class WebView extends AbsoluteLayout {
 
     private void onPageStarted(String url) { mClient.onPageStarted(this, appUrl(url), null); }
 
-    private void onPageFinished(String url) { mClient.onPageFinished(this, appUrl(url)); }
+    private void onPageFinished(String url) {
+        android.util.Log.d("WebView", "page finished " + appUrl(url));
+        mClient.onPageFinished(this, appUrl(url));
+    }
 
     private void onReceivedError(String url, boolean mainFrame, int code, String description) {
+        android.util.Log.d("WebView", "error " + code + " " + description + " for " + appUrl(url));
         mClient.onReceivedError(this, new Request(appUrl(url), mainFrame, false, false, "GET"), new Error(code, description));
     }
 
