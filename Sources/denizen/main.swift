@@ -12,6 +12,10 @@ usage:
   denizen list                       installed apps
   denizen upgrade                    refresh every installed app (after updating denizen)
   denizen setup                      make APK Installer.app (double-click .apk files)
+  denizen runtime list               engine runtimes staged, and any build running
+  denizen runtime build <app.apk|rev...>
+                                     build the runtime an APK needs, in the background
+                                     (about an hour; needs the engine checkout)
 """
 
 func fail(_ msg: String) -> Never {
@@ -118,6 +122,37 @@ case "setup":
         print("installed: \(app.path)")
     } catch {
         fail("setup failed: \(error)")
+    }
+
+case "runtime":
+    switch args.count > 1 ? args[1] : "list" {
+    case "list":
+        let revs = RuntimeBuilds.staged()
+        if revs.isEmpty { print("no runtimes staged") }
+        for r in revs { print("staged:   \(r)") }
+        if let info = RuntimeBuilds.current() { print("building: \(info)") }
+    case "build":
+        guard args.count >= 3 else { fail(usage) }
+        do {
+            var revs = Array(args.dropFirst(2))
+            if revs.count == 1, revs[0].hasSuffix(".apk") {
+                let probe = try ApkProbe(apk: revs[0], workDir: FileManager.default.temporaryDirectory)
+                guard probe.lane == .flutter else { throw RunError.notFlutter }
+                revs = probe.engineRevisions
+            }
+            if let have = DenizenPaths().installedRuntime(for: revs) {
+                print("already staged: \(have.revision)")
+                exit(0)
+            }
+            let exe = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
+            guard let script = RuntimeBuilds.buildScript(executable: exe) else { throw RuntimeBuilds.BuildError.noScript }
+            let log = try RuntimeBuilds.start(revisions: revs, script: script)
+            print("building in the background (about an hour). Progress: tail -f \(log.path)")
+        } catch {
+            fail("runtime build failed: \(error)")
+        }
+    default:
+        fail(usage)
     }
 
 case "-h", "--help", "help":

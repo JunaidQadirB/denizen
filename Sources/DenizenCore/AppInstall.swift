@@ -163,7 +163,8 @@ public enum RunError: Error, CustomStringConvertible {
         case .notFlutter:
             "this APK has no arm64 libapp.so, so it isn't a Flutter app"
         case let .noRuntime(revs):
-            "no engine runtime staged for revision \(revs.joined(separator: " or ")); build it with engine/build.sh then host/build.sh"
+            "this app was built with a Flutter version Denizen has no runtime for yet (engine \(revs.map { String($0.prefix(10)) }.joined(separator: " or "))). "
+                + "Build one in the background (about an hour): denizen runtime build <app.apk>"
         }
     }
 }

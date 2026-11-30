@@ -22,7 +22,7 @@ for arg in "$@"; do
 done
 SRC=$ROOT/engine/src
 DART=$SRC/flutter/third_party/dart/runtime
-OUT=mac_${MODE}_arm64_aom
+OUT=${DENIZEN_ENGINE_OUT:-mac_${MODE}_arm64_aom}  # build-for.sh gives each version its own
 export PATH=$ROOT/../depot_tools:$PATH:/opt/homebrew/bin DEPOT_TOOLS_UPDATE=0
 
 # Patch 1: the VM reports "android" in its snapshot feature string, so an
@@ -71,7 +71,8 @@ cd "$SRC"
 python3 flutter/tools/gn \
   --runtime-mode "$MODE" --mac-cpu arm64 --no-lto --no-rbe --no-goma \
   --target-dir "$OUT" \
-  --gn-args "dart_use_compressed_pointers=true"
+  --gn-args "dart_use_compressed_pointers=true" \
+  ${DENIZEN_MAC_SDK:+--gn-args "mac_sdk_path=\"$DENIZEN_MAC_SDK\""}  # build-for.sh: an SDK an older toolchain can link against
 
 OUTDIR=$SRC/out/$OUT
 grep -q 'dart_use_compressed_pointers = true' "$OUTDIR/args.gn" || { echo "compressed pointers not set in $OUTDIR/args.gn" >&2; exit 1; }

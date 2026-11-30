@@ -14,7 +14,7 @@ As of 2026-11-29 05:15 PKT. Ordered by value to you, then effort.
 
 | Gap | Plan |
 |---|---|
-| **Other Flutter versions** | Each APK needs its exact engine. `engine/build-for.sh <rev>` exists (~1 h, ~5 GB each). Next: `denizen` notices a missing runtime and offers to build it in the background; keep a cache of common versions (3.24–3.50) on the drive |
+| **Other Flutter versions** | Works on this Mac: `denizen run` names the missing engine, and `denizen runtime build app.apk` builds it in the background (verified with a Flutter 3.47.9 APK: ~20 min, 2.8 GB build output, a 33 MB runtime). Left: a cache of common versions (each needs a test APK; ~3 GB each, so not all of 3.24–3.50 fit on the 100 GB drive); Impeller for other versions (`ShaderFix` needs that version's SDK for `impellerc` and framework shaders, so such apps run on Skia); the APK Installer alert can't start the build (its bundled CLI has no source tree). Shipping prebuilt runtimes is the Distribution item |
 | **Platform views** (WebView, Google Maps, ads) | Embedder compositor: Flutter layers as stacked CAMetalLayers with native NSViews between them. Then `webview_flutter_android` (a ProxyApi like CameraX) on WKWebView. Maps after |
 | **Native libs without a macOS build** | ELF loader + bionic→libSystem shim for small C/C++ libs (e.g. `libdatastore_shared_counter.so`) |
 | **FFI ABI edge cases** | Android vs Apple arm64 differ on varargs and on 1–2 byte arguments. Shimmed for libdartjni; generalize with per-symbol thunks generated from the Dart FFI signatures in the snapshot |
@@ -79,6 +79,5 @@ Order: 1-3 (see, act, wait), then 4-5, then 6-7. Unblocked by engine patch 4 (se
 
 ## Recommended order
 
-1. "Other Flutter versions" automation. It's the biggest blocker for running *any* Flutter APK, not just ones built with 3.50.
-2. Distribution: one signed, notarized APK Installer with prebuilt engines, so it runs without the Flutter SDK.
-3. Lane J: DuckDuckGo's native libraries, then Compose (apps using it are refused with a reason until then).
+1. Distribution: one signed, notarized APK Installer with prebuilt engines, so it runs without the Flutter SDK.
+2. Lane J: DuckDuckGo's native libraries, then Compose (apps using it are refused with a reason until then).
