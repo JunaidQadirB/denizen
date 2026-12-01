@@ -264,6 +264,7 @@ final class ContextImpl extends Context {
             case TELEPHONY_SUBSCRIPTION_SERVICE: service = new android.telephony.SubscriptionManager(); break;
             case MEDIA_SESSION_SERVICE: service = new android.media.session.MediaSessionManager(); break;
             case USB_SERVICE: service = new android.hardware.usb.UsbManager(); break;
+            case WALLPAPER_SERVICE: service = WallpaperManager.getInstance(this); break;
             case STORAGE_SERVICE: service = new android.os.storage.StorageManager(); break;
             case "camera": service = new android.hardware.camera2.CameraManager(); break;
             case "nfc": service = new android.nfc.NfcManager(); break;

@@ -56,6 +56,7 @@ public abstract class Context {
     public static final String TELEPHONY_SUBSCRIPTION_SERVICE = "telephony_subscription_service";
     public static final String MEDIA_SESSION_SERVICE = "media_session";
     public static final String USB_SERVICE = "usb";
+    public static final String WALLPAPER_SERVICE = "wallpaper";
     public static final int MODE_WORLD_READABLE = 1;
     public static final int MODE_WORLD_WRITEABLE = 2;
     public static final int MODE_APPEND = 0x8000;
@@ -191,6 +192,7 @@ public abstract class Context {
             case "android.telephony.SubscriptionManager": return TELEPHONY_SUBSCRIPTION_SERVICE;
             case "android.media.session.MediaSessionManager": return MEDIA_SESSION_SERVICE;
             case "android.hardware.usb.UsbManager": return USB_SERVICE;
+            case "android.app.WallpaperManager": return WALLPAPER_SERVICE;
             case "android.os.storage.StorageManager": return STORAGE_SERVICE;
             default: return null;
         }
