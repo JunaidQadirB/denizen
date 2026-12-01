@@ -9,7 +9,7 @@ Status:
 - **J4 install-time work done:** a boot image plus an odex verified once at install. First frames are now 137 to 165 ms and launch footprint is 4 to 7 MB lower.
 - **J4 step 3 done:** an unmodified F-Droid app with a RecyclerView (Clean Timer) runs: a GestureDetector-driven timer, a list that scrolls, flings and drops a row on swipe, and a theme switch that restarts the activity.
 - **J4 dirty-region redraw done:** frames redraw and present only the tiles that changed; a running stopwatch redraws about 20 K of 1.5 M px.
-- **J5 breadth (2026-12-01):** 291 of 400 F-Droid APKs (the J4 candidate set) start and survive 4 s headless, up from 101. See "J5: breadth" below for what was added and how it was measured.
+- **J5 breadth (2026-12-01):** 330 of 400 F-Droid APKs (the J4 candidate set) start and survive 4 s headless, up from 101. See "J5: breadth" below for what was added and how it was measured.
 - **Next:** the remaining blockers are a long tail (one or two apps each, listed in "J5: breadth"), plus Android native code (`.so`), which lane J does not run.
 
 **Budgets, per app** (enforced by `lanej/build-j2.sh` on all five APKs):
@@ -46,6 +46,7 @@ that started stopped starting.
 | Toolbar decor, pickers, lists, SearchView, audio | 250 |
 | system services, text.format, TextToSpeech, time zone | 282 |
 | Java TLS, labelRes, absolute data dir | 291 |
+| network interfaces, `Uri` (Capacitor), tail classes | 330 |
 
 **What was added** (each verified on at least one unmodified F-Droid app, by screenshot or
 log, unless marked):

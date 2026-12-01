@@ -65,7 +65,7 @@ Installed packages and their data live in `~/Library/Application Support/Denizen
 
 ## What doesn't (yet)
 
-- **Java/Kotlin apps.** Lane J runs them on ART in a Mac window ([docs/LANE_J.md](docs/LANE_J.md)): 291 of 400 small F-Droid apps start (AppCompat, Material, preferences, menus, WebView/Cordova/Capacitor, audio, HTTPS). Apps with Android native libraries (`.so`) don't run, and video frames and GL aren't drawn.
+- **Java/Kotlin apps.** Lane J runs them on ART in a Mac window ([docs/LANE_J.md](docs/LANE_J.md)): 330 of 400 small F-Droid apps start (AppCompat, Material, preferences, menus, WebView/Cordova/Capacitor, audio, HTTPS). Apps with Android native libraries (`.so`) don't run, and video frames and GL aren't drawn.
 - **Platform views:** WebView, Google Maps and other embedded native views.
 - **Google Play Services:** Firebase Auth/Messaging, Play Billing, Maps SDK.
 - **Other Flutter versions** need their own engine build (`engine/build-for.sh <rev>`, about an hour each). `denizen probe` shows the revision an APK needs. Built so far: Flutter 3.50 (`371f772`).
