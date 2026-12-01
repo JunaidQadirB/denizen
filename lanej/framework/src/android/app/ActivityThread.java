@@ -214,7 +214,8 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         if (manifest.launcherActivity == null) {
             throw new IllegalStateException("No MAIN/LAUNCHER activity in " + args[0]);
         }
-        File dataDir = new File(args[1], manifest.pkg.packageName + "/data");
+        // Absolute, as on Android: apps build paths from it and check for separators.
+        File dataDir = new File(args[1], manifest.pkg.packageName + "/data").getAbsoluteFile();
         manifest.app.dataDir = dataDir.getPath();
         // The app's "external storage" (Environment.getExternalStorageDirectory) is beside its data, never the Mac's home.
         System.setProperty(android.os.Environment.EXTERNAL_DIR_PROPERTY, new File(args[1], manifest.pkg.packageName + "/external").getPath());
@@ -861,6 +862,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         m.app.className = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
                         m.app.name = m.app.className;
                         m.app.nonLocalizedLabel = a.getTextAttr(Attrs.label);
+                        m.app.labelRes = a.getResourceIdAttr(Attrs.label, 0);
                         m.app.theme = a.getResourceIdAttr(Attrs.theme, 0);
                         m.app.icon = a.getResourceIdAttr(Attrs.icon, 0);
                         a.recycle();
@@ -871,6 +873,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         current.applicationInfo = m.app;
                         current.name = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
                         current.nonLocalizedLabel = a.getTextAttr(Attrs.label);
+                        current.labelRes = a.getResourceIdAttr(Attrs.label, 0);
                         current.theme = a.getResourceIdAttr(Attrs.theme, 0);
                         current.icon = a.getResourceIdAttr(Attrs.icon, 0);
                         current.launchMode = a.getIntAttr(Attrs.launchMode, 0);
