@@ -28,10 +28,12 @@ mkdir -p "$work/compiled" "$work/gen" "$work/classes" "$work/dex"
 "$bt/aapt2" link -I "$platform" --manifest "$app/AndroidManifest.xml" \
   --java "$work/gen" -o "$work/unaligned.apk" "$work/compiled/res.zip"
 
-"$JAVA_HOME/bin/javac" --release 8 -nowarn -classpath "$platform" -d "$work/classes" \
+# The SDK's optional Apache HTTP stubs: apps that declare <uses-library org.apache.http.legacy> compile against them.
+legacy="$(dirname "$platform")/optional/org.apache.http.legacy.jar"
+"$JAVA_HOME/bin/javac" --release 8 -nowarn -classpath "$platform:$legacy" -d "$work/classes" \
   $(find "$app/src" "$work/gen" -name '*.java') 2> "$work/javac.log" \
   || { cat "$work/javac.log"; exit 1; }
-"$bt/d8" --min-api 28 --lib "$platform" --output "$work/dex" $(find "$work/classes" -name '*.class')
+"$bt/d8" --min-api 28 --lib "$platform" --lib "$legacy" --output "$work/dex" $(find "$work/classes" -name '*.class')
 (cd "$work/dex" && zip -q -0 "$work/unaligned.apk" classes.dex)  # stored, as AGP does for API 23+
 
 "$bt/zipalign" -f -p 4 "$work/unaligned.apk" "$work/aligned.apk"

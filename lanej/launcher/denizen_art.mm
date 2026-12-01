@@ -2171,6 +2171,22 @@ void WebKitLoader_load(JNIEnv* env, jclass) {
   reg(env, CheckJava);
 }
 
+// ---- TLS, loaded on first use
+//
+// libdenizen-tls.dylib (denizen_tls.cc: OpenSSL, linked in, and Security.framework's trust) is
+// opened the first time an app makes a TLS connection or reads the system's certificates
+// (com.android.internal.net.tls.NativeTls), and registers that class's natives.
+void NativeTls_load(JNIEnv* env, jclass) {
+  void* lib = dlopen("@rpath/libdenizen-tls.dylib", RTLD_NOW | RTLD_LOCAL);
+  auto reg = lib == nullptr ? nullptr : reinterpret_cast<void (*)(JNIEnv*)>(dlsym(lib, "DzRegisterTlsNatives"));
+  if (reg == nullptr) {
+    std::string why = std::string("cannot load TLS: ") + (dlerror() ?: "DzRegisterTlsNatives missing");
+    env->ThrowNew(env->FindClass("java/lang/UnsatisfiedLinkError"), why.c_str());
+    return;
+  }
+  reg(env);  // throws, with the reason, when it cannot register
+}
+
 void Root_setTitle(JNIEnv* env, jclass, jlong w, jstring title) {
   Win(w)->window.title = ToNSString(env, title);
 }
@@ -2361,6 +2377,10 @@ void RegisterNatives(JNIEnv* env) {
   };
   REGISTER("android/view/NativeOverlay", overlay);
   REGISTER("android/webkit/WebKitLoader", webkit);
+  static const JNINativeMethod tls[] = {
+      NM("nativeLoad", "()V", NativeTls_load),
+  };
+  REGISTER("com/android/internal/net/tls/NativeTls", tls);
 
   jclass tv = env->FindClass("android/util/TypedValue");
   gTvType = env->GetFieldID(tv, "type", "I");
