@@ -46,7 +46,10 @@ flutter run -d denizen    # from your Flutter project, as with an Android emulat
 `flutter run` treats it as an Android 14 arm64 phone: it builds the APK, `adb install`s it, starts
 it, and reads its logcat. Debug builds run in the JIT VM with the VM service on, so hot reload
 (`r`), hot restart (`R`), screenshots (`s`) and DevTools work; `--release` runs the AOT build.
-Debug needs the debug runtime: `engine/build.sh --debug`, then `host/build.sh <out>/mac_debug_arm64_aom`.
+Each Flutter version needs its engine's runtimes (debug for `flutter run`, release for
+`--release`). `denizen runtime sdk` says whether the SDK on your PATH has them, and
+`denizen runtime sdk --build` builds the missing ones in the background. If you run first anyway,
+the device starts the build itself and `flutter run` says so.
 Installed packages and their data live in `~/Library/Application Support/Denizen/device/`.
 
 ## What works
@@ -68,20 +71,63 @@ Installed packages and their data live in `~/Library/Application Support/Denizen
 - **Java/Kotlin apps.** Lane J runs them on ART in a Mac window ([docs/LANE_J.md](docs/LANE_J.md)): 330 of 400 small F-Droid apps start (AppCompat, Material, preferences, menus, WebView/Cordova/Capacitor, audio, HTTPS). Apps with Android native libraries (`.so`) don't run, and video frames and GL aren't drawn.
 - **Platform views:** WebView, Google Maps and other embedded native views.
 - **Google Play Services:** Firebase Auth/Messaging, Play Billing, Maps SDK.
-- **Other Flutter versions** need their own engine build (`engine/build-for.sh <rev>`, about an hour each). `denizen probe` shows the revision an APK needs. Built so far: Flutter 3.50 (`371f772`).
+- **Other Flutter versions.** A release APK runs on any staged runtime with the same Dart snapshot version. Otherwise `denizen run` names the engine it needs and `denizen runtime build app.apk` builds it in the background (about an hour and ~4 GB each, from the engine checkout). Built so far: Flutter 3.50 (`371f772`).
 - Plugins with no stand-in fail the way a missing plugin does. Most apps cope; some, like Wonderous before its display-mode plugin was added, don't.
 
 ## Build from source
 
-Prerequisites: Xcode with the Metal toolchain (`xcodebuild -downloadComponent
-MetalToolchain`), `ninja` (`brew install ninja`), and a case-sensitive APFS
-volume with ~20 GB for the engine checkout.
+Denizen is shared as this repository only: there is no prebuilt or notarized
+download. You build the engine, the host and the CLI on your own Mac, once.
+
+### Prerequisites
+
+- An Apple Silicon Mac, Xcode with the Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`), and `ninja` (`brew install ninja`).
+- A Flutter SDK and the Android SDK build-tools. Denizen reads APK manifests and icons with `aapt2` (from `$ANDROID_HOME`, else `~/Library/Android/sdk`) and recompiles app shaders with the Flutter SDK's `impellerc` (from `$FLUTTER_ROOT` or your PATH).
+- A case-sensitive APFS volume for the Flutter engine checkout: ~20 GB for one version, plus ~4 GB for each extra version. The scripts default to `/Volumes/aom`; pass another path (or set `DENIZEN_ENGINE_ROOT`) to use your own.
+
+### 1. The engine checkout
 
 ```sh
-engine/build.sh /Volumes/aom/flutter                                 # patched FlutterEmbedder.framework (once per Flutter version)
-host/build.sh /Volumes/aom/flutter/engine/src/out/mac_release_arm64_aom  # host + runtime staging
-jni/build.sh                                                         # libdartjni on denizenjni (fake JVM)
-swift build -c release                                               # the denizen CLI
+diskutil apfs addVolume disk3 "Case-sensitive APFS" aom      # your container may differ: diskutil list
+cd /Volumes/aom
+git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git
+git clone https://github.com/flutter/flutter.git && cd flutter
+git checkout <engine revision>                                 # `denizen probe app.apk` prints it; 371f772 is Flutter 3.50
+cp engine/scripts/standard.gclient .gclient                    # set download_android_deps to False
+PATH=/Volumes/aom/depot_tools:$PATH gclient sync -D --no-history --shallow
+```
+
+### 2. Engine, host, JNI and CLI
+
+```sh
+engine/build.sh /Volumes/aom/flutter                                     # patched FlutterEmbedder.framework (release)
+host/build.sh /Volumes/aom/flutter/engine/src/out/mac_release_arm64_aom  # denizen-host, staged as a runtime
+jni/build.sh                                                             # libdartjni on denizenjni (fake JVM)
+swift build -c release                                                   # the denizen CLI
+.build/release/denizen link                                              # put `denizen` on your PATH
+denizen setup                                                            # optional: Denizen Installer.app
+```
+
+For `flutter run -d denizen` with your Flutter SDK (debug and release runtimes for its engine):
+
+```sh
+denizen runtime sdk --build     # or engine/build-for.sh --modes release,debug <engine revision>
+```
+
+APKs built with another Flutter version need that version's runtime:
+`denizen runtime build app.apk` checks the revision out in the same checkout,
+builds it in the background and puts the checkout back.
+
+### 3. Optional: Java/Kotlin apps (lane J)
+
+Lane J needs ART built for macOS from android_translation_layer's
+`art_standalone` (pinned at `381138f5`), plus cmake, a JDK 17+, Android
+build-tools `d8` and Homebrew `lz4 xz icu4c openssl@3`. See
+[docs/ART_PORT.md](docs/ART_PORT.md) and [docs/LANE_J.md](docs/LANE_J.md).
+
+```sh
+art/build-macos.sh /Volumes/aom/lanej/art_standalone              # ART + libandroidfw
+lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone --install    # framework, launcher, tests; installs the runtime
 ```
 
 ## Layout

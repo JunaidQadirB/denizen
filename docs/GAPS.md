@@ -102,6 +102,12 @@ many more. Order:
 
 1. Engine per SDK: `flutter run -d denizen` finds the developer's engine and fetches or builds
    it (debug and release); prebuilt runtimes for the current stable and the two before it.
+   Build half done 2026-12-01: `denizen runtime sdk [--build]` reads the SDK on PATH (or
+   FLUTTER_ROOT) and builds its missing debug/release runtimes (`build-for.sh --modes`); the
+   device names a missing runtime at start, and a launch that hits one starts the build and
+   says so in `flutter run`. Verified with a Flutter 3.47.9 SDK: refused with "building it now",
+   then after the build (20 min: 15 syncing dependencies, 5 compiling) debug run, DevTools and hot reload
+   (117 ms). Left: the fetch half (prebuilt runtimes need a public download; ask first).
 2. Agent driving: `denizen tree`, actions by meaning, `wait-idle`, MCP (spec above).
 3. README and positioning; a signed, notarized download (needs the Apple Developer ID).
 4. Plugin stand-ins by how many apps use them (the sweep's channel counts), not app by app.

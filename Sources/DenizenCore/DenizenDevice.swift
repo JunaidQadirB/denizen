@@ -65,6 +65,14 @@ public final class DenizenDevice: @unchecked Sendable {
         let hostName = LocalHostName(Self.hostName)
         let serial = "\(hostName?.name ?? "127.0.0.1"):\(port)"
         logcat.add("I", "denizen", 1, "Denizen device ready as \(serial)")
+        // Say up front when the developer's SDK has no runtime yet, rather than at first run.
+        if let sdk = FlutterSDK.locate() {
+            let missing = sdk.missingModes(paths: paths)
+            let note = missing.isEmpty
+                ? "\(sdk.name): debug and release runtimes ready"
+                : "\(sdk.name) has no \(missing.map(\.rawValue).joined(separator: " or ")) runtime yet; run: denizen runtime sdk --build"
+            FileHandle.standardError.write(Data("[denizen] \(note)\n".utf8))
+        }
         // The port is outside adb's emulator scan (5555-5585), so adb only knows us by that
         // name. Keep a running adb server connected, also after `adb kill-server`; never
         // start one ourselves.
@@ -444,6 +452,28 @@ public final class DenizenDevice: @unchecked Sendable {
         if p.isRunning { kill(p.processIdentifier, SIGKILL) }
     }
 
+    /// An app's engine has no runtime in this mode: start building it (when this denizen
+    /// runs from its source tree and no build is going) and say what happens next. The text
+    /// reaches the developer as `flutter run`'s launch error.
+    static func buildMissingRuntime(engines: [String], mode: RuntimeBuilds.Mode) -> String {
+        let engine = engines.first.map { String($0.prefix(10)) } ?? "?"
+        let what = "no \(mode.rawValue) runtime for engine \(engine)"
+        guard !engines.isEmpty else { return what }
+        if let info = RuntimeBuilds.current() {
+            return "\(what); an engine build is running (\(info)). Run again when it finishes"
+        }
+        let exe = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
+        guard let script = RuntimeBuilds.buildScript(executable: exe) else {
+            return "\(what); build it from the Denizen source tree: denizen runtime build \(engines[0])"
+        }
+        do {
+            let log = try RuntimeBuilds.start(revisions: engines, modes: [mode], script: script)
+            return "\(what); building it now in the background (about an hour). Run again when it's done. Progress: tail -f \(log.path)"
+        } catch {
+            return "\(what); couldn't start building it: \(error)"
+        }
+    }
+
     /// Android's FlutterActivity turns these intent extras into engine switches.
     static func engineSwitches(_ extras: [String: String]) -> [String] {
         let flags = [
@@ -477,9 +507,7 @@ public final class DenizenDevice: @unchecked Sendable {
             let bundle = FlutterAppBundle(dir: dir)
             let candidates = bundle.isDebug ? engines.map { $0 + "-debug" } : engines
             guard let rt = paths.installedRuntime(for: candidates) else {
-                throw DeviceError(bundle.isDebug
-                    ? "no debug runtime for engine \(engines.first ?? "?"): build it with engine/build.sh --debug, then host/build.sh <out>/mac_debug_arm64_aom"
-                    : "no runtime for engine \(engines.first ?? "?"): run denizen runtime build \(engines.first ?? "")")
+                throw DeviceError(Self.buildMissingRuntime(engines: engines, mode: bundle.isDebug ? .debug : .release))
             }
             let native = dir.appendingPathComponent("native")
             let staged = try Substitutes.stage(for: meta["nativeLibs"] as? [String] ?? [], into: native, apk: apk.path)

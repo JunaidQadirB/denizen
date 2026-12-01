@@ -44,9 +44,15 @@ struct RuntimeBuildsTests {
         let log = try RuntimeBuilds.start(revisions: ["aaaaaaaaaaaa1", "bbb"], script: script, engineRoot: root)
         let deadline = Date().addingTimeInterval(5)
         while !FileManager.default.fileExists(atPath: marker.path), Date() < deadline { usleep(20000) }
-        #expect((try? String(contentsOf: marker, encoding: .utf8)) == "aaaaaaaaaaaa1 bbb \(root.path)\n")
+        #expect((try? String(contentsOf: marker, encoding: .utf8)) == "--modes release aaaaaaaaaaaa1 bbb \(root.path)\n")
         #expect(log.lastPathComponent == "runtime-aaaaaaaaaa.log")
         #expect(throws: RuntimeBuilds.BuildError.self) { try RuntimeBuilds.start(revisions: [], script: script, engineRoot: root) }
+        // The modes asked for reach the script first.
+        try FileManager.default.removeItem(at: marker)
+        _ = try RuntimeBuilds.start(revisions: ["ccc"], modes: [.release, .debug], script: script, engineRoot: root)
+        let deadline2 = Date().addingTimeInterval(5)
+        while (try? String(contentsOf: marker, encoding: .utf8))?.hasSuffix("\n") != true, Date() < deadline2 { usleep(20000) }
+        #expect((try? String(contentsOf: marker, encoding: .utf8)) == "--modes release,debug ccc \(root.path)\n")
     }
 
     @Test func noRuntimeMessageSaysHowToBuildOne() {

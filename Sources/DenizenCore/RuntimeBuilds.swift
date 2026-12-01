@@ -5,6 +5,14 @@ import Foundation
 /// for the engine it was built with; `start` builds a missing one in the background with
 /// engine/build-for.sh (about an hour; needs the engine checkout and depot_tools).
 public enum RuntimeBuilds {
+    /// Release runs installed apps' AOT code; debug runs `flutter run -d denizen` (JIT, VM service).
+    public enum Mode: String, CaseIterable {
+        case release, debug
+
+        /// The runtime directory name for an engine revision in this mode.
+        public func runtimeName(_ revision: String) -> String { self == .debug ? revision + "-debug" : revision }
+    }
+
     /// Revisions with a runnable runtime, newest first.
     public static func staged(paths: DenizenPaths = DenizenPaths()) -> [String] {
         let dir = paths.root.appendingPathComponent("runtime")
@@ -70,7 +78,8 @@ public enum RuntimeBuilds {
 
     /// Starts build-for.sh detached, so it outlives this process; returns its log.
     @discardableResult
-    public static func start(revisions: [String], script: URL, engineRoot: URL = engineRoot) throws -> URL {
+    public static func start(revisions: [String], modes: [Mode] = [.release], script: URL,
+                             engineRoot: URL = engineRoot) throws -> URL {
         guard !revisions.isEmpty else { throw BuildError.noRevisions }
         if let info = current(engineRoot: engineRoot) { throw BuildError.busy(info) }
         let log = log(for: revisions)
@@ -78,7 +87,7 @@ public enum RuntimeBuilds {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
         // nohup + background: the build keeps going when the terminal or app that asked closes.
-        p.arguments = ["-c", "nohup \"$0\" \"$@\" > \"$DENIZEN_BUILD_LOG\" 2>&1 < /dev/null &", script.path] + revisions
+        p.arguments = ["-c", "nohup \"$0\" \"$@\" > \"$DENIZEN_BUILD_LOG\" 2>&1 < /dev/null &", script.path, "--modes", (modes.isEmpty ? [.release] : modes).map(\.rawValue).joined(separator: ",")] + revisions
         var env = ProcessInfo.processInfo.environment
         env["DENIZEN_BUILD_LOG"] = log.path
         env["DENIZEN_ENGINE_ROOT"] = engineRoot.path

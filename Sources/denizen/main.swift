@@ -16,6 +16,8 @@ usage:
   denizen runtime build <app.apk|rev...>
                                      build the runtime an APK needs, in the background
                                      (about an hour; needs the engine checkout)
+  denizen runtime sdk [--build]      whether your Flutter SDK's engine has its debug and
+                                     release runtimes; --build starts the missing ones
   denizen device [port]              be an Android device for adb and `flutter run -d denizen`
                                      (debug builds hot-reload; default port 5585)
   denizen device --install           keep the device running (a login agent); --uninstall removes it
@@ -161,6 +163,34 @@ case "runtime":
         if revs.isEmpty { print("no runtimes staged") }
         for r in revs { print("staged:   \(r)") }
         if let info = RuntimeBuilds.current() { print("building: \(info)") }
+        if let sdk = FlutterSDK.locate() {
+            let missing = sdk.missingModes()
+            print("sdk:      \(sdk.name): " + (missing.isEmpty ? "ready" : "no \(missing.map(\.rawValue).joined(separator: " or ")) runtime (denizen runtime sdk --build)"))
+        }
+    case "sdk":
+        guard let sdk = FlutterSDK.locate() else {
+            fail("no Flutter SDK found: put `flutter` on your PATH or set FLUTTER_ROOT")
+        }
+        let paths = DenizenPaths()
+        print("\(sdk.name) at \(sdk.root.path)")
+        for mode in RuntimeBuilds.Mode.allCases {
+            let staged = paths.installedRuntime(for: [mode.runtimeName(sdk.engineRevision)]) != nil
+            print("  \(mode.rawValue): \(staged ? "staged" : "missing")")
+        }
+        let missing = sdk.missingModes(paths: paths)
+        if missing.isEmpty { print("ready: `flutter run -d denizen` works in debug and --release"); exit(0) }
+        guard args.contains("--build") else {
+            print("build the missing runtime\(missing.count > 1 ? "s" : ""): denizen runtime sdk --build")
+            exit(1)
+        }
+        do {
+            let exe = URL(fileURLWithPath: Bundle.main.executablePath ?? CommandLine.arguments[0])
+            guard let script = RuntimeBuilds.buildScript(executable: exe) else { throw RuntimeBuilds.BuildError.noScript }
+            let log = try RuntimeBuilds.start(revisions: [sdk.engineRevision], modes: missing, script: script)
+            print("building \(missing.map(\.rawValue).joined(separator: " and ")) in the background (about an hour each). Progress: tail -f \(log.path)")
+        } catch {
+            fail("runtime build failed: \(error)")
+        }
     case "build":
         guard args.count >= 3 else { fail(usage) }
         do {

@@ -4,7 +4,9 @@
 # app.apk` lists candidates ("engine: <rev>, <rev>"), and `denizen runtime build
 # app.apk` runs this script with them in the background.
 #
-#   engine/build-for.sh <revision> [<revision>...]
+#   engine/build-for.sh [--modes release,debug] <revision> [<revision>...]
+#     --modes               which runtimes to build (default release): release runs
+#                           installed APKs, debug runs `flutter run -d denizen` (JIT, hot reload)
 #     DENIZEN_ENGINE_ROOT   the engine checkout (default /Volumes/aom/flutter)
 #
 # Of the candidates, the first one that exists as a flutter/flutter commit is
@@ -18,26 +20,39 @@
 # into flutter/flutter in 2024). Expect ~1 hour and ~4 GB per version.
 set -euo pipefail
 
-[ $# -gt 0 ] || { echo "usage: engine/build-for.sh <revision> [<revision>...]" >&2; exit 2; }
+MODES=release
+if [ "${1:-}" = --modes ]; then MODES=${2:?--modes needs release, debug or both}; shift 2; fi
+[ $# -gt 0 ] || { echo "usage: engine/build-for.sh [--modes release,debug] <revision> [<revision>...]" >&2; exit 2; }
 ROOT=${DENIZEN_ENGINE_ROOT:-/Volumes/aom/flutter}
 HERE=$(cd "$(dirname "$0")" && pwd)
 export PATH=$ROOT/../depot_tools:$PATH:/opt/homebrew/bin DEPOT_TOOLS_UPDATE=0
 RUNTIMES="$HOME/Library/Application Support/Denizen/runtime"
 step() { echo "==> $(date +%H:%M:%S) $*"; }
 
-for rev in "$@"; do
-  if [ -x "$RUNTIMES/$rev/denizen-host" ]; then
-    echo "runtime for $rev is already staged: $RUNTIMES/$rev"
-    exit 0
-  fi
+# The runtime directory a mode stages: <rev> for release, <rev>-debug for debug.
+rtdir() { if [ "$2" = debug ]; then echo "$RUNTIMES/$1-debug"; else echo "$RUNTIMES/$1"; fi; }
+# Drop modes already staged for any candidate revision; stop if none are left.
+WANT=
+for mode in ${MODES//,/ }; do
+  case "$mode" in release | debug) ;; *) echo "unknown mode $mode (release or debug)" >&2; exit 2 ;; esac
+  have=
+  for rev in "$@"; do
+    if [ -x "$(rtdir "$rev" "$mode")/denizen-host" ]; then
+      echo "$mode runtime for $rev is already staged: $(rtdir "$rev" "$mode")"
+      have=1
+      break
+    fi
+  done
+  [ -n "$have" ] || WANT="$WANT $mode"
 done
+[ -n "$WANT" ] || exit 0
 
 LOCK="$ROOT/.denizen-build-lock"
 if ! mkdir "$LOCK" 2> /dev/null; then
   echo "another engine build is using $ROOT ($(cat "$LOCK/info" 2> /dev/null || echo unknown)); try again when it finishes" >&2
   exit 3
 fi
-echo "pid $$, revisions $*, since $(date)" > "$LOCK/info"
+echo "pid $$, revisions $*,$WANT, since $(date)" > "$LOCK/info"
 
 cd "$ROOT"
 ORIGINAL=$(git rev-parse HEAD)
@@ -97,10 +112,15 @@ rm -rf "$PROBE"
 [ -n "$SDK" ] || { echo "no macOS SDK on this Mac links with this engine's toolchain" >&2; exit 5; }
 step "macOS SDK: $SDK"
 
-OUT_NAME=mac_release_arm64_aom_${REV:0:10}
-step "building the engine into out/$OUT_NAME"
-DENIZEN_ENGINE_OUT=$OUT_NAME DENIZEN_MAC_SDK=$SDK bash "$HERE/build.sh" "$ROOT"
-
-step "staging the runtime"
-"$HERE/../host/build.sh" "$SRC/out/$OUT_NAME"
-step "runtime for $REV is ready; denizen picks it automatically for APKs built with it"
+for mode in $WANT; do
+  OUT_NAME=mac_${mode}_arm64_aom_${REV:0:10}
+  step "building the $mode engine into out/$OUT_NAME"
+  if [ "$mode" = debug ]; then
+    DENIZEN_ENGINE_OUT=$OUT_NAME DENIZEN_MAC_SDK=$SDK bash "$HERE/build.sh" "$ROOT" --debug
+  else
+    DENIZEN_ENGINE_OUT=$OUT_NAME DENIZEN_MAC_SDK=$SDK bash "$HERE/build.sh" "$ROOT"
+  fi
+  step "staging the $mode runtime"
+  "$HERE/../host/build.sh" "$SRC/out/$OUT_NAME"
+done
+step "$REV:$WANT runtime ready; denizen picks it automatically for apps built with it"
