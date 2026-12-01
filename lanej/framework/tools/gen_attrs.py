@@ -90,6 +90,10 @@ subtitleTextAppearance titleTextColor subtitleTextColor contentInsetStart conten
 contentInsetRight contentInsetStartWithNavigation contentInsetEndWithActions titleMargin titleMarginStart
 titleMarginEnd titleMarginTop titleMarginBottom popupTheme homeAsUpIndicator
 actionViewClass actionLayout searchViewStyle queryHint iconifiedByDefault
+tileMode tileModeX tileModeY showDividers dividerPadding
+fromAlpha toAlpha fromXScale toXScale fromYScale toYScale fromXDelta toXDelta fromYDelta toYDelta
+fromDegrees toDegrees duration startOffset fillAfter fillBefore fillEnabled repeatCount repeatMode
+interpolator shareInterpolator zAdjustment
 """.split()
 
 STYLES = """

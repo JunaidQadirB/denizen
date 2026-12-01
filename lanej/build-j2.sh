@@ -224,6 +224,14 @@ clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \
 # denizen-art itself must not link WebKit: apps without a WebView would pay its launch cost.
 if otool -L "$OUT_DIR/bin/denizen-art" | grep -q WebKit.framework; then die "denizen-art links WebKit"; fi
 
+step "launcher: libdenizen-speech.dylib (android.speech.tts on AVSpeechSynthesizer, opened on first use)"
+clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \
+  -I"$ART_SRC/libnativehelper/include/nativehelper" \
+  "$here/launcher/denizen_speech.mm" -o "$OUT_DIR/lib/art/libdenizen-speech.dylib" \
+  -install_name @rpath/libdenizen-speech.dylib -framework AVFoundation -framework Foundation
+# Nor AVFoundation: only apps that speak pay for it.
+if otool -L "$OUT_DIR/bin/denizen-art" | grep -q AVFoundation.framework; then die "denizen-art links AVFoundation"; fi
+
 step "test app: hello.apk"
 "$here/testapp/build-apk.sh" "$work/testapp" > /dev/null
 apk="$work/testapp/hello.apk"
@@ -411,6 +419,7 @@ click:60,373;wait:800;wsnap:$proof/webtest-2-after.png;quit"
   # android.webkit loads WebKit on first use: an app without a WebView never opens libdenizen-webkit.
   DYLD_PRINT_LIBRARIES=1 DENIZEN_QUIT_AFTER_MS=1500 run_app "$apk" > /dev/null 2> "$work/hello-dyld.err" || true
   ! grep -q libdenizen-webkit "$work/hello-dyld.err" || die "hello.apk (no WebView) opened libdenizen-webkit.dylib"
+  ! grep -q libdenizen-speech "$work/hello-dyld.err" || die "hello.apk (no TextToSpeech) opened libdenizen-speech.dylib"
   DYLD_PRINT_LIBRARIES=1 DENIZEN_QUIT_AFTER_MS=1500 run_app "$webtest" > /dev/null 2> "$work/webtest-dyld.err" || true
   grep -q libdenizen-webkit "$work/webtest-dyld.err" || die "webtest.apk ran without libdenizen-webkit.dylib"
   echo "    libdenizen-webkit.dylib: opened by webtest.apk, not by hello.apk"

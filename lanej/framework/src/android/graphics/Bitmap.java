@@ -167,6 +167,14 @@ public final class Bitmap {
         nativeSetPixels(contextHandle(), tmp, x, y, w, h, height);
     }
 
+    /** @hide Makes this bitmap immutable: its pixels as they are now, its drawing context released. */
+    void freeze() {
+        if (nativeContext == 0) return;
+        nativeHandle();  // snapshots the context into nativeImage
+        nativeReleaseContext(nativeContext);
+        nativeContext = 0;
+    }
+
     public Bitmap copy(Config config, boolean isMutable) {
         Bitmap b = createBitmap(this);
         return b;

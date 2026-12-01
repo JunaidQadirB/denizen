@@ -253,6 +253,12 @@ final class ContextImpl extends Context {
             case PRINT_SERVICE: service = new android.print.PrintManager(); break;
             case BATTERY_SERVICE: service = new android.os.BatteryManager(); break;
             case SEARCH_SERVICE: service = new SearchManager(); break;
+            case WIFI_SERVICE: service = new android.net.wifi.WifiManager(); break;
+            case BLUETOOTH_SERVICE: service = new android.bluetooth.BluetoothManager(); break;
+            case LAUNCHER_APPS_SERVICE: service = new android.content.pm.LauncherApps(this); break;
+            case DEVICE_POLICY_SERVICE: service = new android.app.admin.DevicePolicyManager(); break;
+            case RESTRICTIONS_SERVICE: service = new android.content.RestrictionsManager(); break;
+            case NSD_SERVICE: service = new android.net.nsd.NsdManager(); break;
             case "camera": service = new android.hardware.camera2.CameraManager(); break;
             case "nfc": service = new android.nfc.NfcManager(); break;
             default: return null;

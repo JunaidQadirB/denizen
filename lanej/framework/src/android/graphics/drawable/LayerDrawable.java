@@ -260,6 +260,14 @@ public class LayerDrawable extends Drawable implements Drawable.Callback {
     }
 
     @Override
+    public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+        super.setColorFilter(colorFilter);
+        for (Layer l : layers) {
+            if (l.drawable != null) l.drawable.setColorFilter(colorFilter);
+        }
+    }
+
+    @Override
     public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs, Resources.Theme theme)
             throws XmlPullParserException, IOException {
         TypedArray a = obtain(r, theme, attrs, ROOT_ATTRS);
