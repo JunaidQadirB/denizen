@@ -181,6 +181,7 @@ static AJObj* toJava(id v) {
 
 static id fromJava(AJObj* o) {
   if (!o) return [NSNull null];
+  if (o.fields[@"pigeonArgs"]) return o.fields[@"pigeonArgs"];
   id v = o.value;
   if ([v isKindOfClass:[NSArray class]]) {
     NSMutableArray* a = [NSMutableArray array];
@@ -244,6 +245,15 @@ static void argsFromVA(NSString* sig, va_list ap, jvalue* out, int max) {
 
 #pragma mark - dispatch
 
+/// A method from an interface or any interface it extends (HashSet -> Set -> Collection -> Iterable).
+static AJImpl interfaceMethod(AJClass* c, NSString* key) {
+  for (AJClass* i in c.interfaces) {
+    AJImpl impl = i.methods[key] ?: interfaceMethod(i, key);
+    if (impl) return impl;
+  }
+  return nil;
+}
+
 static jvalue invoke(jobject self, jmethodID mid, const jvalue* args) {
   AJMember* m = (AJMember*)mid;
   if (!m) {
@@ -254,12 +264,7 @@ static jvalue invoke(jobject self, jmethodID mid, const jvalue* args) {
   AJObj* target = obj(self);
   AJClass* start = m->isStatic ? m->cls : (target.cls ?: m->cls);
   for (AJClass* c = start; c; c = c.parent) {
-    AJImpl impl = c.methods[key];
-    if (!impl) {
-      for (AJClass* i in c.interfaces) {
-        if ((impl = i.methods[key])) break;
-      }
-    }
+    AJImpl impl = c.methods[key] ?: interfaceMethod(c, key);
     if (impl) return impl(target, args);
     if (c.fallback) return c.fallback(target, m->name, m->sig, args);
   }
@@ -986,8 +991,19 @@ static void definePigeonRegistrar(AJClass* registrar) {
   staticMethod(name, @"pigeonEngineKeyOf", [NSString stringWithFormat:@"(L%@;)J", name], ^jvalue(AJObj* s, const jvalue* a) {
     return J([obj(a[0].l).fields[@"engineKey"] longLongValue]);
   });
+  // Newer pigeon: `Registrar().getInstance(channelSuffix)` hands back the API object.
+  method(name, @"<init>", @"()V", ^jvalue(AJObj* s, const jvalue* a) { return NONE(); });
+  method(name, @"getInstance", [NSString stringWithFormat:@"(Ljava/lang/String;)L%@;", name], ^jvalue(AJObj* s, const jvalue* a) {
+    AJObj* api = newObj(name, nil);
+    NSString* suffix = fromJava(obj(a[0].l));
+    api.fields = [@{@"suffix" : [suffix isKindOfClass:[NSString class]] ? suffix : @""} mutableCopy];
+    return L(api);
+  });
   registrar.fallback = ^jvalue(AJObj* self, NSString* methodName, NSString* sig, const jvalue* args) {
     NSString* channel = pigeonChannelFor(name, methodName);
+    NSString* suffix = self.fields[@"suffix"];
+    if (channel && [suffix isKindOfClass:[NSString class]] && suffix.length)
+      channel = [channel stringByAppendingFormat:@".%@", suffix];
     PigeonInvokeFn invokeFn = (PigeonInvokeFn)dlsym(RTLD_DEFAULT, "denizen_pigeon_invoke");
     CFTypeRef (*decodeFn)(CFDataRef) = dlsym(RTLD_DEFAULT, "denizen_standard_decode");
     CFDataRef (*encodeFn)(CFTypeRef) = dlsym(RTLD_DEFAULT, "denizen_standard_encode");
@@ -1048,8 +1064,9 @@ static void definePigeonRegistrar(AJClass* registrar) {
         // A suspend function that returns Unit hands back kotlin.Unit.
         if (suspends && (!value || value == [NSNull null]) && [sig hasSuffix:@")Ljava/lang/Object;"])
           return L(findClass(@"kotlin/Unit").staticFields[@"INSTANCE"]);
-        // Collections go back as an encoded byte[], like pigeon's buffers.
-        if (encodeFn && ([value isKindOfClass:[NSDictionary class]] || [value isKindOfClass:[NSArray class]])) {
+        // Older pigeon takes collections back as an encoded byte[], like its buffers; newer
+        // pigeon (API objects from getInstance, which carry a suffix) takes java.util ones.
+        if (encodeFn && !self.fields[@"suffix"] &&([value isKindOfClass:[NSDictionary class]] || [value isKindOfClass:[NSArray class]])) {
           NSData* d = (__bridge_transfer NSData*)encodeFn((__bridge CFTypeRef)value);
           return L(newObj(@"[B", [d mutableCopy]));
         }
@@ -1061,9 +1078,37 @@ static void definePigeonRegistrar(AJClass* registrar) {
 /// FindClass hook: registrar classes get pigeon behavior the first time
 /// they are looked up.
 static AJClass* (*gBaseFind)(NSString*);
+/// Pigeon data classes (e.g. SharedPreferencesPigeonOptions): the constructor's arguments
+/// are kept as a list, which is what the message-channel codec hands the host for them.
+static void definePigeonDataClass(AJClass* c) {
+  c.fallback = ^jvalue(AJObj* self, NSString* methodName, NSString* sig, const jvalue* args) {
+    if (![methodName isEqualToString:@"<init>"]) {
+      throwNew(@"java/lang/NoSuchMethodError", [NSString stringWithFormat:@"%@.%@%@ is not available on Denizen", c.name, methodName, sig]);
+      return NONE();
+    }
+    NSString* types = paramTypes(sig);
+    NSMutableArray* list = [NSMutableArray array];
+    for (NSUInteger i = 0; i < types.length; i++) {
+      switch ([types characterAtIndex:i]) {
+        case 'Z': [list addObject:@(args[i].z != 0)]; break;
+        case 'J': [list addObject:@(args[i].j)]; break;
+        case 'I': [list addObject:@(args[i].i)]; break;
+        case 'D': [list addObject:@(args[i].d)]; break;
+        default: [list addObject:fromJava(obj(args[i].l))]; break;
+      }
+    }
+    if (!self.fields) self.fields = [NSMutableDictionary dictionary];
+    self.fields[@"pigeonArgs"] = list;
+    return NONE();
+  };
+}
+
 static AJClass* findWithPigeon(NSString* n) {
   AJClass* c = findClass(n);
-  if ([c.name hasSuffix:@"ApiRegistrar"] && !c.fallback) definePigeonRegistrar(c);
+  if (c.fallback) return c;
+  if ([c.name hasSuffix:@"ApiRegistrar"]) definePigeonRegistrar(c);
+  else if (gPigeonPackages[[c.name stringByDeletingLastPathComponent]] && ![c.name hasSuffix:@"FlutterError"])
+    definePigeonDataClass(c);
   return c;
 }
 static jclass FindClassPigeon(JNIEnv* e, const char* name) { return (jclass)ref(findWithPigeon(@(name))); }

@@ -19,6 +19,7 @@ static NSString* const kPigeon = @"dev.flutter.pigeon.";
 @implementation DZChannels {
   NSString* _prefsPath;
   NSMutableDictionary* _prefs;
+  NSMutableDictionary<NSString*, NSMutableDictionary*>* _asyncPrefs;  // store file -> values
   NSMutableSet<NSString*>* _warned;
   DZCameraX* _cameraX;
   DZLocalAuth* _localAuth;
@@ -373,6 +374,7 @@ static NSData* pigeonOK(id value) { return [DZStandardCodec encode:@[ value ?: [
 
   if ([api isEqualToString:@"path_provider_android.PathProviderApi"]) return [self pathProvider:method];
   if ([api isEqualToString:@"shared_preferences_android.SharedPreferencesApi"]) return [self prefs:method args:args];
+  if ([api isEqualToString:@"shared_preferences_android.SharedPreferencesAsyncApi"]) return [self asyncPrefs:method args:args];
   if ([api isEqualToString:@"url_launcher_android.UrlLauncherApi"]) return [self urlLauncher:method args:args];
   if ([api isEqualToString:@"wakelock_plus_platform_interface.WakelockPlusApi"]) {
     if (!_wakelock) _wakelock = [DZWakelock new];
@@ -444,6 +446,61 @@ static NSData* pigeonOK(id value) { return [DZStandardCodec encode:@[ value ?: [
   }
   [_prefs writeToFile:_prefsPath atomically:YES];
   return pigeonOK(@YES);
+}
+
+// SharedPreferencesAsync / SharedPreferencesWithCache (shared_preferences 2.3+). The last
+// argument is SharedPreferencesPigeonOptions [fileName, useDataStore]. On Android the
+// default backend is DataStore, a store separate from the legacy file; with
+// useDataStore false it is a SharedPreferences file (the legacy one unless named).
+- (NSData*)asyncPrefs:(NSString*)method args:(NSArray*)args {
+  NSArray* opts = [args.lastObject isKindOfClass:[NSArray class]] ? args.lastObject : @[];
+  NSString* file = opts.count > 0 && [opts[0] isKindOfClass:[NSString class]] ? opts[0] : nil;
+  BOOL dataStore = opts.count > 1 ? [opts[1] boolValue] : YES;
+  NSString* storeName = dataStore ? @"DataStore" : (file ?: @"FlutterSharedPreferences");
+  NSMutableDictionary* store;
+  NSString* path;
+  if ([storeName isEqualToString:@"FlutterSharedPreferences"]) {
+    store = _prefs;
+    path = _prefsPath;
+  } else {
+    NSString* safe = [[storeName componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@"/:"]]
+        componentsJoinedByString:@"_"];
+    path = [_dataDir stringByAppendingPathComponent:[NSString stringWithFormat:@"shared_prefs/%@.plist", safe]];
+    if (!_asyncPrefs) _asyncPrefs = [NSMutableDictionary dictionary];
+    store = _asyncPrefs[path];
+    if (!store) store = _asyncPrefs[path] = [NSMutableDictionary dictionaryWithContentsOfFile:path] ?: [NSMutableDictionary dictionary];
+  }
+  id a0 = args.count > 1 ? args[0] : nil;  // key, or the allow list
+  id a1 = args.count > 2 ? args[1] : nil;  // value
+  NSArray* allow = [a0 isKindOfClass:[NSArray class]] ? a0 : nil;
+  if ([method hasPrefix:@"set"]) {
+    if (![a0 isKindOfClass:[NSString class]] || !a1 || a1 == [NSNull null]) return pigeonOK(nil);
+    store[a0] = a1;  // setBool/String/Int/Double, setEncodedStringList (a string), setDeprecatedStringList
+    [store writeToFile:path atomically:YES];
+    return pigeonOK(nil);
+  }
+  if ([method isEqualToString:@"getAll"] || [method isEqualToString:@"getKeys"]) {
+    NSMutableDictionary* out = [NSMutableDictionary dictionary];
+    [store enumerateKeysAndObjectsUsingBlock:^(NSString* k, id v, BOOL* stop) {
+      if (!allow || [allow containsObject:k]) out[k] = v;
+    }];
+    return pigeonOK([method isEqualToString:@"getKeys"] ? out.allKeys : out);
+  }
+  if ([method isEqualToString:@"clear"]) {
+    for (NSString* k in store.allKeys)
+      if (!allow || [allow containsObject:k]) [store removeObjectForKey:k];
+    [store writeToFile:path atomically:YES];
+    return pigeonOK(nil);
+  }
+  if ([method hasPrefix:@"get"] && [a0 isKindOfClass:[NSString class]]) {
+    id v = store[a0];
+    if ([method isEqualToString:@"getStringList"]) return pigeonOK([v isKindOfClass:[NSArray class]] ? v : nil);
+    if ([method isEqualToString:@"getPlatformEncodedStringList"]) return pigeonOK([v isKindOfClass:[NSString class]] ? v : nil);
+    if ([method isEqualToString:@"getString"]) return pigeonOK([v isKindOfClass:[NSString class]] ? v : nil);
+    return pigeonOK([v isKindOfClass:[NSNumber class]] ? v : nil);  // getBool/getInt/getDouble
+  }
+  [self warnOnce:[@"shared_preferences_async." stringByAppendingString:method]];
+  return pigeonOK(nil);
 }
 @end
 
