@@ -9,7 +9,8 @@ Status:
 - **J4 install-time work done:** a boot image plus an odex verified once at install. First frames are now 137 to 165 ms and launch footprint is 4 to 7 MB lower.
 - **J4 step 3 done:** an unmodified F-Droid app with a RecyclerView (Clean Timer) runs: a GestureDetector-driven timer, a list that scrolls, flings and drops a row on swipe, and a theme switch that restarts the activity.
 - **J4 dirty-region redraw done:** frames redraw and present only the tiles that changed; a running stopwatch redraws about 20 K of 1.5 M px.
-- **Next:** J4 step 4, Material Components (CoordinatorLayout, AppBarLayout, FloatingActionButton), then a BottomNavigation or TabLayout app. The sizing is at the end of this page.
+- **J5 breadth (2026-12-01):** 291 of 400 F-Droid APKs (the J4 candidate set) start and survive 4 s headless, up from 101. See "J5: breadth" below for what was added and how it was measured.
+- **Next:** the remaining blockers are a long tail (one or two apps each, listed in "J5: breadth"), plus Android native code (`.so`), which lane J does not run.
 
 **Budgets, per app** (enforced by `lanej/build-j2.sh` on all five APKs):
 - peak memory footprint under 60 MB (the number Activity Monitor shows);
@@ -24,6 +25,78 @@ lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone      # framework, resources
 out-macos/bin/denizen-art app.apk                              # or: denizen run app.apk
 denizen install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
 ```
+
+## J5: breadth
+
+**How it was measured.** All 400 APKs in `/Volumes/aom/lanej/fdroid/j4` (small F-Droid apps
+without native code, the J4 candidate scan) run headless for 4 s each; an app counts when it
+exits 0 (it started, drew and was closed). A crash's root cause is the innermost exception
+of the uncaught one, so each round fixed what blocked the most apps. Sampled apps were then
+checked by screenshot, since starting is not the same as working. Across the rounds no app
+that started stopped starting.
+
+| Round | Starting |
+|---|---|
+| before | 101 |
+| menus, long press, fonts, provider meta-data, UriMatcher | 130 |
+| loaders, managed dialogs, `<fragment>`, tabs, services | 150 |
+| widgets (Switch, SeekBar, GridView, NumberPicker, TabHost, …) | 179 |
+| `android.preference` | 218 |
+| Material switch/progress fixes, TextView compound padding | 225 |
+| Toolbar decor, pickers, lists, SearchView, audio | 250 |
+| system services, text.format, TextToSpeech, time zone | 282 |
+| Java TLS, labelRes, absolute data dir | 291 |
+
+**What was added** (each verified on at least one unmodified F-Droid app, by screenshot or
+log, unless marked):
+- **Menus.** The platform options menu: the decor's action bar is a platform `Toolbar`
+  (id `android:id/action_bar`, as Material's decor is) showing action items, an overflow and
+  the Up arrow; F2 or the PC context-menu key is Android's Menu key. Context menus open on a
+  long press or a right-click (Control-click too) with `AdapterContextMenuInfo` for list rows.
+  PopupMenu, SearchView as an action view, `Activity.setActionBar`, action-bar navigation tabs
+  (not seen in an app yet).
+- **Input.** Long press never existed before: a held press now fires `performLongClick`, list
+  items fire `OnItemLongClickListener`, and a right-click fires the press's long press at once.
+  `android:longClickable`, `duplicateParentState`, pressed state passed to non-clickable
+  children.
+- **Widgets.** Switch, ToggleButton, SeekBar, RatingBar, GridView, ViewFlipper and the
+  switchers, NumberPicker, GridLayout, TabHost/TabWidget, TextClock, AutoCompleteTextView,
+  DatePicker/TimePicker and their dialogs, ExpandableListView, SurfaceView (a bitmap surface),
+  VideoView and GLSurfaceView (inflate; no video frames or GL), key listeners.
+- **Activities.** ListActivity, ExpandableListActivity, PreferenceActivity, TabActivity with
+  LocalActivityManager (tabs holding whole activities), managed dialogs, platform `<fragment>`
+  tags, Loaders (AsyncTaskLoader, CursorLoader), detach/attach.
+- **Preferences.** `android.preference` from AOSP: PreferenceManager, every preference type,
+  PreferenceFragment, headers.
+- **Text and fonts.** The app's own fonts (files, assets, `res/font`) through Core Text;
+  `android.text.format` (the Mac's 12/24-hour setting); TextView measures through
+  `getCompoundPadding*`, so AppCompat's SwitchCompat (every MaterialSwitch) gets its width.
+- **WebView.** `file:///android_asset/` and `android_res` (Cordova), `shouldInterceptRequest`
+  for origins the app serves itself (Capacitor's `https://localhost`, WebViewAssetLoader) via
+  a WKURLSchemeHandler, and the calls apps still make. Headless runs switch off WebKit's
+  occlusion throttling so test snapshots show pages.
+- **Audio.** MediaPlayer, SoundPool (Vorbis through stb_vorbis), AudioRecord, MediaRecorder
+  (audio), all on AudioToolbox; TextToSpeech on AVSpeechSynthesizer (lazy dylib).
+- **Network.** Java TLS 1.2/1.3 over OpenSSL with macOS trust (see "TLS: Java HTTPS");
+  `org.apache.http.legacy` for apps that ask; NetworkInterface no longer aborts (libcore's
+  `getifaddrs` now reads macOS link-layer entries; `art/patches/0002`).
+- **Services.** Wi-Fi (connection info, locks), Bluetooth (none, as Android without it),
+  NSD, LauncherApps, DevicePolicyManager, battery (sticky BATTERY_CHANGED), camera2 (no
+  cameras), NFC (none), contacts and SMS providers (empty), the Mac's time zone.
+- **Fixes found on the way:** InsetDrawable is a DrawableWrapper and StateList/LevelList are
+  DrawableContainers (Material's code verified against them), unchanged tints no longer
+  invalidate and `invalidateDrawable` no longer calls `invalidate()` (two stack overflows in
+  Material components), `Uri.appendEncodedPath` follows AOSP exactly (Capacitor's routing),
+  `getIdentifier` with a null type no longer crashes libandroidfw, `labelRes`, TypedArray
+  string-to-number conversion, `install` with no launcher icon.
+
+**Tools.** `DENIZEN_SCRIPT` gained `rclick:x,y` (right-click), `key:menu` and `tree` (the view
+hierarchy with bounds, visibility, text and drawable sizes on stderr).
+
+**Still missing**, by apps blocked in the sweep (one or two each): native code (`.so`
+libraries; lane J runs Java and Kotlin only), video frames (SurfaceView/TextureView decoding),
+GL rendering, view-animation motion (XML animations load; motion is not drawn), SSLEngine and
+TLS server sockets, a few platform classes per the latest sweep's `causes.tsv`.
 
 ## J4: dirty-region redraw
 

@@ -25,7 +25,7 @@ As of 2026-11-29 05:15 PKT. Ordered by value to you, then effort.
 
 | Gap | Plan |
 |---|---|
-| **Java/Kotlin apps (lane J)** | ART built for macOS + a reimplemented `android.*` framework. J1-J3 done: plain-widget apps run (an unmodified F-Droid app, DadosD). J4 steps 1-2 done: unmodified F-Droid AppCompat apps run, with Fragments (Mindful scale, BmiCalc). Next: RecyclerView. See [LANE_J.md](LANE_J.md) |
+| **Java/Kotlin apps (lane J)** | ART built for macOS + a reimplemented `android.*` framework. 291 of 400 small F-Droid apps start (J5 breadth, 2026-12-01). Left: Android native libraries (`.so`), video frames and GL, view-animation motion, SSLEngine, and a long tail of platform classes. See [LANE_J.md](LANE_J.md) "J5: breadth" |
 | **Google Play Services / Firebase** | Map firebase_* plugins onto Firebase's Apple SDK (Auth, Firestore, Messaging) where an equivalent exists. No Play Billing or Play Integrity |
 | **Background work** | `workmanager`, alarms and services while the app is closed: a launchd agent per app that starts a headless engine |
 | **Distribution** | Today `denizen` needs your Flutter SDK (aapt2, impellerc) and the engine checkout. To share it: bundle the runtime + tools into one signed, notarized `APK Installer.app` with prebuilt engines |
