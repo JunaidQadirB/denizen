@@ -149,6 +149,8 @@ public class Intent implements Cloneable, android.os.Parcelable {
     public Intent putExtra(String name, float value) { ensureExtras().putFloat(name, value); return this; }
     public Intent putExtra(String name, Bundle value) { ensureExtras().putBundle(name, value); return this; }
     public Intent putExtras(Bundle values) { ensureExtras().putAll(values); return this; }
+    public Intent replaceExtras(Bundle values) { extras = values != null ? new Bundle(values) : null; return this; }
+    public Intent replaceExtras(Intent src) { extras = src.extras != null ? new Bundle(src.extras) : null; return this; }
 
     public Intent putExtra(String name, String[] value) { ensureExtras().putStringArray(name, value); return this; }
     public Intent putExtra(String name, int[] value) { ensureExtras().putIntArray(name, value); return this; }

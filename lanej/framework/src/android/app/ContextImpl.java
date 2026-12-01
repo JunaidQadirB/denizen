@@ -152,6 +152,8 @@ final class ContextImpl extends Context {
     @Override public void unregisterReceiver(BroadcastReceiver receiver) { thread().unregisterReceiver(receiver); }
     @Override public void sendBroadcast(Intent intent) { thread().sendBroadcast(intent); }
     @Override public void sendBroadcast(Intent intent, String receiverPermission) { sendBroadcast(intent); }
+    @Override public void sendStickyBroadcast(Intent intent) { thread().sendStickyBroadcast(intent); }
+    @Override public void removeStickyBroadcast(Intent intent) { thread().removeStickyBroadcast(intent); }
 
     @Override public ComponentName startService(Intent service) { return thread().startService(service); }
     @Override public ComponentName startForegroundService(Intent service) { return startService(service); }
@@ -259,6 +261,10 @@ final class ContextImpl extends Context {
             case DEVICE_POLICY_SERVICE: service = new android.app.admin.DevicePolicyManager(); break;
             case RESTRICTIONS_SERVICE: service = new android.content.RestrictionsManager(); break;
             case NSD_SERVICE: service = new android.net.nsd.NsdManager(); break;
+            case TELEPHONY_SUBSCRIPTION_SERVICE: service = new android.telephony.SubscriptionManager(); break;
+            case MEDIA_SESSION_SERVICE: service = new android.media.session.MediaSessionManager(); break;
+            case USB_SERVICE: service = new android.hardware.usb.UsbManager(); break;
+            case STORAGE_SERVICE: service = new android.os.storage.StorageManager(); break;
             case "camera": service = new android.hardware.camera2.CameraManager(); break;
             case "nfc": service = new android.nfc.NfcManager(); break;
             default: return null;

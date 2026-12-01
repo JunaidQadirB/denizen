@@ -48,6 +48,7 @@ public class Fragment implements View.OnCreateContextMenuListener {
     public Context getContext() { return mActivity; }
     public final Resources getResources() { return mActivity.getResources(); }
     public final String getString(int resId) { return mActivity.getString(resId); }
+    public final String getString(int resId, Object... formatArgs) { return mActivity.getString(resId, formatArgs); }
     public final CharSequence getText(int resId) { return mActivity.getText(resId); }
     public final FragmentManager getFragmentManager() { return mFragmentManager; }
     public final String getTag() { return mTag; }

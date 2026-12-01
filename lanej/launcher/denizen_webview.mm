@@ -767,6 +767,21 @@ void Cookie_remove(JNIEnv*, jclass, jboolean sessionOnly) {
   });
 }
 
+// WebStorage.deleteAllData: the app's local and session storage, IndexedDB, Web SQL and
+// application caches; cookies and the HTTP cache stay, as on Android.
+void WebStorage_deleteAll(JNIEnv* env, jclass, jstring package) {
+  NSString* pkg = ToNS(env, package) ?: @"";
+  RunOnMain(^{
+    NSSet* types = [NSSet setWithObjects:WKWebsiteDataTypeLocalStorage, WKWebsiteDataTypeSessionStorage,
+                                         WKWebsiteDataTypeIndexedDBDatabases, WKWebsiteDataTypeWebSQLDatabases,
+                                         WKWebsiteDataTypeOfflineWebApplicationCache, nil];
+    [StoreFor(pkg.length > 0 ? pkg : gPackage) removeDataOfTypes:types
+                                                   modifiedSince:[NSDate distantPast]
+                                               completionHandler:^{
+                                               }];
+  });
+}
+
 }  // namespace
 
 #define NM(name, sig, fn) {const_cast<char*>(name), const_cast<char*>(sig), reinterpret_cast<void*>(fn)}
@@ -825,5 +840,16 @@ extern "C" __attribute__((visibility("default"))) void DzRegisterWebKitNatives(J
   if (env->RegisterNatives(webView, webViewMethods, sizeof(webViewMethods) / sizeof(webViewMethods[0])) != JNI_OK ||
       env->RegisterNatives(cookies, cookieMethods, sizeof(cookieMethods) / sizeof(cookieMethods[0])) != JNI_OK) {
     DzCheckJava(env, "registering android.webkit natives");
+  }
+  jclass webStorage = env->FindClass("android/webkit/WebStorage");
+  if (webStorage == nullptr) {
+    env->ExceptionClear();  // an older framework without WebStorage
+    return;
+  }
+  static const JNINativeMethod webStorageMethods[] = {
+      NM("nativeDeleteAllData", "(Ljava/lang/String;)V", WebStorage_deleteAll),
+  };
+  if (env->RegisterNatives(webStorage, webStorageMethods, 1) != JNI_OK) {
+    DzCheckJava(env, "registering android.webkit.WebStorage natives");
   }
 }

@@ -48,6 +48,57 @@ public final class MotionEvent extends InputEvent {
     public static final int AXIS_RELATIVE_X = 27;
     public static final int AXIS_RELATIVE_Y = 28;
     public static final int AXIS_SCROLL = 26;
+    public static final int AXIS_Z = 11;
+    public static final int AXIS_RX = 12;
+    public static final int AXIS_RY = 13;
+    public static final int AXIS_RZ = 14;
+    public static final int AXIS_HAT_X = 15;
+    public static final int AXIS_HAT_Y = 16;
+    public static final int AXIS_LTRIGGER = 17;
+    public static final int AXIS_RTRIGGER = 18;
+    public static final int AXIS_THROTTLE = 19;
+    public static final int AXIS_RUDDER = 20;
+    public static final int AXIS_WHEEL = 21;
+    public static final int AXIS_GAS = 22;
+    public static final int AXIS_BRAKE = 23;
+    public static final int AXIS_DISTANCE = 24;
+    public static final int AXIS_TILT = 25;
+    public static final int AXIS_GENERIC_1 = 32;
+    public static final int AXIS_GENERIC_16 = 47;
+
+    /** Android's axis labels, by axis number (AXIS_GENERIC_n are 32..47). */
+    private static final String[] AXIS_NAMES = {
+        "AXIS_X", "AXIS_Y", "AXIS_PRESSURE", "AXIS_SIZE", "AXIS_TOUCH_MAJOR", "AXIS_TOUCH_MINOR",
+        "AXIS_TOOL_MAJOR", "AXIS_TOOL_MINOR", "AXIS_ORIENTATION", "AXIS_VSCROLL", "AXIS_HSCROLL",
+        "AXIS_Z", "AXIS_RX", "AXIS_RY", "AXIS_RZ", "AXIS_HAT_X", "AXIS_HAT_Y", "AXIS_LTRIGGER",
+        "AXIS_RTRIGGER", "AXIS_THROTTLE", "AXIS_RUDDER", "AXIS_WHEEL", "AXIS_GAS", "AXIS_BRAKE",
+        "AXIS_DISTANCE", "AXIS_TILT", "AXIS_SCROLL", "AXIS_RELATIVE_X", "AXIS_RELATIVE_Y",
+        null, null, null,
+        "AXIS_GENERIC_1", "AXIS_GENERIC_2", "AXIS_GENERIC_3", "AXIS_GENERIC_4", "AXIS_GENERIC_5",
+        "AXIS_GENERIC_6", "AXIS_GENERIC_7", "AXIS_GENERIC_8", "AXIS_GENERIC_9", "AXIS_GENERIC_10",
+        "AXIS_GENERIC_11", "AXIS_GENERIC_12", "AXIS_GENERIC_13", "AXIS_GENERIC_14",
+        "AXIS_GENERIC_15", "AXIS_GENERIC_16",
+    };
+
+    /** "AXIS_X" style label of axis, or its number as a string when it has no label. */
+    public static String axisToString(int axis) {
+        String name = axis >= 0 && axis < AXIS_NAMES.length ? AXIS_NAMES[axis] : null;
+        return name != null ? name : Integer.toString(axis);
+    }
+
+    /** The axis for a label from axisToString (or a plain number); -1 if there is none. */
+    public static int axisFromString(String symbolicName) {
+        if (symbolicName.startsWith("AXIS_")) {
+            for (int i = 0; i < AXIS_NAMES.length; i++) {
+                if (symbolicName.equals(AXIS_NAMES[i])) return i;
+            }
+        }
+        try {
+            return Integer.parseInt(symbolicName, 10);
+        } catch (NumberFormatException ex) {
+            return -1;
+        }
+    }
     public static final int EDGE_TOP = 0x00000001;
     public static final int EDGE_BOTTOM = 0x00000002;
     public static final int EDGE_LEFT = 0x00000004;

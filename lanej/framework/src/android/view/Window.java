@@ -138,6 +138,26 @@ public class Window {
     public void takeKeyEvents(boolean get) {}
     public void setAllowEnterTransitionOverlap(boolean allow) {}
     public void setAllowReturnTransitionOverlap(boolean allow) {}
+
+    /** Activity transitions are kept for the getters; they do not run (changes show at once). */
+    private final android.transition.Transition[] mTransitions = new android.transition.Transition[8];
+    public void setEnterTransition(android.transition.Transition t) { mTransitions[0] = t; }
+    public void setExitTransition(android.transition.Transition t) { mTransitions[1] = t; }
+    public void setReturnTransition(android.transition.Transition t) { mTransitions[2] = t; }
+    public void setReenterTransition(android.transition.Transition t) { mTransitions[3] = t; }
+    public void setSharedElementEnterTransition(android.transition.Transition t) { mTransitions[4] = t; }
+    public void setSharedElementExitTransition(android.transition.Transition t) { mTransitions[5] = t; }
+    public void setSharedElementReturnTransition(android.transition.Transition t) { mTransitions[6] = t; }
+    public void setSharedElementReenterTransition(android.transition.Transition t) { mTransitions[7] = t; }
+    public android.transition.Transition getEnterTransition() { return mTransitions[0]; }
+    public android.transition.Transition getExitTransition() { return mTransitions[1]; }
+    public android.transition.Transition getReturnTransition() { return mTransitions[2]; }
+    public android.transition.Transition getReenterTransition() { return mTransitions[3]; }
+    public android.transition.Transition getSharedElementEnterTransition() { return mTransitions[4]; }
+    public android.transition.Transition getSharedElementExitTransition() { return mTransitions[5]; }
+    public android.transition.Transition getSharedElementReturnTransition() { return mTransitions[6]; }
+    public android.transition.Transition getSharedElementReenterTransition() { return mTransitions[7]; }
+    public void setTransitionBackgroundFadeDuration(long fadeDurationMillis) {}
     public void setSharedElementsUseOverlay(boolean sharedElementsUseOverlay) {}
     public void setColorMode(int colorMode) {}
     public void setDecorFitsSystemWindows(boolean decorFitsSystemWindows) {}

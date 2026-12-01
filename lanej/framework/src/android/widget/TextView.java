@@ -352,6 +352,13 @@ public class TextView extends View {
 
     public final ColorStateList getTextColors() { return mTextColor; }
     public final int getCurrentTextColor() { return mCurTextColor; }
+    public final ColorStateList getHintTextColors() { return mHintTextColor; }
+    public final int getCurrentHintTextColor() { return mCurHintTextColor; }
+
+    /** The text is saved with the view's state; state is not saved across launches here. */
+    public void setFreezesText(boolean freezesText) { mFreezesText = freezesText; }
+    public boolean getFreezesText() { return mFreezesText; }
+    private boolean mFreezesText;
 
     public final void setHintTextColor(int color) {
         mHintTextColor = ColorStateList.valueOf(color);

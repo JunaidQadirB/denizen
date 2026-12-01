@@ -5,6 +5,17 @@ public interface WindowManager extends ViewManager {
     Display getDefaultDisplay();
     void removeViewImmediate(View view);
 
+    /** The app's window: the Mac window's size, no insets. */
+    default WindowMetrics getCurrentWindowMetrics() {
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        getDefaultDisplay().getMetrics(m);
+        return new WindowMetrics(new android.graphics.Rect(0, 0, m.widthPixels, m.heightPixels),
+                WindowInsets.CONSUMED, m.density);
+    }
+
+    /** The largest the window can be: the window itself, as the display is that window here. */
+    default WindowMetrics getMaximumWindowMetrics() { return getCurrentWindowMetrics(); }
+
     /** A window's attributes. */
     class LayoutParams extends ViewGroup.LayoutParams {
         public static final int TYPE_BASE_APPLICATION = 1;

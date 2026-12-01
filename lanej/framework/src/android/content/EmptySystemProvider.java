@@ -6,13 +6,14 @@ import android.net.Uri;
 
 /**
  * @hide The platform providers whose data is the user's personal information on a phone:
- * contacts, SMS and MMS, the call log. The Mac's own contacts and messages are not shared with
- * apps, so these answer as on a phone with none: queries return an empty cursor with the asked
- * columns, nothing is inserted (null), and nothing is updated or deleted (0).
+ * contacts, SMS and MMS, the call log, and the media library. The Mac's own contacts, messages
+ * and photos are not shared with apps, so these answer as on a phone with none: queries return an
+ * empty cursor with the asked columns, nothing is inserted (null), and nothing is updated or
+ * deleted (0).
  */
 final class EmptySystemProvider extends ContentProvider {
-    /** The authorities answered: Android's contacts, legacy contacts, SMS, MMS, both, and call log. */
-    static final String[] AUTHORITIES = {"com.android.contacts", "contacts", "sms", "mms", "mms-sms", "call_log"};
+    /** The authorities answered: contacts, legacy contacts, SMS, MMS, both, call log, MediaStore. */
+    static final String[] AUTHORITIES = {"com.android.contacts", "contacts", "sms", "mms", "mms-sms", "call_log", "media"};
 
     private static final String[] ID_ONLY = {"_id"};
 

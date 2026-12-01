@@ -548,22 +548,47 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
 
     // ---------------------------------------------------------------- broadcasts
 
-    /** Registers a receiver; the result is the sticky Intent for the filter, if any. */
+    /** Sticky broadcasts the app sent, newest last; one per filterEquals Intent, as Android keeps. */
+    private final List<Intent> mSticky = new ArrayList<>();
+
     /**
-     * Registers receiver (when not null) and returns the sticky broadcast the filter matches,
-     * as Android does: here only the battery's state is sticky.
+     * Registers receiver (when not null) and returns the first sticky broadcast the filter
+     * matches, delivering every match to the receiver, as Android does. The battery's state and
+     * the app's own sendStickyBroadcast calls are sticky.
      */
     Intent registerReceiver(Context context, BroadcastReceiver receiver, IntentFilter filter) {
         if (receiver != null) mReceivers.put(receiver, new Object[] {context, filter});
-        Intent sticky = filter != null && filter.hasAction(Intent.ACTION_BATTERY_CHANGED)
-                ? android.os.BatteryManager.stickyIntent() : null;
-        if (sticky != null && receiver != null) {
-            final Intent delivered = sticky;
-            mHandler.post(() -> {
-                if (mReceivers.containsKey(receiver)) receiver.onReceive(context, delivered);
-            });
+        List<Intent> matches = new ArrayList<>();
+        if (filter != null && filter.hasAction(Intent.ACTION_BATTERY_CHANGED)) {
+            matches.add(android.os.BatteryManager.stickyIntent());
         }
-        return sticky;
+        if (filter != null) {
+            synchronized (mSticky) {
+                for (Intent i : mSticky) if (filter.matches(i)) matches.add(new Intent(i));
+            }
+        }
+        if (receiver != null) {
+            for (Intent delivered : matches) {
+                mHandler.post(() -> {
+                    if (mReceivers.containsKey(receiver)) receiver.onReceive(context, delivered);
+                });
+            }
+        }
+        return matches.isEmpty() ? null : matches.get(0);
+    }
+
+    void sendStickyBroadcast(Intent intent) {
+        synchronized (mSticky) {
+            mSticky.removeIf(i -> i.filterEquals(intent));
+            mSticky.add(new Intent(intent));
+        }
+        sendBroadcast(intent);
+    }
+
+    void removeStickyBroadcast(Intent intent) {
+        synchronized (mSticky) {
+            mSticky.removeIf(i -> i.filterEquals(intent));
+        }
     }
 
     void unregisterReceiver(BroadcastReceiver receiver) {

@@ -79,6 +79,8 @@ public class ContextWrapper extends Context {
     @Override public void unregisterReceiver(BroadcastReceiver receiver) { base.unregisterReceiver(receiver); }
     @Override public void sendBroadcast(Intent intent) { base.sendBroadcast(intent); }
     @Override public void sendBroadcast(Intent intent, String receiverPermission) { base.sendBroadcast(intent, receiverPermission); }
+    @Override public void sendStickyBroadcast(Intent intent) { base.sendStickyBroadcast(intent); }
+    @Override public void removeStickyBroadcast(Intent intent) { base.removeStickyBroadcast(intent); }
     @Override public ComponentName startService(Intent service) { return base.startService(service); }
     @Override public ComponentName startForegroundService(Intent service) { return base.startForegroundService(service); }
     @Override public boolean stopService(Intent service) { return base.stopService(service); }

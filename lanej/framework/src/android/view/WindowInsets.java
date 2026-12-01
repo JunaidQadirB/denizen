@@ -10,6 +10,42 @@ public final class WindowInsets {
 
     private WindowInsets() {}
 
+    /** The kinds of inset, as bit masks (API 30). */
+    public static final class Type {
+        private Type() {}
+
+        public static int statusBars() { return 1; }
+        public static int navigationBars() { return 1 << 1; }
+        public static int captionBar() { return 1 << 2; }
+        public static int ime() { return 1 << 3; }
+        public static int systemGestures() { return 1 << 4; }
+        public static int mandatorySystemGestures() { return 1 << 5; }
+        public static int tappableElement() { return 1 << 6; }
+        public static int displayCutout() { return 1 << 7; }
+        public static int systemOverlays() { return 1 << 8; }
+        public static int systemBars() { return statusBars() | navigationBars() | captionBar(); }
+    }
+
+    /**
+     * Builds insets. A Mac window has no system bars, so every WindowInsets here is empty: the
+     * values set are accepted and the built insets report none.
+     */
+    public static final class Builder {
+        public Builder() {}
+        public Builder(WindowInsets insets) {}
+
+        public Builder setSystemWindowInsets(android.graphics.Insets systemWindowInsets) { return this; }
+        public Builder setSystemGestureInsets(android.graphics.Insets insets) { return this; }
+        public Builder setMandatorySystemGestureInsets(android.graphics.Insets insets) { return this; }
+        public Builder setTappableElementInsets(android.graphics.Insets insets) { return this; }
+        public Builder setStableInsets(android.graphics.Insets stableInsets) { return this; }
+        public Builder setInsets(int typeMask, android.graphics.Insets insets) { return this; }
+        public Builder setInsetsIgnoringVisibility(int typeMask, android.graphics.Insets insets) { return this; }
+        public Builder setVisible(int typeMask, boolean visible) { return this; }
+        public Builder setDisplayCutout(DisplayCutout displayCutout) { return this; }
+        public WindowInsets build() { return CONSUMED; }
+    }
+
     public int getSystemWindowInsetLeft() { return 0; }
     public int getSystemWindowInsetTop() { return 0; }
     public int getSystemWindowInsetRight() { return 0; }

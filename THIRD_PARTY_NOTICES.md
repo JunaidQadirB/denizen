@@ -15,6 +15,9 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 
 | File in this repository | AOSP source path | Changed |
 |---|---|---|
+| `lanej/framework/src/com/android/internal/util/StringPool.java` | `frameworks/base/core/java/com/android/internal/util/StringPool.java` | no |
+| `lanej/framework/src/android/content/ContentUris.java` | `frameworks/base/core/java/android/content/ContentUris.java` | no |
+| `lanej/framework/src/android/content/IntentFilter.java` | `frameworks/base/core/java/android/content/IntentFilter.java` | yes |
 | `lanej/framework/src/android/content/OperationApplicationException.java` | `frameworks/base/core/java/android/content/OperationApplicationException.java` | no |
 | `lanej/framework/src/android/content/UriMatcher.java` | `frameworks/base/core/java/android/content/UriMatcher.java` | no |
 | `lanej/framework/src/android/database/AbstractCursor.java` | `frameworks/base/core/java/android/database/AbstractCursor.java` | no |
@@ -76,8 +79,10 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | `lanej/framework/src/android/database/sqlite/SQLiteTransactionListener.java` | `frameworks/base/core/java/android/database/sqlite/SQLiteTransactionListener.java` | no |
 | `lanej/framework/src/android/database/StaleDataException.java` | `frameworks/base/core/java/android/database/StaleDataException.java` | no |
 | `lanej/framework/src/android/graphics/ColorMatrix.java` | `frameworks/base/graphics/java/android/graphics/ColorMatrix.java` | no |
+| `lanej/framework/src/android/opengl/Matrix.java` | `frameworks/base/opengl/java/android/opengl/Matrix.java` | yes |
 | `lanej/framework/src/android/os/CountDownTimer.java` | `frameworks/base/core/java/android/os/CountDownTimer.java` | no |
 | `lanej/framework/src/android/os/ParcelUuid.java` | `frameworks/base/core/java/android/os/ParcelUuid.java` | no |
+| `lanej/framework/src/android/os/PatternMatcher.java` | `frameworks/base/core/java/android/os/PatternMatcher.java` | yes |
 | `lanej/framework/src/android/preference/CheckBoxPreference.java` | `frameworks/base/core/java/android/preference/CheckBoxPreference.java` | yes |
 | `lanej/framework/src/android/preference/DialogPreference.java` | `frameworks/base/core/java/android/preference/DialogPreference.java` | yes |
 | `lanej/framework/src/android/preference/EditTextPreference.java` | `frameworks/base/core/java/android/preference/EditTextPreference.java` | yes |
@@ -108,10 +113,17 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | `lanej/framework/src/android/text/format/RelativeDateTimeFormatter.java` | `frameworks/base/core/java/android/text/format/RelativeDateTimeFormatter.java` | no |
 | `lanej/framework/src/android/text/format/Time.java` | `frameworks/base/core/java/android/text/format/Time.java` | yes |
 | `lanej/framework/src/android/text/format/TimeFormatter.java` | `frameworks/base/core/java/android/text/format/TimeFormatter.java` | yes |
+| `lanej/framework/src/android/text/util/Linkify.java` | `frameworks/base/core/java/android/text/util/Linkify.java` | yes |
 | `lanej/framework/src/android/util/ArrayMap.java` | `frameworks/base/core/java/android/util/ArrayMap.java` | no |
 | `lanej/framework/src/android/util/ArraySet.java` | `frameworks/base/core/java/android/util/ArraySet.java` | no |
 | `lanej/framework/src/android/util/ContainerHelpers.java` | `frameworks/base/core/java/android/util/ContainerHelpers.java` | no |
 | `lanej/framework/src/android/util/EmptyArray.java` | `frameworks/base/core/java/android/util/EmptyArray.java` | no |
+| `lanej/framework/src/android/util/JsonReader.java` | `frameworks/base/core/java/android/util/JsonReader.java` | no |
+| `lanej/framework/src/android/util/JsonScope.java` | `frameworks/base/core/java/android/util/JsonScope.java` | no |
+| `lanej/framework/src/android/util/JsonToken.java` | `frameworks/base/core/java/android/util/JsonToken.java` | no |
+| `lanej/framework/src/android/util/JsonWriter.java` | `frameworks/base/core/java/android/util/JsonWriter.java` | no |
+| `lanej/framework/src/android/util/MalformedJsonException.java` | `frameworks/base/core/java/android/util/MalformedJsonException.java` | no |
+| `lanej/framework/src/android/util/Patterns.java` | `frameworks/base/core/java/android/util/Patterns.java` | no |
 | `lanej/framework/src/android/util/Rational.java` | `frameworks/base/core/java/android/util/Rational.java` | no |
 | `lanej/framework/src/android/util/MapCollections.java` | `frameworks/base/core/java/android/util/MapCollections.java` | no |
 | `lanej/framework/src/android/util/PrefixPrinter.java` | `frameworks/base/core/java/android/util/PrefixPrinter.java` | no |

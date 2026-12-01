@@ -182,7 +182,8 @@ dexdump="$(dirname "$d8")/dexdump"
 jars="$OUT_DIR/lib/java/dex/art"
 {
   grep -v '^#' "$here/framework/preloaded-classes"
-  "$dexdump" "$work/fw-dex/classes.dex" | sed -n "s/^  Class descriptor  : 'L\(.*\);'$/\1/p" | tr '/' '.'
+  # LC_ALL=C: dexdump prints string constants as raw MUTF-8 (android.util.Patterns has surrogates).
+  "$dexdump" "$work/fw-dex/classes.dex" | LC_ALL=C sed -n "s/^  Class descriptor  : 'L\(.*\);'$/\1/p" | tr '/' '.'
 } | sort -u > "$work/image-classes.txt"
 rm -rf "$jars/oat"
 mkdir -p "$jars/oat/arm64"

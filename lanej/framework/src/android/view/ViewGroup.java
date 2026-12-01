@@ -132,6 +132,20 @@ public abstract class ViewGroup extends View implements ViewParent {
 
     public ViewGroup(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
+        if (attrs != null && animateLayoutChanges(context, attrs)) {
+            setLayoutTransition(new android.animation.LayoutTransition());
+        }
+    }
+
+    /** android:animateLayoutChanges set on the element (a literal or a bool resource). */
+    private static boolean animateLayoutChanges(Context context, AttributeSet attrs) {
+        final int animateLayoutChanges = 0x010102f2;  // android.R.attr.animateLayoutChanges
+        for (int i = 0, n = attrs.getAttributeCount(); i < n; i++) {
+            if (attrs.getAttributeNameResource(i) != animateLayoutChanges) continue;
+            int res = attrs.getAttributeResourceValue(i, 0);
+            return res != 0 ? context.getResources().getBoolean(res) : attrs.getAttributeBooleanValue(i, false);
+        }
+        return false;
     }
 
     public int getChildCount() { return mChildren.size(); }

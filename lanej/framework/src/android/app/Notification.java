@@ -10,7 +10,44 @@ import android.widget.RemoteViews;
 import java.util.ArrayList;
 
 /** A notification. Built and kept; showing it on the Mac is not wired yet. */
-public class Notification {
+public class Notification implements android.os.Parcelable {
+    /** Notifications travel in Bundles as Parcelables (AndroidX keeps Notification[] as Parcelable[]). */
+    public static final android.os.Parcelable.Creator<Notification> CREATOR =
+            new android.os.Parcelable.Creator<Notification>() {
+                @Override
+                public Notification createFromParcel(android.os.Parcel in) {
+                    Notification n = new Notification();
+                    n.flags = in.readInt();
+                    n.icon = in.readInt();
+                    n.number = in.readInt();
+                    n.when = in.readLong();
+                    n.priority = in.readInt();
+                    n.visibility = in.readInt();
+                    n.color = in.readInt();
+                    Bundle b = in.readBundle();
+                    if (b != null) n.extras = b;
+                    return n;
+                }
+
+                @Override
+                public Notification[] newArray(int size) { return new Notification[size]; }
+            };
+
+    @Override public int describeContents() { return 0; }
+
+    /** The fields a receiver of the parcel reads back; PendingIntents and views stay behind. */
+    @Override
+    public void writeToParcel(android.os.Parcel out, int parcelFlags) {
+        out.writeInt(flags);
+        out.writeInt(icon);
+        out.writeInt(number);
+        out.writeLong(when);
+        out.writeInt(priority);
+        out.writeInt(visibility);
+        out.writeInt(color);
+        out.writeBundle(extras);
+    }
+
     public static final int FLAG_SHOW_LIGHTS = 0x00000001;
     public static final int FLAG_ONGOING_EVENT = 0x00000002;
     public static final int FLAG_INSISTENT = 0x00000004;
