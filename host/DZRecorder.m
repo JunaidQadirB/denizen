@@ -19,6 +19,7 @@
   CVPixelBufferRef _lastFrame;  // repeated at stop, so a still ending keeps its length
   BOOL _recording;
   NSString* _snapPath;  // "snap <path>": the next presented frame, as PNG
+  _Atomic double _lastPresent;  // CACurrentMediaTime of the latest presented frame
 }
 
 - (instancetype)initWithDevice:(id<MTLDevice>)device {
@@ -52,6 +53,21 @@
           NSString* p = [cmd substringFromIndex:5];
           dispatch_sync(self->_queue, ^{ self->_snapPath = p; });
           if (self.requestFrame) dispatch_async(dispatch_get_main_queue(), self.requestFrame);
+        } else if ([cmd hasPrefix:@"settle "]) {
+          // "settle <ms> [path.png]": block until no frame has been presented for <ms>
+          // (at most 10 s), so a capture doesn't catch an animation mid-way; then snap.
+          NSArray* parts = [[cmd substringFromIndex:7] componentsSeparatedByString:@" "];
+          double quiet = MAX([parts[0] doubleValue], 1) / 1000.0;
+          CFTimeInterval began = CACurrentMediaTime();
+          while (CACurrentMediaTime() - self->_lastPresent < quiet && CACurrentMediaTime() - began < 10) usleep(10000);
+          double waited = (CACurrentMediaTime() - began) * 1000;
+          BOOL timedOut = CACurrentMediaTime() - self->_lastPresent < quiet;
+          fprintf(stderr, "[denizen] %s after %.0f ms\n", timedOut ? "still animating" : "settled", waited);
+          if (parts.count > 1) {
+            NSString* p = [[parts subarrayWithRange:NSMakeRange(1, parts.count - 1)] componentsJoinedByString:@" "];
+            dispatch_sync(self->_queue, ^{ self->_snapPath = p; });
+            if (self.requestFrame) dispatch_async(dispatch_get_main_queue(), self.requestFrame);
+          }
         }
       }
       fclose(f);
@@ -76,6 +92,7 @@
 #pragma mark - frames
 
 - (void)captureTexture:(id<MTLTexture>)texture commandBuffer:(id<MTLCommandBuffer>)cb {
+  _lastPresent = CACurrentMediaTime();
   __block BOOL recording = NO;
   __block NSString* snap = nil;
   dispatch_sync(_queue, ^{

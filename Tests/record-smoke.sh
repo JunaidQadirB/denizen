@@ -34,4 +34,12 @@ want_w=${SURFACE%%x*} rest=${SURFACE#*x} want_h=${rest%%@*}
 echo "recorded $OUT: ${w}x${h}, ${dur} s"
 [ "$w" = "$want_w" ] && [ "$h" = "$want_h" ] || { echo "record-smoke: size ${w}x${h}, wanted ${want_w}x${want_h}" >&2; exit 1; }
 awk -v d="$dur" 'BEGIN { exit !(d >= 2.0 && d <= 3.5) }' || { echo "record-smoke: length $dur s, wanted about 2.5" >&2; exit 1; }
+
+# settle: waits for the screen to go quiet, then snaps a PNG.
+SNAP="$WORK/settled.png"
+echo "settle 300 $SNAP" > "$FIFO"
+wait_for 'settled after\|still animating after' 600 || { cat "$LOG"; echo "record-smoke: settle never answered" >&2; exit 1; }
+n=0; until [ -s "$SNAP" ] || [ $n -gt 100 ]; do nap 0.02; n=$((n + 1)); done
+[ -s "$SNAP" ] || { echo "record-smoke: settle wrote no PNG" >&2; exit 1; }
+grep -o 'settled after [0-9]* ms\|still animating after [0-9]* ms' "$LOG" | tail -1
 echo "record-smoke: ok"

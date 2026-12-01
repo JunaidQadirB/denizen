@@ -90,7 +90,14 @@ static NSString* identifierFor(id idValue) { return [NSString stringWithFormat:@
 - (void)add:(NSDictionary*)a trigger:(UNNotificationTrigger*)trigger reply:(DZReply)reply {
   UNUserNotificationCenter* center = [self center];
   if (!center) {
-    NSLog(@"[denizen] notification (not shown: run as an installed .app): %@ — %@", a[@"title"], a[@"body"]);
+    // Apps often schedule the same reminder several times at start: log each one once.
+    static NSMutableSet<NSString*>* logged;
+    if (!logged) logged = [NSMutableSet set];
+    NSString* what = [NSString stringWithFormat:@"%@ — %@", a[@"title"], a[@"body"]];
+    if (![logged containsObject:what]) {
+      [logged addObject:what];
+      NSLog(@"[denizen] notification (not shown: run as an installed .app): %@", what);
+    }
     reply(DZOk(nil));
     return;
   }
