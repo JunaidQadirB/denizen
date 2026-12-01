@@ -116,6 +116,14 @@ public class StateListDrawable extends DrawableContainer {
     }
 
     @Override
+    public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+        super.setColorFilter(colorFilter);
+        for (Drawable d : drawables) {
+            if (d != null) d.setColorFilter(colorFilter);
+        }
+    }
+
+    @Override
     public void inflate(Resources r, XmlPullParser parser, AttributeSet attrs, Resources.Theme theme)
             throws XmlPullParserException, IOException {
         int depth = parser.getDepth();

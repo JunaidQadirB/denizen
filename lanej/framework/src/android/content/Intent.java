@@ -7,6 +7,10 @@ import android.os.Bundle;
 public class Intent implements Cloneable, android.os.Parcelable {
     public static final String ACTION_MAIN = "android.intent.action.MAIN";
     public static final String ACTION_VIEW = "android.intent.action.VIEW";
+    public static final String ACTION_EDIT = "android.intent.action.EDIT";
+    public static final String ACTION_INSERT = "android.intent.action.INSERT";
+    public static final String ACTION_INSERT_OR_EDIT = "android.intent.action.INSERT_OR_EDIT";
+    public static final String ACTION_PICK = "android.intent.action.PICK";
     public static final String ACTION_SEND = "android.intent.action.SEND";
     public static final String CATEGORY_LAUNCHER = "android.intent.category.LAUNCHER";
     public static final String CATEGORY_DEFAULT = "android.intent.category.DEFAULT";
@@ -91,6 +95,20 @@ public class Intent implements Cloneable, android.os.Parcelable {
     public Intent setData(Uri data) { this.data = data; return this; }
     public String getType() { return type; }
     public Intent setType(String type) { this.type = type; return this; }
+
+    /** The explicit type, else a content: URI's type from its provider, else null (as Android). */
+    public String resolveType(ContentResolver resolver) {
+        if (type != null) return type;
+        if (data != null && "content".equals(data.getScheme())) return resolver.getType(data);
+        return null;
+    }
+
+    public String resolveType(Context context) { return resolveType(context.getContentResolver()); }
+
+    /** The type when it matters for resolving the Intent: null for an explicit component, as Android. */
+    public String resolveTypeIfNeeded(ContentResolver resolver) {
+        return component != null ? type : resolveType(resolver);
+    }
     public ComponentName getComponent() { return component; }
     public Intent setComponent(ComponentName component) { this.component = component; return this; }
 

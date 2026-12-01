@@ -1285,6 +1285,32 @@ void Clipboard_setText(JNIEnv* env, jclass, jstring text) {
   [pb setString:ToNSString(env, text) forType:NSPasteboardTypeString];
 }
 
+// android.text.format.DateFormat (and Settings.System.TIME_12_24): whether the Mac shows a
+// 24-hour clock. The "j" skeleton is the locale's preferred hour; NSLocale's current locale
+// carries System Settings' "24-hour time" override, so the pattern says H/k (24) or h/K (12).
+jboolean DateFormat_macUses24HourClock(JNIEnv*, jclass) {
+  NSString* pattern = [NSDateFormatter dateFormatFromTemplate:@"j" options:0 locale:[NSLocale currentLocale]];
+  if (pattern == nil) return JNI_FALSE;
+  return [pattern rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"Hk"]].location != NSNotFound
+             ? JNI_TRUE
+             : JNI_FALSE;
+}
+
+// android.os.Debug: this process's memory from task_info, in kB: {footprint (what Activity
+// Monitor shows), resident, malloc heap in use}. Left unchanged when task_info fails.
+void Debug_getTaskMemory(JNIEnv* env, jclass, jlongArray out) {
+  task_vm_info_data_t info;
+  mach_msg_type_number_t count = TASK_VM_INFO_COUNT;
+  if (task_info(mach_task_self(), TASK_VM_INFO, reinterpret_cast<task_info_t>(&info), &count) != KERN_SUCCESS) {
+    return;
+  }
+  malloc_statistics_t stats;
+  malloc_zone_statistics(nullptr, &stats);
+  jlong kb[3] = {static_cast<jlong>(info.phys_footprint / 1024), static_cast<jlong>(info.resident_size / 1024),
+                 static_cast<jlong>(stats.size_in_use / 1024)};
+  env->SetLongArrayRegion(out, 0, 3, kb);
+}
+
 void Thread_setAppName(JNIEnv* env, jclass, jstring name) {
   const char* chars = env->GetStringUTFChars(name, nullptr);
   gAppName = chars;
@@ -2187,6 +2213,23 @@ void NativeTls_load(JNIEnv* env, jclass) {
   reg(env);  // throws, with the reason, when it cannot register
 }
 
+// ---- android.speech.tts, loaded on first use
+//
+// AVFoundation, like WebKit, is not linked into denizen-art: libdenizen-speech.dylib
+// (denizen_speech.mm) is opened the first time an app speaks or asks about voices
+// (android.speech.tts.MacSpeech), and registers MacSpeech's natives.
+void SpeechLoader_load(JNIEnv* env, jclass) {
+  void* lib = dlopen("@rpath/libdenizen-speech.dylib", RTLD_NOW | RTLD_LOCAL);
+  auto reg = lib == nullptr ? nullptr
+                            : reinterpret_cast<void (*)(JNIEnv*, DzCheckJavaFn)>(dlsym(lib, "DzRegisterSpeechNatives"));
+  if (reg == nullptr) {
+    std::string why = std::string("cannot load android.speech.tts: ") + (dlerror() ?: "DzRegisterSpeechNatives missing");
+    env->ThrowNew(env->FindClass("java/lang/UnsatisfiedLinkError"), why.c_str());
+    return;
+  }
+  reg(env, CheckJava);
+}
+
 void Root_setTitle(JNIEnv* env, jclass, jlong w, jstring title) {
   Win(w)->window.title = ToNSString(env, title);
 }
@@ -2381,6 +2424,18 @@ void RegisterNatives(JNIEnv* env) {
       NM("nativeLoad", "()V", NativeTls_load),
   };
   REGISTER("com/android/internal/net/tls/NativeTls", tls);
+  static const JNINativeMethod speech[] = {
+      NM("nativeLoad", "()V", SpeechLoader_load),
+  };
+  REGISTER("android/speech/tts/MacSpeech", speech);
+  static const JNINativeMethod dateFormat[] = {
+      NM("nativeMacUses24HourClock", "()Z", DateFormat_macUses24HourClock),
+  };
+  REGISTER("android/text/format/DateFormat", dateFormat);
+  static const JNINativeMethod debug[] = {
+      NM("nativeGetTaskMemory", "([J)V", Debug_getTaskMemory),
+  };
+  REGISTER("android/os/Debug", debug);
 
   jclass tv = env->FindClass("android/util/TypedValue");
   gTvType = env->GetFieldID(tv, "type", "I");

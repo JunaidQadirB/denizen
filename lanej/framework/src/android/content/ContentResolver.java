@@ -44,10 +44,26 @@ public class ContentResolver {
         }
     }
 
-    /** @hide The provider serving uri's authority, or null. */
+    /**
+     * @hide The provider serving uri's authority, or null. Contacts, SMS, MMS and the call log
+     * are served empty (EmptySystemProvider), as on a phone with no such data.
+     */
     public static ContentProvider providerFor(Uri uri) {
         if (uri == null || !SCHEME_CONTENT.equals(uri.getScheme()) || uri.getAuthority() == null) return null;
-        return sProviders.get(uri.getAuthority());
+        ContentProvider p = sProviders.get(uri.getAuthority());
+        return p != null ? p : emptySystemProvider(uri.getAuthority());
+    }
+
+    private static EmptySystemProvider sEmptySystemProvider;
+
+    private static synchronized ContentProvider emptySystemProvider(String authority) {
+        for (String a : EmptySystemProvider.AUTHORITIES) {
+            if (a.equals(authority)) {
+                if (sEmptySystemProvider == null) sEmptySystemProvider = new EmptySystemProvider();
+                return sEmptySystemProvider;
+            }
+        }
+        return null;
     }
 
     /** @hide */

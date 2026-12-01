@@ -200,6 +200,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         }
         Looper.prepareMainLooper();
         preferLightSecurityProviders();
+        MacTimeZone.install();
         // An uncaught exception on a background thread stops the app, as on Android, and says
         // why: the trace to stderr (the log, when started from Finder), the reason in an alert.
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
@@ -241,7 +242,8 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         if (manifest.launcherActivity == null) {
             throw new IllegalStateException("No MAIN/LAUNCHER activity in " + args[0]);
         }
-        File dataDir = new File(args[1], manifest.pkg.packageName + "/data");
+        // Absolute, as on Android: apps build paths from it and check for separators.
+        File dataDir = new File(args[1], manifest.pkg.packageName + "/data").getAbsoluteFile();
         manifest.app.dataDir = dataDir.getPath();
         // The app's "external storage" (Environment.getExternalStorageDirectory) is beside its data, never the Mac's home.
         System.setProperty(android.os.Environment.EXTERNAL_DIR_PROPERTY, new File(args[1], manifest.pkg.packageName + "/external").getPath());
@@ -385,6 +387,34 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         return a;
     }
 
+    /**
+     * LocalActivityManager: an activity created inside another (a TabActivity's tab). It is
+     * created, started and resumed but not shown as the window; its decor view is the tab's
+     * content. Not on the back stack: it lives and dies with its parent.
+     */
+    Activity embed(Intent intent, Activity parent) throws ReflectiveOperationException {
+        ComponentName cn = intent.getComponent();
+        ActivityInfo info = cn == null ? null : mManifest.activity(cn.getClassName());
+        if (info == null) throw new ActivityNotFoundException("Unable to find explicit activity " + cn);
+        Activity a = (Activity) mBase.getClassLoader().loadClass(info.name).newInstance();
+        int theme = info.theme != 0 ? info.theme : mBase.themeResource();
+        a.attach(mBase, this, mApp, intent, titleOf(info), theme);
+        a.mParent = parent;
+        a.performCreate(null);
+        if (!a.isFinishing()) {
+            a.performStart();
+            a.performResume();
+        }
+        return a;
+    }
+
+    /** An embedded activity going away with its parent (or its tab). */
+    void destroyEmbedded(Activity a) {
+        a.performPause();
+        a.performStop();
+        a.performDestroy();
+    }
+
     private void show(Activity a) {
         mRoot.setView(a.getDecor());
         mRoot.setTitle(a.getTitle());
@@ -404,6 +434,14 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         if (cn == null) {
             if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null
                     && openUrl(intent.getData().toString())) {
+                return;
+            }
+            if (android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN.equals(intent.getAction())) {
+                // Android's Settings asks the user; no app can be a device admin here (see
+                // DevicePolicyManager), so the request ends as if the user declined.
+                if (caller != null && requestCode >= 0) {
+                    mHandler.post(() -> caller.onActivityResult(requestCode, Activity.RESULT_CANCELED, null));
+                }
                 return;
             }
             throw new ActivityNotFoundException("No Activity found to handle " + intent);
@@ -853,6 +891,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         m.app.className = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
                         m.app.name = m.app.className;
                         m.app.nonLocalizedLabel = a.getTextAttr(Attrs.label);
+                        m.app.labelRes = a.getResourceIdAttr(Attrs.label, 0);
                         m.app.theme = a.getResourceIdAttr(Attrs.theme, 0);
                         m.app.icon = a.getResourceIdAttr(Attrs.icon, 0);
                         a.recycle();
@@ -863,6 +902,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         current.applicationInfo = m.app;
                         current.name = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
                         current.nonLocalizedLabel = a.getTextAttr(Attrs.label);
+                        current.labelRes = a.getResourceIdAttr(Attrs.label, 0);
                         current.theme = a.getResourceIdAttr(Attrs.theme, 0);
                         current.icon = a.getResourceIdAttr(Attrs.icon, 0);
                         current.launchMode = a.getIntAttr(Attrs.launchMode, 0);

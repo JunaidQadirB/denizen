@@ -17,7 +17,7 @@ import org.xmlpull.v1.XmlPullParserException;
 public class MenuInflater {
     private static final int[] ITEM_ATTRS = View.sorted(Attrs.icon, Attrs.enabled, Attrs.id,
             Attrs.title, Attrs.orderInCategory, Attrs.checkable, Attrs.checked, Attrs.visible,
-            Attrs.showAsAction, Attrs.titleCondensed);
+            Attrs.showAsAction, Attrs.titleCondensed, Attrs.actionViewClass, Attrs.actionLayout);
 
     private final Context mContext;
 
@@ -40,6 +40,23 @@ public class MenuInflater {
         } finally {
             parser.close();
         }
+    }
+
+    /**
+     * android:actionViewClass (made with its (Context) constructor, as Android does) or
+     * android:actionLayout. A class that cannot be made is logged and skipped, as on Android.
+     */
+    private void setActionView(MenuItem item, String viewClass, int layout) {
+        if (viewClass != null) {
+            try {
+                Class<?> c = Class.forName(viewClass, true, mContext.getClassLoader());
+                item.setActionView((View) c.getConstructor(Context.class).newInstance(mContext));
+                return;
+            } catch (ReflectiveOperationException | ClassCastException e) {
+                android.util.Log.w("MenuInflater", "Cannot instantiate class: " + viewClass, e);
+            }
+        }
+        if (layout != 0) item.setActionView(layout);
     }
 
     private void parseMenu(XmlPullParser parser, AttributeSet attrs, Menu menu)
@@ -80,6 +97,7 @@ public class MenuInflater {
                 item.setVisible(a.getBooleanAttr(Attrs.visible, true));
                 int show = a.getIntAttr(Attrs.showAsAction, -1);
                 if (show >= 0) item.setShowAsAction(show);
+                setActionView(item, a.getStringAttr(Attrs.actionViewClass), a.getResourceIdAttr(Attrs.actionLayout, 0));
                 a.recycle();
             } else if ("group".equals(parser.getName())) {
                 parseMenu(parser, attrs, menu);

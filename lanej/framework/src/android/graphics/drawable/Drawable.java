@@ -123,7 +123,10 @@ public abstract class Drawable {
     private android.graphics.ColorFilter mColorFilter;
     private int mChangingConfigurations;
 
-    /** A PorterDuff filter draws as a tint in its mode; other filters are kept, not drawn. */
+    /**
+     * A PorterDuff filter draws as a tint in its mode; BitmapDrawable also draws color matrix
+     * filters (ColorMatrixColorFilter, LightingColorFilter); other filters are kept, not drawn.
+     */
     public void setColorFilter(android.graphics.ColorFilter colorFilter) {
         mColorFilter = colorFilter;
         if (colorFilter instanceof android.graphics.PorterDuffColorFilter) {
@@ -133,6 +136,7 @@ public abstract class Drawable {
         } else if (colorFilter == null) {
             setTintList(null);
         }
+        invalidateSelf();
     }
 
     public void setColorFilter(int color, android.graphics.PorterDuff.Mode mode) {

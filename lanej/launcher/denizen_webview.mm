@@ -384,6 +384,137 @@ NSString* const kConsoleScript =
 }
 @end
 
+// WebViewClient.shouldInterceptRequest. WKWebView never lets an app answer http(s) requests,
+// so a host the app serves itself (Capacitor's https://localhost, WebViewAssetLoader's
+// appassets.androidplatform.net) is loaded under x-denizen-http(s):// instead, and every
+// request to it comes here: the app's answer if it gives one, else the real network.
+jmethodID gOnIntercept = nullptr;
+
+@interface DZInterceptHandler : NSObject <WKURLSchemeHandler>
+@property(nonatomic, weak) DZWebView* view;
+@property(nonatomic, strong) NSMutableSet<id<WKURLSchemeTask>>* stopped;
+@end
+
+@implementation DZInterceptHandler
+- (instancetype)init {
+  if ((self = [super init])) _stopped = [NSMutableSet set];
+  return self;
+}
+
+static NSURL* RealURL(NSURL* u) {
+  NSString* s = u.absoluteString;
+  if ([s hasPrefix:@"x-denizen-"]) s = [s substringFromIndex:10];
+  return [NSURL URLWithString:s];
+}
+
+- (void)webView:(WKWebView*)webView startURLSchemeTask:(id<WKURLSchemeTask>)task {
+  NSURLRequest* req = task.request;
+  NSURL* real = RealURL(req.URL);
+  DZWebView* view = self.view;
+  if (view != nil && view.target != nullptr && gOnIntercept != nullptr) {
+    JNIEnv* env = gWebEnv;
+    NSDictionary<NSString*, NSString*>* fields = req.allHTTPHeaderFields ?: @{};
+    jobjectArray headers = env->NewObjectArray(static_cast<jsize>(fields.count * 2),
+                                               env->FindClass("java/lang/String"), nullptr);
+    jsize i = 0;
+    for (NSString* k in fields) {
+      jstring jk = ToJava(env, k), jv = ToJava(env, fields[k]);
+      env->SetObjectArrayElement(headers, i++, jk);
+      env->SetObjectArrayElement(headers, i++, jv);
+      env->DeleteLocalRef(jk);
+      env->DeleteLocalRef(jv);
+    }
+    jstring jurl = ToJava(env, real.absoluteString);
+    jstring jmethod = ToJava(env, req.HTTPMethod ?: @"GET");
+    BOOL main = [req.URL isEqual:req.mainDocumentURL];
+    // Result: {String status, String reason, String mime, String encoding, String[] headers, byte[] body}.
+    jobjectArray result = static_cast<jobjectArray>(env->CallObjectMethod(
+        view.target, gOnIntercept, jurl, jmethod, headers, static_cast<jboolean>(main)));
+    DzCheckJava(env, "WebView.onIntercept");
+    env->DeleteLocalRef(jurl);
+    env->DeleteLocalRef(jmethod);
+    env->DeleteLocalRef(headers);
+    if (result != nullptr) {
+      auto str = [&](int idx) {
+        jstring s = static_cast<jstring>(env->GetObjectArrayElement(result, idx));
+        NSString* out = ToNS(env, s);
+        if (s != nullptr) env->DeleteLocalRef(s);
+        return out;
+      };
+      NSInteger status = [str(0) integerValue] ?: 200;
+      NSString* mime = str(2) ?: @"application/octet-stream";
+      NSString* encoding = str(3);
+      NSMutableDictionary* outHeaders = [NSMutableDictionary dictionary];
+      jobjectArray jh = static_cast<jobjectArray>(env->GetObjectArrayElement(result, 4));
+      if (jh != nullptr) {
+        for (jsize k = 0; k + 1 < env->GetArrayLength(jh); k += 2) {
+          jstring hk = static_cast<jstring>(env->GetObjectArrayElement(jh, k));
+          jstring hv = static_cast<jstring>(env->GetObjectArrayElement(jh, k + 1));
+          NSString* key = ToNS(env, hk);
+          NSString* value = ToNS(env, hv);
+          if (key != nil && value != nil) outHeaders[key] = value;
+          if (hk) env->DeleteLocalRef(hk);
+          if (hv) env->DeleteLocalRef(hv);
+        }
+        env->DeleteLocalRef(jh);
+      }
+      outHeaders[@"Content-Type"] = encoding.length > 0
+          ? [NSString stringWithFormat:@"%@; charset=%@", mime, encoding] : mime;
+      jbyteArray jbody = static_cast<jbyteArray>(env->GetObjectArrayElement(result, 5));
+      NSData* body = [NSData data];
+      if (jbody != nullptr) {
+        jsize n = env->GetArrayLength(jbody);
+        NSMutableData* d = [NSMutableData dataWithLength:static_cast<NSUInteger>(n)];
+        env->GetByteArrayRegion(jbody, 0, n, static_cast<jbyte*>(d.mutableBytes));
+        body = d;
+        env->DeleteLocalRef(jbody);
+      }
+      env->DeleteLocalRef(result);
+      NSHTTPURLResponse* response = [[NSHTTPURLResponse alloc] initWithURL:req.URL
+                                                                statusCode:status
+                                                               HTTPVersion:@"HTTP/1.1"
+                                                              headerFields:outHeaders];
+      [task didReceiveResponse:response];
+      [task didReceiveData:body];
+      [task didFinish];
+      return;
+    }
+  }
+  // The app declined: the real resource, from the network.
+  NSMutableURLRequest* forward = [req mutableCopy];
+  forward.URL = real;
+  forward.mainDocumentURL = RealURL(req.mainDocumentURL ?: req.URL);
+  __weak DZInterceptHandler* weakSelf = self;
+  [[[NSURLSession sharedSession] dataTaskWithRequest:forward
+                                   completionHandler:^(NSData* data, NSURLResponse* resp, NSError* error) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+      DZInterceptHandler* me = weakSelf;
+      if (me == nil || [me.stopped containsObject:task]) {
+        [me.stopped removeObject:task];
+        return;
+      }
+      if (error != nil) {
+        [task didFailWithError:error];
+        return;
+      }
+      NSHTTPURLResponse* http = [resp isKindOfClass:[NSHTTPURLResponse class]] ? (NSHTTPURLResponse*)resp : nil;
+      NSHTTPURLResponse* response = [[NSHTTPURLResponse alloc]
+           initWithURL:req.URL
+            statusCode:http ? http.statusCode : 200
+           HTTPVersion:@"HTTP/1.1"
+          headerFields:http ? http.allHeaderFields : @{@"Content-Type" : resp.MIMEType ?: @"application/octet-stream"}];
+      [task didReceiveResponse:response];
+      if (data != nil) [task didReceiveData:data];
+      [task didFinish];
+    });
+  }] resume];
+}
+
+- (void)webView:(WKWebView*)webView stopURLSchemeTask:(id<WKURLSchemeTask>)task {
+  [self.stopped addObject:task];
+}
+@end
+
 namespace {
 
 DZWebView* View(jlong v) { return (__bridge DZWebView*)reinterpret_cast<void*>(v); }
@@ -396,10 +527,27 @@ jlong WebView_create(JNIEnv* env, jclass, jobject self, jstring package, jboolea
   WKWebViewConfiguration* config = [[WKWebViewConfiguration alloc] init];
   config.websiteDataStore = StoreFor(gPackage);
   config.defaultWebpagePreferences.allowsContentJavaScript = NO;  // Android's default: off until setJavaScriptEnabled
+  DZInterceptHandler* intercept = [[DZInterceptHandler alloc] init];
+  [config setURLSchemeHandler:intercept forURLScheme:@"x-denizen-https"];
+  [config setURLSchemeHandler:intercept forURLScheme:@"x-denizen-http"];
   [config.userContentController addUserScript:[[WKUserScript alloc] initWithSource:kConsoleScript
                                                                      injectionTime:WKUserScriptInjectionTimeAtDocumentStart
                                                                   forMainFrameOnly:NO]];
   DZWebView* view = [[DZWebView alloc] initWithFrame:NSZeroRect configuration:config];
+  intercept.view = view;
+  // Headless test runs keep the window off screen, where WebKit treats the page as hidden and
+  // stops painting it; there (only there) occlusion detection is switched off so snapshots
+  // show the page. The switch is WebKit SPI, used only if present.
+  const char* headless = getenv("DENIZEN_HEADLESS");
+  SEL occlusion = NSSelectorFromString(@"_setWindowOcclusionDetectionEnabled:");
+  if (headless != nullptr && strcmp(headless, "1") == 0 && [view respondsToSelector:occlusion]) {
+    NSMethodSignature* sig = [view methodSignatureForSelector:occlusion];
+    NSInvocation* call = [NSInvocation invocationWithMethodSignature:sig];
+    BOOL no = NO;
+    call.selector = occlusion;
+    [call setArgument:&no atIndex:2];
+    [call invokeWithTarget:view];
+  }
   [config.userContentController addScriptMessageHandler:view name:@"denizenConsole"];
   view.target = env->NewGlobalRef(self);
   view.navigationDelegate = view;
@@ -644,6 +792,8 @@ extern "C" __attribute__((visibility("default"))) void DzRegisterWebKitNatives(J
   gOnJsDialog = env->GetMethodID(webView, "onJsDialog",
                                  "(ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;J)Ljava/lang/String;");
   gOnDownload = env->GetMethodID(webView, "onDownload", "(Ljava/lang/String;Ljava/lang/String;J)V");
+  gOnIntercept = env->GetMethodID(webView, "onIntercept",
+                                  "(Ljava/lang/String;Ljava/lang/String;[Ljava/lang/String;Z)[Ljava/lang/Object;");
   gOnCookiesChanged = env->GetMethodID(cookies, "onCookiesChanged", "([Ljava/lang/String;)V");
   DzCheckJava(env, "looking up android.webkit callbacks");  // a missing one is a framework bug
   static const JNINativeMethod webViewMethods[] = {

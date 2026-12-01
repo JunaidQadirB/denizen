@@ -91,9 +91,11 @@ public class Paint {
 
     /**
      * @hide The color a shape is filled with: the paint's color, through a tinting color filter
-     * (SRC_IN and SRC_ATOP replace the color, keeping its alpha).
+     * (SRC_IN and SRC_ATOP replace the color, keeping its alpha) or a color matrix filter.
      */
     int effectiveColor() {
+        float[] matrix = colorFilter == null ? null : colorFilter.colorMatrixArray();
+        if (matrix != null) return ColorMatrixPixels.apply(matrix, color);
         ColorFilter f = colorFilter instanceof BlendModeColorFilter ? ((BlendModeColorFilter) colorFilter).toPorterDuff() : colorFilter;
         if (f instanceof PorterDuffColorFilter) {
             PorterDuffColorFilter pd = (PorterDuffColorFilter) f;
@@ -254,6 +256,14 @@ public class Paint {
 
     public float measureText(CharSequence text, int start, int end) {
         return measureText(text.subSequence(start, end).toString());
+    }
+
+    public float measureText(String text, int start, int end) {
+        return measureText(text.substring(start, end));
+    }
+
+    public float measureText(char[] text, int index, int count) {
+        return measureText(new String(text, index, count));
     }
 
     public float getFontMetrics(FontMetrics metrics) {

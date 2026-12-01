@@ -201,6 +201,12 @@ public class WebView extends AbsoluteLayout {
             }
         }
         String[] flat = headers.toArray(new String[0]);
+        String served = servedByApp(url);
+        android.util.Log.d("WebView", "loadUrl " + url + (served != null ? " (served by the app)" : ""));
+        if (served != null) {
+            whenNative(() -> nativeLoadUrl(mNative, served, flat, null));
+            return;
+        }
         if (url.startsWith("file:")) {
             final String local = LocalFiles.resolve(getContext(), url);
             final String root = LocalFiles.readRoot(getContext());
@@ -253,7 +259,7 @@ public class WebView extends AbsoluteLayout {
     /** Before the WKWebView exists, the URL being loaded. */
     public String getUrl() {
         if (mDestroyed) return null;
-        return mNative == 0 ? mOriginalUrl : nativeGetString(mNative, STRING_URL);
+        return mNative == 0 ? mOriginalUrl : appUrl(nativeGetString(mNative, STRING_URL));
     }
 
     public String getOriginalUrl() { return mOriginalUrl; }
@@ -378,20 +384,118 @@ public class WebView extends AbsoluteLayout {
         if (mDestroyed) throw new IllegalStateException("Calling View methods on a destroyed WebView");
     }
 
+    // ---------------------------------------------------------------- shouldInterceptRequest
+
+    private static final String SERVED = "x-denizen-";
+    private final java.util.Set<String> mServedOrigins = new java.util.HashSet<>();
+    private final Map<String, WebResourceResponse> mFirstAnswers = new java.util.HashMap<>();
+
+    /**
+     * An http(s) URL whose origin the app serves itself (its shouldInterceptRequest answers the
+     * page), mapped to x-denizen-http(s)://, which the native side routes back to the app for
+     * every request; null for an ordinary URL. WKWebView never offers http(s) requests to an app.
+     */
+    private String servedByApp(String url) {
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return null;
+        Uri u = Uri.parse(url);
+        // As Chromium does before asking the app: "https://host" is "https://host/".
+        String path = u.getEncodedPath();
+        if (path == null || path.isEmpty()) {
+            url = u.buildUpon().encodedPath("/").build().toString();
+            u = Uri.parse(url);
+        }
+        String origin = u.getScheme() + "://" + u.getAuthority();
+        if (!mServedOrigins.contains(origin)) {
+            WebResourceResponse r;
+            try {
+                r = mClient.shouldInterceptRequest(this, new Request(url, true, false, false, "GET"));
+            } catch (RuntimeException e) {
+                android.util.Log.w("WebView", "shouldInterceptRequest(" + url + "): " + e);
+                r = null;
+            }
+            if (r == null) {
+                android.util.Log.d("WebView", mClient.getClass().getName() + " does not serve " + url);
+                return null;
+            }
+            mServedOrigins.add(origin);
+            mFirstAnswers.put(url, r);
+        }
+        return SERVED + url;
+    }
+
+    /** A URL as the app knows it (without the x-denizen- prefix). */
+    static String appUrl(String url) {
+        return url != null && url.startsWith(SERVED) ? url.substring(SERVED.length()) : url;
+    }
+
+    /**
+     * The native scheme handler's question: the app's answer to one request, as
+     * {status, reason, mime, encoding, headers[], body}, or null to fetch it from the network.
+     */
+    private Object[] onIntercept(String url, String method, String[] headers, boolean mainFrame) {
+        Map<String, String> h = new java.util.LinkedHashMap<>();
+        for (int i = 0; i + 1 < headers.length; i += 2) h.put(headers[i], headers[i + 1]);
+        WebResourceResponse r = mFirstAnswers.remove(url);
+        if (r == null) {
+            try {
+                r = mClient.shouldInterceptRequest(this, new Request(url, mainFrame, false, false, method).withHeaders(h));
+            } catch (RuntimeException e) {
+                android.util.Log.w("WebView", "shouldInterceptRequest(" + url + "): " + e);
+                return null;
+            }
+        }
+        if (r == null) return null;
+        byte[] body = new byte[0];
+        if (r.getData() != null) {
+            try (java.io.InputStream in = r.getData()) {
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                body = out.toByteArray();
+            } catch (java.io.IOException e) {
+                android.util.Log.w("WebView", "reading the app's response for " + url + ": " + e);
+            }
+        }
+        List<String> rh = new ArrayList<>();
+        if (r.getResponseHeaders() != null) {
+            for (Map.Entry<String, String> e : r.getResponseHeaders().entrySet()) {
+                rh.add(e.getKey());
+                rh.add(e.getValue());
+            }
+        }
+        int status = r.getStatusCode() > 0 ? r.getStatusCode() : 200;
+        return new Object[] {String.valueOf(status), r.getReasonPhrase(), r.getMimeType(), r.getEncoding(),
+                rh.toArray(new String[0]), body};
+    }
+
     // ---------------------------------------------------------------- callbacks from the WKWebView
 
     /** decidePolicyForNavigationAction: true cancels the navigation (the app handles it). */
     private boolean onShouldOverride(String url, boolean mainFrame, boolean gesture, boolean redirect, String method) {
+        url = appUrl(url);
         Request request = new Request(url, mainFrame, gesture, redirect, method);
-        return mainFrame && mClient.shouldOverrideUrlLoading(this, request);
+        if (mainFrame && mClient.shouldOverrideUrlLoading(this, request)) return true;
+        // A page of an app-served origin reached by its http(s) URL: load it through the app.
+        if (mainFrame && (url.startsWith("http://") || url.startsWith("https://"))) {
+            Uri u = Uri.parse(url);
+            if (mServedOrigins.contains(u.getScheme() + "://" + u.getAuthority())) {
+                loadUrl(url);
+                return true;
+            }
+        }
+        return false;
     }
 
-    private void onPageStarted(String url) { mClient.onPageStarted(this, url, null); }
+    private void onPageStarted(String url) { mClient.onPageStarted(this, appUrl(url), null); }
 
-    private void onPageFinished(String url) { mClient.onPageFinished(this, url); }
+    private void onPageFinished(String url) {
+        android.util.Log.d("WebView", "page finished " + appUrl(url));
+        mClient.onPageFinished(this, appUrl(url));
+    }
 
     private void onReceivedError(String url, boolean mainFrame, int code, String description) {
-        mClient.onReceivedError(this, new Request(url, mainFrame, false, false, "GET"), new Error(code, description));
+        android.util.Log.d("WebView", "error " + code + " " + description + " for " + appUrl(url));
+        mClient.onReceivedError(this, new Request(appUrl(url), mainFrame, false, false, "GET"), new Error(code, description));
     }
 
     private void onProgress(int progress) {
@@ -593,6 +697,7 @@ public class WebView extends AbsoluteLayout {
         private final boolean mGesture;
         private final boolean mRedirect;
         private final String mMethod;
+        private Map<String, String> mHeaders = Collections.emptyMap();
 
         Request(String url, boolean mainFrame, boolean gesture, boolean redirect, String method) {
             mUrl = Uri.parse(url == null ? "" : url);
@@ -602,12 +707,17 @@ public class WebView extends AbsoluteLayout {
             mMethod = method == null ? "GET" : method;
         }
 
+        Request withHeaders(Map<String, String> headers) {
+            mHeaders = headers;
+            return this;
+        }
+
         @Override public Uri getUrl() { return mUrl; }
         @Override public boolean isForMainFrame() { return mMainFrame; }
         @Override public boolean isRedirect() { return mRedirect; }
         @Override public boolean hasGesture() { return mGesture; }
         @Override public String getMethod() { return mMethod; }
-        @Override public Map<String, String> getRequestHeaders() { return Collections.emptyMap(); }
+        @Override public Map<String, String> getRequestHeaders() { return mHeaders; }
     }
 
     private static final class Error extends WebResourceError {

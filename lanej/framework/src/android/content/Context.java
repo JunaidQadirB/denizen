@@ -47,6 +47,12 @@ public abstract class Context {
     public static final String TEXT_SERVICES_MANAGER_SERVICE = "textservices";
     public static final String AUTOFILL_MANAGER_SERVICE = "autofill";
     public static final String SHORTCUT_SERVICE = "shortcut";
+    public static final String WIFI_SERVICE = "wifi";
+    public static final String BLUETOOTH_SERVICE = "bluetooth";
+    public static final String LAUNCHER_APPS_SERVICE = "launcherapps";
+    public static final String DEVICE_POLICY_SERVICE = "device_policy";
+    public static final String RESTRICTIONS_SERVICE = "restrictions";
+    public static final String NSD_SERVICE = "servicediscovery";
     public static final int MODE_WORLD_READABLE = 1;
     public static final int MODE_WORLD_WRITEABLE = 2;
     public static final int MODE_APPEND = 0x8000;
@@ -171,6 +177,12 @@ public abstract class Context {
             case "android.print.PrintManager": return PRINT_SERVICE;
             case "android.view.autofill.AutofillManager": return AUTOFILL_SERVICE;
             case "android.app.NotificationManager": return NOTIFICATION_SERVICE;
+            case "android.net.wifi.WifiManager": return WIFI_SERVICE;
+            case "android.bluetooth.BluetoothManager": return BLUETOOTH_SERVICE;
+            case "android.content.pm.LauncherApps": return LAUNCHER_APPS_SERVICE;
+            case "android.app.admin.DevicePolicyManager": return DEVICE_POLICY_SERVICE;
+            case "android.content.RestrictionsManager": return RESTRICTIONS_SERVICE;
+            case "android.net.nsd.NsdManager": return NSD_SERVICE;
             default: return null;
         }
     }

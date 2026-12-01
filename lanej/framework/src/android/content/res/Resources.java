@@ -408,6 +408,42 @@ public class Resources {
         return new ByteArrayInputStream(assets.readFile(value.assetCookie, value.string.toString()));
     }
 
+    /**
+     * A descriptor for a raw resource (res/raw/x.ogg), for MediaPlayer and SoundPool. Android
+     * gives the APK's descriptor at the file's offset; here the file is copied out to a temporary
+     * file (AssetManager.openNonAssetFd), which also serves a compressed one.
+     */
+    public AssetFileDescriptor openRawResourceFd(int id) {
+        TypedValue value = new TypedValue();
+        getValue(id, value, true);
+        if (value.type != TypedValue.TYPE_STRING || value.string == null) {
+            throw new NotFoundException("Raw resource ID #0x" + Integer.toHexString(id));
+        }
+        String file = value.string.toString();
+        try {
+            return assets.openNonAssetFd(file);
+        } catch (java.io.IOException notStored) {
+            // Compressed, or in the framework's resources: copy the bytes out.
+            try {
+                java.io.File tmp = java.io.File.createTempFile("raw", null);
+                try {
+                    try (java.io.OutputStream out = new java.io.FileOutputStream(tmp)) {
+                        out.write(assets.readFile(value.assetCookie, file));
+                    }
+                    android.os.ParcelFileDescriptor pfd =
+                            android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY);
+                    return new AssetFileDescriptor(pfd, 0, tmp.length());
+                } finally {
+                    tmp.delete();  // an open descriptor keeps the data
+                }
+            } catch (java.io.IOException e) {
+                NotFoundException nf = new NotFoundException("Raw resource ID #0x" + Integer.toHexString(id));
+                nf.initCause(e);
+                throw nf;
+            }
+        }
+    }
+
     /** Opens the compiled XML of a layout (or xml) resource. */
     public XmlResourceParser getLayout(int id) {
         TypedValue value = new TypedValue();

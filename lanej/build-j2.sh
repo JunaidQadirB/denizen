@@ -226,13 +226,19 @@ install -m 755 "$here/launcher/denizen-compile" "$OUT_DIR/bin/denizen-compile"
 clang -O2 -Wall -Werror "$here/launcher/denizen_app_stub.c" -o "$OUT_DIR/bin/denizen-app-stub"
 
 step "launcher: denizen-art"
+# Ogg Vorbis for MediaPlayer and SoundPool (Core Audio has no Vorbis decoder): stb_vorbis, vendored.
+clang -O2 -g -w -c "$here/launcher/third_party/stb_vorbis.c" -o "$work/stb_vorbis.o"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter \
   -I"$ART_SRC/libnativehelper/include/nativehelper" -I"$ART_SRC/libandroidfw/include" \
   "$here/launcher/denizen_art.mm" "$here/launcher/denizen_sqlite.mm" "$here/launcher/denizen_audio.mm" \
+  "$here/launcher/denizen_media.mm" "$work/stb_vorbis.o" \
   -o "$OUT_DIR/bin/denizen-art" \
   -L"$OUT_DIR/lib/art" -lart -landroidfw -lsqlite3 -Wl,-rpath,@executable_path/../lib/art \
+  -Wl,-sectcreate,__TEXT,__info_plist,"$here/launcher/denizen-art-Info.plist" \
   -framework AppKit -framework CoreText -framework CoreGraphics -framework ImageIO -framework QuartzCore -framework IOSurface \
   -framework AudioToolbox
+# android.media plays and records on AudioToolbox alone: AVFoundation would cost every app its load time.
+if otool -L "$OUT_DIR/bin/denizen-art" | grep -q AVFoundation.framework; then die "denizen-art links AVFoundation"; fi
 
 step "launcher: libdenizen-webkit.dylib (android.webkit on WKWebView, opened on first use)"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \
@@ -256,6 +262,14 @@ clang++ -std=gnu++17 -O2 -g -Wall -Wextra -Wno-unused-parameter -Werror -dynamic
 echo "    OpenSSL $(sed -n 's/^# *define OPENSSL_FULL_VERSION_STR "\(.*\)"/\1/p' "$openssl_prefix/include/openssl/opensslv.h"), $(du -h "$OUT_DIR/lib/art/libdenizen-tls.dylib" | cut -f1)"
 # denizen-art must not link TLS: apps that never use it would pay to load it.
 if otool -L "$OUT_DIR/bin/denizen-art" | grep -q -e libdenizen-tls -e libssl -e libcrypto; then die "denizen-art links TLS"; fi
+
+step "launcher: libdenizen-speech.dylib (android.speech.tts on AVSpeechSynthesizer, opened on first use)"
+clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \
+  -I"$ART_SRC/libnativehelper/include/nativehelper" \
+  "$here/launcher/denizen_speech.mm" -o "$OUT_DIR/lib/art/libdenizen-speech.dylib" \
+  -install_name @rpath/libdenizen-speech.dylib -framework AVFoundation -framework Foundation
+# Nor AVFoundation: only apps that speak pay for it.
+if otool -L "$OUT_DIR/bin/denizen-art" | grep -q AVFoundation.framework; then die "denizen-art links AVFoundation"; fi
 
 step "test app: hello.apk"
 "$here/testapp/build-apk.sh" "$work/testapp" > /dev/null
@@ -444,6 +458,7 @@ click:60,373;wait:800;wsnap:$proof/webtest-2-after.png;quit"
   # android.webkit loads WebKit on first use: an app without a WebView never opens libdenizen-webkit.
   DYLD_PRINT_LIBRARIES=1 DENIZEN_QUIT_AFTER_MS=1500 run_app "$apk" > /dev/null 2> "$work/hello-dyld.err" || true
   ! grep -q libdenizen-webkit "$work/hello-dyld.err" || die "hello.apk (no WebView) opened libdenizen-webkit.dylib"
+  ! grep -q libdenizen-speech "$work/hello-dyld.err" || die "hello.apk (no TextToSpeech) opened libdenizen-speech.dylib"
   DYLD_PRINT_LIBRARIES=1 DENIZEN_QUIT_AFTER_MS=1500 run_app "$webtest" > /dev/null 2> "$work/webtest-dyld.err" || true
   grep -q libdenizen-webkit "$work/webtest-dyld.err" || die "webtest.apk ran without libdenizen-webkit.dylib"
   echo "    libdenizen-webkit.dylib: opened by webtest.apk, not by hello.apk"

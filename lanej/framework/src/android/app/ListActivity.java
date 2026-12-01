@@ -15,8 +15,8 @@ import android.widget.ListView;
  */
 @Deprecated
 public class ListActivity extends Activity {
-    private static final int ID_LIST = 0x0102000a;   // android.R.id.list
-    private static final int ID_EMPTY = 0x01020004;  // android.R.id.empty
+    static final int ID_LIST = 0x0102000a;   // android.R.id.list
+    static final int ID_EMPTY = 0x01020004;  // android.R.id.empty
 
     protected ListAdapter mAdapter;
     protected ListView mList;

@@ -75,6 +75,9 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | `lanej/framework/src/android/database/sqlite/SQLiteTokenizer.java` | `frameworks/base/core/java/android/database/sqlite/SQLiteTokenizer.java` | no |
 | `lanej/framework/src/android/database/sqlite/SQLiteTransactionListener.java` | `frameworks/base/core/java/android/database/sqlite/SQLiteTransactionListener.java` | no |
 | `lanej/framework/src/android/database/StaleDataException.java` | `frameworks/base/core/java/android/database/StaleDataException.java` | no |
+| `lanej/framework/src/android/graphics/ColorMatrix.java` | `frameworks/base/graphics/java/android/graphics/ColorMatrix.java` | no |
+| `lanej/framework/src/android/os/CountDownTimer.java` | `frameworks/base/core/java/android/os/CountDownTimer.java` | no |
+| `lanej/framework/src/android/os/ParcelUuid.java` | `frameworks/base/core/java/android/os/ParcelUuid.java` | no |
 | `lanej/framework/src/android/preference/CheckBoxPreference.java` | `frameworks/base/core/java/android/preference/CheckBoxPreference.java` | yes |
 | `lanej/framework/src/android/preference/DialogPreference.java` | `frameworks/base/core/java/android/preference/DialogPreference.java` | yes |
 | `lanej/framework/src/android/preference/EditTextPreference.java` | `frameworks/base/core/java/android/preference/EditTextPreference.java` | yes |
@@ -93,6 +96,18 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | `lanej/framework/src/android/preference/SwitchPreference.java` | `frameworks/base/core/java/android/preference/SwitchPreference.java` | yes |
 | `lanej/framework/src/android/preference/TwoStatePreference.java` | `frameworks/base/core/java/android/preference/TwoStatePreference.java` | yes |
 | `lanej/framework/src/android/provider/BaseColumns.java` | `frameworks/base/core/java/android/provider/BaseColumns.java` | no |
+| `lanej/framework/src/android/provider/ContactsContract.java` | `frameworks/base/core/java/android/provider/ContactsContract.java` | yes |
+| `lanej/framework/src/android/provider/SyncStateContract.java` | `frameworks/base/core/java/android/provider/SyncStateContract.java` | yes |
+| `lanej/framework/src/android/provider/Telephony.java` | `frameworks/base/core/java/android/provider/Telephony.java` | yes |
+| `lanej/framework/src/android/text/format/DateFormat.java` | `frameworks/base/core/java/android/text/format/DateFormat.java` | yes |
+| `lanej/framework/src/android/text/format/DateIntervalFormat.java` | `frameworks/base/core/java/android/text/format/DateIntervalFormat.java` | yes |
+| `lanej/framework/src/android/text/format/DateTimeFormat.java` | `frameworks/base/core/java/android/text/format/DateTimeFormat.java` | no |
+| `lanej/framework/src/android/text/format/DateUtils.java` | `frameworks/base/core/java/android/text/format/DateUtils.java` | yes |
+| `lanej/framework/src/android/text/format/DateUtilsBridge.java` | `frameworks/base/core/java/android/text/format/DateUtilsBridge.java` | no |
+| `lanej/framework/src/android/text/format/Formatter.java` | `frameworks/base/core/java/android/text/format/Formatter.java` | yes |
+| `lanej/framework/src/android/text/format/RelativeDateTimeFormatter.java` | `frameworks/base/core/java/android/text/format/RelativeDateTimeFormatter.java` | no |
+| `lanej/framework/src/android/text/format/Time.java` | `frameworks/base/core/java/android/text/format/Time.java` | yes |
+| `lanej/framework/src/android/text/format/TimeFormatter.java` | `frameworks/base/core/java/android/text/format/TimeFormatter.java` | yes |
 | `lanej/framework/src/android/util/ArrayMap.java` | `frameworks/base/core/java/android/util/ArrayMap.java` | no |
 | `lanej/framework/src/android/util/ArraySet.java` | `frameworks/base/core/java/android/util/ArraySet.java` | no |
 | `lanej/framework/src/android/util/ContainerHelpers.java` | `frameworks/base/core/java/android/util/ContainerHelpers.java` | no |
@@ -101,7 +116,9 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | `lanej/framework/src/android/util/MapCollections.java` | `frameworks/base/core/java/android/util/MapCollections.java` | no |
 | `lanej/framework/src/android/util/PrefixPrinter.java` | `frameworks/base/core/java/android/util/PrefixPrinter.java` | no |
 | `lanej/framework/src/android/util/Printer.java` | `frameworks/base/core/java/android/util/Printer.java` | no |
+| `lanej/framework/src/android/util/TimeFormatException.java` | `frameworks/base/core/java/android/util/TimeFormatException.java` | no |
 | `lanej/framework/src/android/util/UtilConfig.java` | `frameworks/base/core/java/android/util/UtilConfig.java` | no |
+| `lanej/framework/src/android/view/animation/Transformation.java` | `frameworks/base/core/java/android/view/animation/Transformation.java` | yes |
 | `lanej/framework/src/android/view/ScaleGestureDetector.java` | `frameworks/base/core/java/android/view/ScaleGestureDetector.java` | no |
 
 ## Libraries built from the ART tree
@@ -348,3 +365,31 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 The Flutter runtime ships Roboto (`runtime/<rev>/fonts/Roboto-*.ttf`, copied from the Flutter
 SDK's `material_fonts` cache), because Android apps expect it as the system font. Roboto is
 Copyright Google LLC, licensed under the Apache License, Version 2.0 (text in the AOSP notice above).
+
+## stb_vorbis
+
+denizen-art decodes Ogg Vorbis (MediaPlayer, SoundPool) with stb_vorbis v1.25 by Sean Barrett,
+vendored unmodified as `lanej/launcher/third_party/stb_vorbis.c` from
+https://github.com/nothings/stb at commit 033efa1bcb750136ac98e997d53833b758e0089b
+(SHA-256 of the file: 97a8febc738e6a29fafc8d8bc557c7f17ad3db7ba6544485f59395cc6008b764). It is
+offered under the MIT License or as public domain (the Unlicense); Denizen uses it under the MIT
+License:
+
+```
+Copyright (c) 2017 Sean Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+associated documentation files (the "Software"), to deal in the Software without restriction,
+including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial
+portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT
+LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN
+NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
