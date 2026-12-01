@@ -177,6 +177,7 @@ public class AlertDialog extends Dialog implements DialogInterface {
         if (mMessage != null) {
             ScrollView scroll = new ScrollView(c);
             mMessageView = new TextView(c);
+            mMessageView.setId(0x0102000b);  // android.R.id.message: apps find it to linkify the text
             int subhead = c.getResources().getIdentifier("TextAppearance.Material.Subhead", "style", "android");
             mMessageView.setTextAppearance(subhead != 0 ? subhead : attrRes(Attrs.textAppearanceMedium));
             mMessageView.setText(mMessage);

@@ -214,10 +214,12 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         if (manifest.launcherActivity == null) {
             throw new IllegalStateException("No MAIN/LAUNCHER activity in " + args[0]);
         }
-        File dataDir = new File(args[1], manifest.pkg.packageName + "/data");
+        // Absolute, as Android's app paths always are: apps build file:// URIs and database paths from them.
+        File appsDir = new File(args[1]).getAbsoluteFile();
+        File dataDir = new File(appsDir, manifest.pkg.packageName + "/data");
         manifest.app.dataDir = dataDir.getPath();
         // The app's "external storage" (Environment.getExternalStorageDirectory) is beside its data, never the Mac's home.
-        System.setProperty(android.os.Environment.EXTERNAL_DIR_PROPERTY, new File(args[1], manifest.pkg.packageName + "/external").getPath());
+        System.setProperty(android.os.Environment.EXTERNAL_DIR_PROPERTY, new File(appsDir, manifest.pkg.packageName + "/external").getPath());
         manifest.app.sourceDir = args[0];
         manifest.app.publicSourceDir = args[0];
         manifest.app.nativeLibraryDir = new File(dataDir, "lib").getPath();

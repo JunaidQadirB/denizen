@@ -252,6 +252,8 @@ public abstract class Drawable {
             case "animated-vector": d = new AnimatedVectorDrawable(); break;
             case "adaptive-icon": d = new AdaptiveIconDrawable(); break;
             case "color": d = new ColorDrawable(); break;
+            case "animation-list": d = new AnimationDrawable(); break;
+            case "animated-rotate": d = new AnimatedRotateDrawable(); break;
             default:
                 d = new EmptyDrawable(parser.getName());
                 break;
