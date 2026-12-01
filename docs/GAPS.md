@@ -14,7 +14,7 @@ As of 2026-11-29 05:15 PKT. Ordered by value to you, then effort.
 
 | Gap | Plan |
 |---|---|
-| **Other Flutter versions** | Works on this Mac: `denizen run` names the missing engine, and `denizen runtime build app.apk` builds it in the background (verified with a Flutter 3.47.9 APK: ~20 min, 2.8 GB build output, a 33 MB runtime). Left: a cache of common versions (each needs a test APK; ~3 GB each, so not all of 3.24–3.50 fit on the 100 GB drive); Impeller for other versions (`ShaderFix` needs that version's SDK for `impellerc` and framework shaders, so such apps run on Skia); the APK Installer alert can't start the build (its bundled CLI has no source tree). Shipping prebuilt runtimes is the Distribution item |
+| **Other Flutter versions** | A release APK now also runs on any staged runtime with the same Dart snapshot version (2026-12-01; on the F-Droid sweep that took apps with a runtime from 27 to 141 of 390). Otherwise it works on this Mac: `denizen run` names the missing engine, and `denizen runtime build app.apk` builds it in the background (verified with a Flutter 3.47.9 APK: ~20 min, 2.8 GB build output, a 33 MB runtime). Left: a cache of common versions (each needs a test APK; ~3 GB each, so not all of 3.24–3.50 fit on the 100 GB drive); Impeller for other versions (`ShaderFix` needs that version's SDK for `impellerc` and framework shaders, so such apps run on Skia); the APK Installer alert can't start the build (its bundled CLI has no source tree). Shipping prebuilt runtimes is the Distribution item |
 | **Platform views** (WebView, Google Maps, ads) | Embedder compositor: Flutter layers as stacked CAMetalLayers with native NSViews between them. Then `webview_flutter_android` (a ProxyApi like CameraX) on WKWebView. Maps after |
 | **Native libs without a macOS build** | ELF loader + bionic→libSystem shim for small C/C++ libs (e.g. `libdatastore_shared_counter.so`) |
 | **FFI ABI edge cases** | Android vs Apple arm64 differ on varargs and on 1–2 byte arguments. Shimmed for libdartjni; generalize with per-symbol thunks generated from the Dart FFI signatures in the snapshot |
@@ -37,9 +37,9 @@ From driving a real flow under `denizen run`; the app itself ran correctly.
 | Item | Plan |
 |---|---|
 | **Script Flutter apps by meaning** (biggest win) | A lane F script hook like lane J's `DENIZEN_SCRIPT`: find a widget by its text in the semantics tree, tap, type, wait. Today the host's `--test-input` only takes coordinates. The blocker is gone: engine patch 4 (`engine/gen_abi_thunks.py`) fixed the stack-argument ABI crash in `updateNode`, `initSemanticsFlags` and `drawAtlas`, so the semantics tree works and unmodified integration tests run (Note A Spend's `note_line_flow_test`: 7/7 headless). |
-| **Settle / wait step** | Wait until no frame has been scheduled for N ms before a capture, so screenshots don't catch a drawer mid-slide. |
-| **Discoverability** | `denizen` isn't on PATH from a repo build (add `denizen link` or document `swift build -c release` + a symlink); `probe` lives only at `/Volumes/aom/rivals/bin/probe`, not in the repo. |
-| **Log noise** | "notification (not shown: run as an installed .app) — Spent anything today?" logs 5+ times at start under `denizen run`: log each distinct notification once. |
+| **Settle / wait step** | Done 2026-12-01: `settle <ms> [path.png]` on the record control FIFO waits until nothing has been presented for that long (max 10 s), then snaps. Left: the same step in `--test-input` scripts and in adb `screencap`. |
+| **Discoverability** | `denizen link [dir]` done 2026-12-01 (symlink into Homebrew's bin or another PATH folder). Left: `probe` lives only at `/Volumes/aom/rivals/bin/probe`, not in the repo. |
+| **Log noise** | Done 2026-12-01: each distinct unshown notification is logged once. |
 
 ## Todo: Note A Spend integration suite on Denizen (first run, 2026-11-30)
 
@@ -92,7 +92,23 @@ jnigen variadic shims read Apple stack slots in a JIT. Left: the login agent (`d
 --install`) not yet tried on this Mac; profile mode (needs a profile engine); `flutter attach`,
 `adb shell input`, and deep links are untested.
 
-## Recommended order
+## Direction (2026-12-01): a lightweight, fast Flutter dev target
+
+Denizen's pitch is a dev tool: run and test your own Flutter Android build on a Mac with
+no emulator (about 30× less memory, 10× less idle CPU, no boot; see BENCHMARKS.md), drive it
+headless, record store videos. "Run any APK" is not the goal: on the F-Droid sweep (COMPAT.md)
+7% of apps had an exact engine and engine versions, plugins and native libraries each stop
+many more. Order:
+
+1. Engine per SDK: `flutter run -d denizen` finds the developer's engine and fetches or builds
+   it (debug and release); prebuilt runtimes for the current stable and the two before it.
+2. Agent driving: `denizen tree`, actions by meaning, `wait-idle`, MCP (spec above).
+3. README and positioning; a signed, notarized download (needs the Apple Developer ID).
+4. Plugin stand-ins by how many apps use them (the sweep's channel counts), not app by app.
+
+Lane J and breadth work below stay as they are; no new effort there unless it serves the above.
+
+## Recommended order (before 2026-12-01)
 
 1. Lane J Compose (in progress). Noise Timer (F-Droid, Compose) works fully and installs normally: noise chips, Play/Pause with sound (`AudioTrack` on an AudioQueue), the sleep-timer bottom sheet and countdown (real `Path.op` on Core Graphics, which Compose hit-testing needs; plurals), the volume slider, About, Back, its notification. Compose apps verified like this go in `ApkProbe.verifiedComposeApps` and skip the refusal; others get Denizen Installer's Try Anyway. Next: a bigger Compose app. `lanej/missing-refs.py app.apk` lists what an app references that the framework lacks. NekoVideo (Compose + Media3 video) waits on video decoding (`MediaCodec` onto a Surface) and a stand-in for `libandroidx.graphics.path.so`.
 2. Distribution: one signed, notarized Denizen Installer with prebuilt engines, so it runs without the Flutter SDK (needs the Apple Developer ID).
