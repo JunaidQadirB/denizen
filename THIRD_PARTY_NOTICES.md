@@ -144,6 +144,19 @@ as AOSP does. Its license follows the AOSP notice below.
 tree (`external/okhttp`), repackaged as `com.android.okhttp` as AOSP does. They are licensed under the
 Apache License 2.0, whose text is in the AOSP notice below.
 
+`org.apache.http.legacy.jar` (not on the boot class path; added for apps that declare it or target
+API 27 or lower) is built from Android's copy of Apache HttpClient, HttpCore, Commons Codec and
+Commons Logging in the ART tree (`external/apache-http`). Copyright 2001-2006 The Apache Software
+Foundation; licensed under the Apache License 2.0, whose text is in the AOSP notice below.
+
+## OpenSSL
+
+`lib/art/libdenizen-tls.dylib` (lane J's TLS, `lanej/launcher/denizen_tls.cc`) statically links
+OpenSSL 3 (`libssl` and `libcrypto`, from Homebrew's `openssl@3`; the version is printed by
+`lanej/build-j2.sh`). OpenSSL is Copyright (c) 1998-2025 The OpenSSL Project Authors and Copyright
+(c) 1995-1998 Eric A. Young, Tim J. Hudson, and is licensed under the Apache License 2.0, whose text is
+in the AOSP notice below (https://www.openssl.org/source/license.html). No OpenSSL source is modified.
+
 ## AOSP NOTICE and the Apache License 2.0
 
 ```

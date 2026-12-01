@@ -24,6 +24,10 @@
 #   <out>/lib/java/res/denizen-framework-res.apk       @android: resources (from the SDK's android.jar)
 #   <out>/lib/java/dex/art/oat/arm64/boot*         boot image of core-oj, core-libart, bouncycastle, okhttp, denizen-framework
 #   <out>/bin/denizen-compile                          denizen-compile <app.apk>: verify its dex ahead of time
+#   <out>/lib/art/libdenizen-tls.dylib                 TLS (OpenSSL, macOS trust), opened on first use
+#   <out>/lib/java/dex/art/org.apache.http.legacy.jar  Apache HTTP client, for apps that ask for it
+#
+# Needs, besides what art/build-macos.sh needs: Homebrew openssl@3 (its static libraries are linked in).
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -134,6 +138,26 @@ rm -f "$work/ok-unaligned.jar"
 (cd "$work/ok-dex" && zip -q -0 -X "$work/ok-unaligned.jar" classes*.dex)
 "$(dirname "$d8")/zipalign" -f -p 4 "$work/ok-unaligned.jar" "$OUT_DIR/lib/java/dex/art/okhttp-hostdex.jar"
 
+step "http legacy: external/apache-http -> org.apache.http.legacy.jar (not on the boot class path)"
+# Android's Apache HTTP client (org.apache.http, commons-codec, commons-logging), which Volley and
+# older apps use. As on Android 9 and later it is a shared library, not a boot jar: ActivityThread
+# adds it after the APK for apps that declare <uses-library android:name="org.apache.http.legacy">
+# or target API 27 or lower, so other apps neither load it nor see its classes.
+ah_root="$ART_SRC/external/apache-http/src"
+[[ -d "$ah_root/org/apache/http" ]] || die "no apache-http sources under $ah_root"
+rm -rf "$work/ah-classes" "$work/ah-dex"
+mkdir -p "$work/ah-classes" "$work/ah-dex"
+"$JAVA_HOME/bin/javac" -source 8 -target 8 -encoding UTF-8 -nowarn -Xlint:-options \
+  -bootclasspath "$core_classes" -d "$work/ah-classes" \
+  $(find "$ah_root" -name '*.java') > "$work/ah-javac.log" 2>&1 \
+  || { cat "$work/ah-javac.log"; die "apache-http javac failed"; }
+"$d8" --min-api 28 --classpath "$BUILD_DIR/java/core-oj-classes.jar" \
+  --classpath "$BUILD_DIR/java/core-libart-classes.jar" --output "$work/ah-dex" \
+  $(find "$work/ah-classes" -name '*.class')
+rm -f "$work/ah-unaligned.jar"
+(cd "$work/ah-dex" && zip -q -0 -X "$work/ah-unaligned.jar" classes*.dex)
+"$(dirname "$d8")/zipalign" -f -p 4 "$work/ah-unaligned.jar" "$OUT_DIR/lib/java/dex/art/org.apache.http.legacy.jar"
+
 step "framework: android.* -> denizen-framework.jar"
 rm -rf "$work/fw-classes" "$work/fw-dex"
 mkdir -p "$work/fw-classes" "$work/fw-dex"
@@ -224,6 +248,21 @@ clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \
   -install_name @rpath/libdenizen-webkit.dylib -framework WebKit -framework AppKit
 # denizen-art itself must not link WebKit: apps without a WebView would pay its launch cost.
 if otool -L "$OUT_DIR/bin/denizen-art" | grep -q WebKit.framework; then die "denizen-art links WebKit"; fi
+
+step "launcher: libdenizen-tls.dylib (javax.net.ssl on OpenSSL and macOS trust, opened on first use)"
+# OpenSSL 3 (Apache License 2.0) is linked in from Homebrew's static libraries, so the runtime
+# does not depend on Homebrew's OpenSSL being installed; only DzRegisterTlsNatives is exported.
+openssl_prefix="$(brew --prefix 2> /dev/null || echo /opt/homebrew)/opt/openssl@3"
+[[ -f "$openssl_prefix/lib/libssl.a" && -f "$openssl_prefix/lib/libcrypto.a" ]] \
+  || die "missing Homebrew openssl@3 static libraries under $openssl_prefix (brew install openssl@3)"
+clang++ -std=gnu++17 -O2 -g -Wall -Wextra -Wno-unused-parameter -Werror -dynamiclib \
+  -I"$ART_SRC/libnativehelper/include/nativehelper" -I"$openssl_prefix/include" \
+  "$here/launcher/denizen_tls.cc" "$openssl_prefix/lib/libssl.a" "$openssl_prefix/lib/libcrypto.a" \
+  -o "$OUT_DIR/lib/art/libdenizen-tls.dylib" -install_name @rpath/libdenizen-tls.dylib \
+  -Wl,-dead_strip -Wl,-exported_symbol,_DzRegisterTlsNatives -framework Security -framework CoreFoundation
+echo "    OpenSSL $(sed -n 's/^# *define OPENSSL_FULL_VERSION_STR "\(.*\)"/\1/p' "$openssl_prefix/include/openssl/opensslv.h"), $(du -h "$OUT_DIR/lib/art/libdenizen-tls.dylib" | cut -f1)"
+# denizen-art must not link TLS: apps that never use it would pay to load it.
+if otool -L "$OUT_DIR/bin/denizen-art" | grep -q -e libdenizen-tls -e libssl -e libcrypto; then die "denizen-art links TLS"; fi
 
 step "launcher: libdenizen-speech.dylib (android.speech.tts on AVSpeechSynthesizer, opened on first use)"
 clang++ -std=gnu++17 -fobjc-arc -O2 -g -Wall -Wno-unused-parameter -dynamiclib \
@@ -424,6 +463,47 @@ click:60,373;wait:800;wsnap:$proof/webtest-2-after.png;quit"
   DYLD_PRINT_LIBRARIES=1 DENIZEN_QUIT_AFTER_MS=1500 run_app "$webtest" > /dev/null 2> "$work/webtest-dyld.err" || true
   grep -q libdenizen-webkit "$work/webtest-dyld.err" || die "webtest.apk ran without libdenizen-webkit.dylib"
   echo "    libdenizen-webkit.dylib: opened by webtest.apk, not by hello.apk"
+
+  step "test: tlstest.apk: TLS against a local server (a private CA: rejected by default, trusted from a KeyStore)"
+  # Hermetic: openssl s_server serves one file over TLS with a certificate from a throwaway CA.
+  # The app's internet checks (example.com, badssl.com) are left out here; run the APK by hand
+  # without -Ddenizen.tlstest.offline for them.
+  "$here/testapp/build-apk.sh" "$work/testapp" "$here/tlstest" tlstest > /dev/null
+  tlstest="$work/testapp/tlstest.apk"
+  "$OUT_DIR/bin/denizen-compile" "$tlstest"
+  tls_dir="$work/tls-server"
+  rm -rf "$tls_dir"
+  mkdir -p "$tls_dir"
+  ossl="$openssl_prefix/bin/openssl"
+  (cd "$tls_dir" \
+    && "$ossl" req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout ca.key -out ca.pem -days 2 \
+         -subj "/CN=Denizen Test CA" -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign" \
+    && "$ossl" req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -keyout server.key -out server.csr -subj "/CN=localhost" \
+    && printf 'subjectAltName=DNS:localhost\nextendedKeyUsage=serverAuth\n' > ext.cnf \
+    && "$ossl" x509 -req -in server.csr -CA ca.pem -CAkey ca.key -CAcreateserial -out server.pem -days 2 -extfile ext.cnf \
+    && echo "denizen local tls" > index.html) > "$tls_dir/certs.log" 2>&1 || { cat "$tls_dir/certs.log"; die "could not make test certificates"; }
+  tls_pid=""
+  for attempt in 1 2 3 4 5; do
+    tls_port=$((20000 + RANDOM % 20000))
+    (cd "$tls_dir" && exec "$ossl" s_server -accept "$tls_port" -cert server.pem -key server.key -WWW -quiet) \
+      > "$tls_dir/server.log" 2>&1 &
+    tls_pid=$!
+    for i in 1 2 3 4 5 6 7 8 9 10; do nc -z localhost "$tls_port" 2> /dev/null && break; sleep 0.2; done
+    nc -z localhost "$tls_port" 2> /dev/null && break
+    kill "$tls_pid" 2> /dev/null || true
+    tls_pid=""
+  done
+  [[ -n "$tls_pid" ]] || { cat "$tls_dir/server.log"; die "could not start a local TLS server"; }
+  DENIZEN_ART_OPTS="-Ddenizen.tlstest.local=https://localhost:$tls_port/index.html -Ddenizen.tlstest.ca=$tls_dir/ca.pem -Ddenizen.tlstest.offline=1" \
+    DYLD_PRINT_LIBRARIES=1 DENIZEN_QUIT_AFTER_MS=8000 run_app "$tlstest" > "$work/tlstest-run.out" 2> "$work/tlstest-run.err" || true
+  kill "$tls_pid" 2> /dev/null || true
+  wait "$tls_pid" 2> /dev/null || true  # reaped quietly (no "Terminated" line)
+  grep "^tls:" "$work/tlstest-run.out" | sed 's/^/    /'
+  expect_log "$work/tlstest-run.out" "tls: done: 4 passed, 0 failed"
+  # TLS loads on first use: an app that makes no TLS connection never opens libdenizen-tls.
+  grep -q libdenizen-tls "$work/tlstest-run.err" || die "tlstest.apk ran without libdenizen-tls.dylib"
+  ! grep -q libdenizen-tls "$work/hello-dyld.err" || die "hello.apk (no TLS) opened libdenizen-tls.dylib"
+  echo "    libdenizen-tls.dylib: opened by tlstest.apk, not by hello.apk"
 
   step "test: DadosD (unmodified F-Droid APK): onClick, Toast, Intent, Back"
   dadosd="${DENIZEN_DADOSD_APK:-$lane_root/fdroid/apks/com.tmendes.dadosd_4.apk}"

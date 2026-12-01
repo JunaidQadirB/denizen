@@ -9,7 +9,8 @@ Status:
 - **J4 install-time work done:** a boot image plus an odex verified once at install. First frames are now 137 to 165 ms and launch footprint is 4 to 7 MB lower.
 - **J4 step 3 done:** an unmodified F-Droid app with a RecyclerView (Clean Timer) runs: a GestureDetector-driven timer, a list that scrolls, flings and drops a row on swipe, and a theme switch that restarts the activity.
 - **J4 dirty-region redraw done:** frames redraw and present only the tiles that changed; a running stopwatch redraws about 20 K of 1.5 M px.
-- **Next:** J4 step 4, Material Components (CoordinatorLayout, AppBarLayout, FloatingActionButton), then a BottomNavigation or TabLayout app. The sizing is at the end of this page.
+- **J5 breadth (2026-12-01):** 291 of 400 F-Droid APKs (the J4 candidate set) start and survive 4 s headless, up from 101. See "J5: breadth" below for what was added and how it was measured.
+- **Next:** the remaining blockers are a long tail (one or two apps each, listed in "J5: breadth"), plus Android native code (`.so`), which lane J does not run.
 
 **Budgets, per app** (enforced by `lanej/build-j2.sh` on all five APKs):
 - peak memory footprint under 60 MB (the number Activity Monitor shows);
@@ -24,6 +25,78 @@ lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone      # framework, resources
 out-macos/bin/denizen-art app.apk                              # or: denizen run app.apk
 denizen install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
 ```
+
+## J5: breadth
+
+**How it was measured.** All 400 APKs in `/Volumes/aom/lanej/fdroid/j4` (small F-Droid apps
+without native code, the J4 candidate scan) run headless for 4 s each; an app counts when it
+exits 0 (it started, drew and was closed). A crash's root cause is the innermost exception
+of the uncaught one, so each round fixed what blocked the most apps. Sampled apps were then
+checked by screenshot, since starting is not the same as working. Across the rounds no app
+that started stopped starting.
+
+| Round | Starting |
+|---|---|
+| before | 101 |
+| menus, long press, fonts, provider meta-data, UriMatcher | 130 |
+| loaders, managed dialogs, `<fragment>`, tabs, services | 150 |
+| widgets (Switch, SeekBar, GridView, NumberPicker, TabHost, …) | 179 |
+| `android.preference` | 218 |
+| Material switch/progress fixes, TextView compound padding | 225 |
+| Toolbar decor, pickers, lists, SearchView, audio | 250 |
+| system services, text.format, TextToSpeech, time zone | 282 |
+| Java TLS, labelRes, absolute data dir | 291 |
+
+**What was added** (each verified on at least one unmodified F-Droid app, by screenshot or
+log, unless marked):
+- **Menus.** The platform options menu: the decor's action bar is a platform `Toolbar`
+  (id `android:id/action_bar`, as Material's decor is) showing action items, an overflow and
+  the Up arrow; F2 or the PC context-menu key is Android's Menu key. Context menus open on a
+  long press or a right-click (Control-click too) with `AdapterContextMenuInfo` for list rows.
+  PopupMenu, SearchView as an action view, `Activity.setActionBar`, action-bar navigation tabs
+  (not seen in an app yet).
+- **Input.** Long press never existed before: a held press now fires `performLongClick`, list
+  items fire `OnItemLongClickListener`, and a right-click fires the press's long press at once.
+  `android:longClickable`, `duplicateParentState`, pressed state passed to non-clickable
+  children.
+- **Widgets.** Switch, ToggleButton, SeekBar, RatingBar, GridView, ViewFlipper and the
+  switchers, NumberPicker, GridLayout, TabHost/TabWidget, TextClock, AutoCompleteTextView,
+  DatePicker/TimePicker and their dialogs, ExpandableListView, SurfaceView (a bitmap surface),
+  VideoView and GLSurfaceView (inflate; no video frames or GL), key listeners.
+- **Activities.** ListActivity, ExpandableListActivity, PreferenceActivity, TabActivity with
+  LocalActivityManager (tabs holding whole activities), managed dialogs, platform `<fragment>`
+  tags, Loaders (AsyncTaskLoader, CursorLoader), detach/attach.
+- **Preferences.** `android.preference` from AOSP: PreferenceManager, every preference type,
+  PreferenceFragment, headers.
+- **Text and fonts.** The app's own fonts (files, assets, `res/font`) through Core Text;
+  `android.text.format` (the Mac's 12/24-hour setting); TextView measures through
+  `getCompoundPadding*`, so AppCompat's SwitchCompat (every MaterialSwitch) gets its width.
+- **WebView.** `file:///android_asset/` and `android_res` (Cordova), `shouldInterceptRequest`
+  for origins the app serves itself (Capacitor's `https://localhost`, WebViewAssetLoader) via
+  a WKURLSchemeHandler, and the calls apps still make. Headless runs switch off WebKit's
+  occlusion throttling so test snapshots show pages.
+- **Audio.** MediaPlayer, SoundPool (Vorbis through stb_vorbis), AudioRecord, MediaRecorder
+  (audio), all on AudioToolbox; TextToSpeech on AVSpeechSynthesizer (lazy dylib).
+- **Network.** Java TLS 1.2/1.3 over OpenSSL with macOS trust (see "TLS: Java HTTPS");
+  `org.apache.http.legacy` for apps that ask; NetworkInterface no longer aborts (libcore's
+  `getifaddrs` now reads macOS link-layer entries; `art/patches/0002`).
+- **Services.** Wi-Fi (connection info, locks), Bluetooth (none, as Android without it),
+  NSD, LauncherApps, DevicePolicyManager, battery (sticky BATTERY_CHANGED), camera2 (no
+  cameras), NFC (none), contacts and SMS providers (empty), the Mac's time zone.
+- **Fixes found on the way:** InsetDrawable is a DrawableWrapper and StateList/LevelList are
+  DrawableContainers (Material's code verified against them), unchanged tints no longer
+  invalidate and `invalidateDrawable` no longer calls `invalidate()` (two stack overflows in
+  Material components), `Uri.appendEncodedPath` follows AOSP exactly (Capacitor's routing),
+  `getIdentifier` with a null type no longer crashes libandroidfw, `labelRes`, TypedArray
+  string-to-number conversion, `install` with no launcher icon.
+
+**Tools.** `DENIZEN_SCRIPT` gained `rclick:x,y` (right-click), `key:menu` and `tree` (the view
+hierarchy with bounds, visibility, text and drawable sizes on stderr).
+
+**Still missing**, by apps blocked in the sweep (one or two each): native code (`.so`
+libraries; lane J runs Java and Kotlin only), video frames (SurfaceView/TextureView decoding),
+GL rendering, view-animation motion (XML animations load; motion is not drawn), SSLEngine and
+TLS server sockets, a few platform classes per the latest sweep's `causes.tsv`.
 
 ## J4: dirty-region redraw
 
@@ -946,10 +1019,7 @@ and draws a first frame. What that took:
   Harmony's light provider and BouncyCastle loads when something only it has is asked for.
 - **http:** URLs: `java.net.URL` hands `http:` to `com.android.okhttp.HttpHandler`, which did not
   exist, so every `Cipher.init` crashed (javax.crypto's JceSecurity makes an `http:` URL). The ART
-  tree's okhttp is built onto the boot class path. There is no TLS provider yet: a small provider
-  gives SSLContext "TLS" (okhttp builds one even for `http:`) whose handshakes fail with
-  "TLS is not available in this runtime yet". Web pages are unaffected (WKWebView has its own
-  networking); Java HTTPS is the gap.
+  tree's okhttp is built onto the boot class path. Java HTTPS now works too: see "TLS" below.
 - **System services**, each saying what a Mac cannot do: ActivityManager, ConnectivityManager
   (one network, always on), JobScheduler (jobs recorded, not run; WorkManager's in-process
   scheduler still runs work), LocationManager (location off), AudioManager, UserManager,
@@ -985,6 +1055,71 @@ of those libraries with the same JNI entry points (DuckDuckGo is open source), a
 The widgets DuckDuckGo extends that are still missing (AutoCompleteTextView, GridView, GridLayout,
 CursorAdapter, Filter) get real implementations when a screen that runs inflates them. SeekBar,
 RatingBar, ToggleButton and Switch are in (see "Switch, SeekBar, RatingBar, ToggleButton" below).
+
+## TLS: Java HTTPS
+
+Apps' HTTPS works: HttpsURLConnection (Android's okhttp), apps' own OkHttp 3 and 4, Apache
+HttpClient, Volley and plain SSLSocket. The handshake is OpenSSL 3. Certificates are checked by
+macOS (SecTrust with the TLS policy), so an app trusts what Safari trusts: the system roots, plus
+whatever the Mac's keychains and trust settings add or distrust.
+
+**Pieces.**
+- `lanej/launcher/denizen_tls.cc` becomes `lib/art/libdenizen-tls.dylib`. It links Homebrew's
+  static `libssl`/`libcrypto` (Apache License 2.0; see `THIRD_PARTY_NOTICES.md`), so installs do
+  not need Homebrew's OpenSSL. denizen-art opens it the first time an app makes a TLS connection
+  or reads the system's certificates (`NativeTls.nativeLoad`, as WebKit is loaded).
+- `com.android.internal.net.tls` holds the provider in libcore's slot 1. That slot is WolfSSL in
+  the standalone ART tree, which we don't build (wolfSSL is GPLv3 or commercial). The provider
+  gives SSLContext ("TLS", "TLSv1.2", "TLSv1.3", "Default", ...), TrustManagerFactory and
+  KeyManagerFactory "PKIX", and KeyStore "AndroidCAStore" (the Mac's system roots, under Android's
+  `system:<hash>.0` aliases). It also adds `android.net.http.X509TrustManagerExtensions`.
+- **DzSslSocket** layers TLS over any plain socket. OpenSSL works on memory buffers, and the Java
+  side moves bytes to and from the plain socket's streams. So socket timeouts and proxy tunnels
+  keep working, no lock is held while waiting on the network, and one reader and one writer can
+  work at once (HTTP/2).
+- **Certificate checks happen during the handshake.** The context's X509TrustManager checks the
+  peer from OpenSSL's verify callback. A custom trust manager (pinned CA, trust-all) is honored.
+  A rejection ends the handshake with a bad_certificate alert, and the SSLHandshakeException's
+  cause is the CertificateException, so okhttp doesn't retry. Host names are checked by the
+  caller's HostnameVerifier, as on Android.
+- Client sessions are cached per SSLContext by host and port (128 at most) and resumed, TLS 1.3
+  tickets included. Client certificates come from the KeyManager (PKCS#8-exportable keys only).
+
+**Conscrypt's class names.** OkHttp 3.12.13+ and 4.x find their Android platform through
+`com.android.org.conscrypt.OpenSSLSocketImpl`, `OpenSSLSocketFactoryImpl` and `SSLParametersImpl`.
+Without them, OkHttp 3 throws "No platform found on Android" and OkHttp 4's `Platform` fails to
+initialize, so no OkHttpClient can be built. Our socket and factory extend those names, so OkHttp
+sets SNI, session tickets and ALPN, and talks HTTP/2. It can also find the trust manager of a
+factory passed without one. None of Conscrypt's code is here.
+
+**Apache HTTP.** `org.apache.http.legacy.jar` is built from the ART tree's `external/apache-http`.
+As on Android 9 and later, it is not a boot jar. ActivityThread adds it after the APK for apps that
+declare `<uses-library android:name="org.apache.http.legacy">` or target API 27 or lower. It has no
+odex, so its classes are verified when first used.
+
+**Measured.**
+- **Test APK.** `lanej/tlstest` gets HTTPS from example.com and www.google.com, and SSLSocket gets
+  TLS 1.3 with ALPN h2. expired, self-signed and untrusted-root badssl.com are rejected with
+  macOS's reason ("“*.badssl.com” certificate is expired"). wrong.host fails hostname
+  verification. AndroidCAStore lists 159 roots, and Apache HttpClient gets example.com.
+  `build-j2.sh` runs its hermetic part against a local `openssl s_server` with a throwaway CA. The
+  CA is rejected by default and trusted from a KeyStore, a trust-all manager is honored, and a
+  second connection resumes the session. That step also checks that hello.apk never opens
+  libdenizen-tls.
+- **OkHttp.** 4.12 and 3.12.13 test builds get h2 over TLS 1.3. Twelve parallel requests over one
+  HTTP/2 connection all completed. A 25 MB download ran at about curl's speed (3.5 s against 3.2 s).
+- **Real apps.** Unmodified F-Droid apps that failed before now show fetched data: Cheese BTC
+  Widget (live prices) and IETF sched (the meeting agenda).
+- **Cost to apps that don't use TLS.** First frame changed by -3 to +7 ms in medians of 7 runs
+  (within run-to-run noise) for hello, BmiCalc, DadosD and Clean Timer. Peak footprint went up
+  0 to 0.3 MB (the framework image grew by 16 KB). None of them opens the library. An app that
+  uses TLS peaks at 38 to 39 MB.
+
+**Not yet.** SSLEngine and TLS server sockets (both throw, saying so). HttpsURLConnection stays at
+TLS 1.2: Android's okhttp in the ART tree predates TLS 1.3 (its `TlsVersion` has no 1.3, and its
+connection specs end at 1.2), and OkHttp and SSLSocket get 1.3. No OCSP stapling or SCTs from the
+handshake are passed to SecTrust (certificates' embedded SCTs are what it checks). The session
+context does not list sessions by id.
 
 ## Switch, SeekBar, RatingBar, ToggleButton
 

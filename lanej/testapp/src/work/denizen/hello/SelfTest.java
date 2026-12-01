@@ -184,15 +184,16 @@ final class SelfTest {
             // http: URLs (the http handler is okhttp's): HttpURLConnection, which opening needs no network for.
             check("url http handler", new java.net.URL("http://example.com/").openConnection()
                     instanceof java.net.HttpURLConnection);
-            // No TLS yet: a TLS socket fails at once, with the reason.
-            String tlsError = null;
-            try {
-                javax.net.ssl.SSLContext.getInstance("TLS").getSocketFactory()
-                        .createSocket(new java.net.Socket(), "example.com", 443, true);
-            } catch (javax.net.ssl.SSLHandshakeException e) {
-                tlsError = e.getMessage();
-            }
-            check("tls unavailable says so", tlsError != null && tlsError.contains("TLS is not available"));
+            // TLS: the platform's provider and default trust manager, set up without loading the
+            // TLS library (this app must not open it: build-j2.sh checks).
+            javax.net.ssl.SSLContext tls = javax.net.ssl.SSLContext.getInstance("TLS");
+            tls.init(null, null, null);
+            javax.net.ssl.TrustManagerFactory tmf = javax.net.ssl.TrustManagerFactory.getInstance(
+                    javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+            tmf.init((java.security.KeyStore) null);
+            check("tls platform provider and trust manager", "DenizenTLS".equals(tls.getProvider().getName())
+                    && tls.getSocketFactory() != null
+                    && tmf.getTrustManagers()[0] instanceof javax.net.ssl.X509TrustManager);
         } catch (Exception e) {
             check("crypto: " + e, false);
         }

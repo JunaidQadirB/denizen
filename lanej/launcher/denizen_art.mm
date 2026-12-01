@@ -168,7 +168,10 @@ bool Headless() {
   std::string title = (gAppName.empty() ? std::string("The app") : gAppName) + " stopped";
   std::string body = reason;
   if (!gLogPath.empty()) body += "\n\nThe full report is in " + gLogPath;
-  if (getenv("DENIZEN_SCRIPT") != nullptr || getenv("DENIZEN_QUIT_AFTER_MS") != nullptr) {
+  // Nobody is there to click: scripted runs, install-time icon rendering, headless runs.
+  const char* headless = getenv("DENIZEN_HEADLESS");
+  if (getenv("DENIZEN_SCRIPT") != nullptr || getenv("DENIZEN_QUIT_AFTER_MS") != nullptr
+      || getenv("DENIZEN_RENDER_ICON") != nullptr || (headless != nullptr && strcmp(headless, "1") == 0)) {
     fprintf(stderr, "denizen-art: alert: %s: %s\n", title.c_str(), reason.c_str());
     exit(1);
   }
@@ -2197,6 +2200,22 @@ void WebKitLoader_load(JNIEnv* env, jclass) {
   reg(env, CheckJava);
 }
 
+// ---- TLS, loaded on first use
+//
+// libdenizen-tls.dylib (denizen_tls.cc: OpenSSL, linked in, and Security.framework's trust) is
+// opened the first time an app makes a TLS connection or reads the system's certificates
+// (com.android.internal.net.tls.NativeTls), and registers that class's natives.
+void NativeTls_load(JNIEnv* env, jclass) {
+  void* lib = dlopen("@rpath/libdenizen-tls.dylib", RTLD_NOW | RTLD_LOCAL);
+  auto reg = lib == nullptr ? nullptr : reinterpret_cast<void (*)(JNIEnv*)>(dlsym(lib, "DzRegisterTlsNatives"));
+  if (reg == nullptr) {
+    std::string why = std::string("cannot load TLS: ") + (dlerror() ?: "DzRegisterTlsNatives missing");
+    env->ThrowNew(env->FindClass("java/lang/UnsatisfiedLinkError"), why.c_str());
+    return;
+  }
+  reg(env);  // throws, with the reason, when it cannot register
+}
+
 // ---- android.speech.tts, loaded on first use
 //
 // AVFoundation, like WebKit, is not linked into denizen-art: libdenizen-speech.dylib
@@ -2404,6 +2423,10 @@ void RegisterNatives(JNIEnv* env) {
   };
   REGISTER("android/view/NativeOverlay", overlay);
   REGISTER("android/webkit/WebKitLoader", webkit);
+  static const JNINativeMethod tls[] = {
+      NM("nativeLoad", "()V", NativeTls_load),
+  };
+  REGISTER("com/android/internal/net/tls/NativeTls", tls);
   static const JNINativeMethod speech[] = {
       NM("nativeLoad", "()V", SpeechLoader_load),
   };

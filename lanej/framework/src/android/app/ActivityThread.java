@@ -68,6 +68,8 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         final Map<String, ActivityInfo> receivers = new LinkedHashMap<>();
         /** activity-alias name -> the activity it starts (android:targetActivity). */
         final Map<String, String> aliases = new LinkedHashMap<>();
+        /** The shared libraries the app declares (<uses-library android:name>). */
+        final java.util.Set<String> usesLibraries = new java.util.LinkedHashSet<>();
         String launcherActivity;
 
         /** The activity a component name starts: itself, or an alias's target. */
@@ -136,14 +138,14 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
      * BouncyCastle loads when an app asks for something only it has (AES/GCM, for one).
      */
     private static void preferLightSecurityProviders() {
-        // Slot 1 is WolfSSL, which this runtime does not have: a provider that says TLS is not
-        // available takes its place, as the default socket factories do.
+        // Slot 1 is WolfSSL, which this runtime does not have: our TLS provider (OpenSSL, with
+        // macOS's certificate trust) takes its place. The default socket factories, left empty,
+        // come from its SSLContext "Default". Nothing native loads until TLS is used.
         String tls = java.security.Security.getProperty("security.provider.1");
         if (tls != null && !classExists(tls)) {
-            java.security.Security.setProperty("security.provider.1", "com.android.internal.net.TlsUnavailableProvider");
-            java.security.Security.setProperty("ssl.SocketFactory.provider", "com.android.internal.net.TlsUnavailableSocketFactory");
-            java.security.Security.setProperty("ssl.ServerSocketFactory.provider",
-                    "com.android.internal.net.TlsUnavailableServerSocketFactory");
+            java.security.Security.setProperty("security.provider.1", "com.android.internal.net.tls.DzTlsProvider");
+            java.security.Security.setProperty("ssl.SocketFactory.provider", "");
+            java.security.Security.setProperty("ssl.ServerSocketFactory.provider", "");
         }
         // The Android Keystore provider in the first free slot, by property: Security.addProvider
         // would build every provider in the list, BouncyCastle included, at startup.
@@ -155,6 +157,32 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
             java.security.Security.setProperty("security.provider.2", HARMONY_CRYPTO);
             java.security.Security.setProperty("security.provider.4", BOUNCY_CASTLE);
         }
+    }
+
+    private static final String APACHE_HTTP_LEGACY = "org.apache.http.legacy";
+
+    /**
+     * Android's Apache HTTP client (org.apache.http, with commons-codec and commons-logging) is on
+     * the class path of apps that declare it (<uses-library android:name="org.apache.http.legacy">)
+     * or target API 27 or lower, as on Android 9 and later. Its jar is installed beside the boot
+     * jars; it is added after the APK, so an app that bundles its own copy keeps it.
+     */
+    private static void addSharedLibraries(Manifest manifest, ClassLoader loader) {
+        if (!manifest.usesLibraries.contains(APACHE_HTTP_LEGACY) && manifest.app.targetSdkVersion >= 28) return;
+        File jar = null;
+        String bootClassPath = System.getProperty("java.boot.class.path", "");
+        for (String entry : bootClassPath.split(":")) {
+            if (entry.endsWith("/denizen-framework.jar")) {
+                jar = new File(new File(entry).getParentFile(), APACHE_HTTP_LEGACY + ".jar");
+                break;
+            }
+        }
+        if (jar == null || !jar.isFile()) {
+            System.err.println("denizen-art: " + APACHE_HTTP_LEGACY + " is not installed (boot class path "
+                    + bootClassPath + "); org.apache.http classes will be missing");
+            return;
+        }
+        ((dalvik.system.BaseDexClassLoader) loader).addDexPath(jar.getPath());
     }
 
     private static boolean classExists(String name) {
@@ -206,7 +234,12 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         Manifest manifest = readManifest(resources);
         String iconOut = System.getenv("DENIZEN_RENDER_ICON");
         if (iconOut != null) {  // install time: the launcher icon as a Mac app icon PNG, then quit
-            renderIcon(resources, manifest, iconOut);
+            try {
+                renderIcon(resources, manifest, iconOut);
+            } catch (Exception e) {
+                // No usable icon: the installer keeps its default one. Never an alert here.
+                Log.w(TAG, "launcher icon not rendered: " + e);
+            }
             return;
         }
         CharSequence label = manifest.app.nonLocalizedLabel;
@@ -214,7 +247,8 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         if (manifest.launcherActivity == null) {
             throw new IllegalStateException("No MAIN/LAUNCHER activity in " + args[0]);
         }
-        // Absolute, as Android's app paths always are: apps build file:// URIs and database paths from them.
+        // Absolute, as Android's app paths always are: apps build file:// URIs and database paths
+        // from them and check them for separators.
         File appsDir = new File(args[1]).getAbsoluteFile();
         File dataDir = new File(appsDir, manifest.pkg.packageName + "/data");
         manifest.app.dataDir = dataDir.getPath();
@@ -228,6 +262,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         manifest.pkg.lastUpdateTime = apk.lastModified();
 
         ClassLoader loader = ClassLoader.getSystemClassLoader();
+        addSharedLibraries(manifest, loader);
         int appTheme = manifest.app.theme != 0 ? manifest.app.theme : defaultTheme(manifest.app.targetSdkVersion);
         ContextImpl base = new ContextImpl(resources, manifest.pkg.packageName, loader, dataDir, args[0], appTheme);
         ActivityThread thread = new ActivityThread(manifest, base);
@@ -888,6 +923,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         m.app.className = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
                         m.app.name = m.app.className;
                         m.app.nonLocalizedLabel = a.getTextAttr(Attrs.label);
+                        m.app.labelRes = a.getResourceIdAttr(Attrs.label, 0);
                         m.app.theme = a.getResourceIdAttr(Attrs.theme, 0);
                         m.app.icon = a.getResourceIdAttr(Attrs.icon, 0);
                         a.recycle();
@@ -898,6 +934,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         current.applicationInfo = m.app;
                         current.name = className(m.pkg.packageName, a.getStringAttr(Attrs.name));
                         current.nonLocalizedLabel = a.getTextAttr(Attrs.label);
+                        current.labelRes = a.getResourceIdAttr(Attrs.label, 0);
                         current.theme = a.getResourceIdAttr(Attrs.theme, 0);
                         current.icon = a.getResourceIdAttr(Attrs.icon, 0);
                         current.launchMode = a.getIntAttr(Attrs.launchMode, 0);
@@ -912,6 +949,11 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
                         } else if ("activity".equals(tag) && current.name != null) {
                             m.activities.put(current.name, current);
                         }
+                    } else if ("uses-library".equals(tag)) {
+                        TypedArray a = res.obtainAttributes(p, NAME_ATTRS);
+                        String library = a.getStringAttr(Attrs.name);
+                        a.recycle();
+                        if (library != null) m.usesLibraries.add(library);
                     } else if ("service".equals(tag)) {
                         TypedArray a = res.obtainAttributes(p, APP_ATTRS);
                         android.content.pm.ServiceInfo s = new android.content.pm.ServiceInfo();

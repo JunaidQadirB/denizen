@@ -18,6 +18,11 @@ extern "C" void DzRegisterWebKitNatives(JNIEnv* env, DzCheckJavaFn checkJava);
 // (TextToSpeech on AVSpeechSynthesizer). denizen-art finds it with dlsym and passes its handler.
 extern "C" void DzRegisterSpeechNatives(JNIEnv* env, DzCheckJavaFn checkJava);
 
+// libdenizen-tls.dylib's entry point (denizen_tls.cc): registers com.android.internal.net.tls.NativeTls's
+// natives. denizen-art finds it with dlsym the first time an app uses TLS; leaves an exception pending
+// when it cannot.
+extern "C" void DzRegisterTlsNatives(JNIEnv* env);
+
 // Registers android.database.sqlite's natives (denizen_sqlite.mm, linked into denizen-art).
 void DzRegisterSqliteNatives(JNIEnv* env, DzCheckJavaFn checkJava);
 
