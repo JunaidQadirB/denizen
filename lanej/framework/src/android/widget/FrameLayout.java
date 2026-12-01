@@ -37,6 +37,16 @@ public class FrameLayout extends ViewGroup {
             }
         }
 
+        public LayoutParams(ViewGroup.MarginLayoutParams source) {
+            super(source);
+        }
+
+        /** A copy: size, margins and gravity. */
+        public LayoutParams(LayoutParams source) {
+            super((ViewGroup.MarginLayoutParams) source);
+            gravity = source.gravity;
+        }
+
         public LayoutParams(Context c, AttributeSet attrs) {
             super(c, attrs);
             TypedArray a = c.obtainStyledAttributes(attrs, LP_ATTRS);

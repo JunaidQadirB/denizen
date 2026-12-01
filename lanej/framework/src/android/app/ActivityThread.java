@@ -172,6 +172,7 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         }
         Looper.prepareMainLooper();
         preferLightSecurityProviders();
+        MacTimeZone.install();
         // An uncaught exception on a background thread stops the app, as on Android, and says
         // why: the trace to stderr (the log, when started from Finder), the reason in an alert.
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
@@ -375,6 +376,14 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         if (cn == null) {
             if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null
                     && openUrl(intent.getData().toString())) {
+                return;
+            }
+            if (android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN.equals(intent.getAction())) {
+                // Android's Settings asks the user; no app can be a device admin here (see
+                // DevicePolicyManager), so the request ends as if the user declined.
+                if (caller != null && requestCode >= 0) {
+                    mHandler.post(() -> caller.onActivityResult(requestCode, Activity.RESULT_CANCELED, null));
+                }
                 return;
             }
             throw new ActivityNotFoundException("No Activity found to handle " + intent);

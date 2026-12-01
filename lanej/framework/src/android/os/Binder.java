@@ -16,6 +16,9 @@ public class Binder implements IBinder {
     public static final int getCallingUid() { return Process.myUid(); }
     public static final long clearCallingIdentity() { return 0; }
     public static final void restoreCallingIdentity(long token) {}
+    /** Nothing is queued for another process: calls here are direct. */
+    public static final void flushPendingCommands() {}
+    public static final UserHandle getCallingUserHandle() { return Process.myUserHandle(); }
 
     @Override
     public IInterface queryLocalInterface(String descriptor) {

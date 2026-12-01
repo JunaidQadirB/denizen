@@ -440,10 +440,10 @@ public class TextView extends View {
         textChanged();
     }
 
-    public void setLines(int lines) { mMinLines = lines; mMaxLines = lines; textChanged(); }
+    public void setLines(int lines) { mMinLines = lines; mMaxLines = lines; mMinHeightInLines = true; textChanged(); }
     public void setMaxLines(int maxLines) { mMaxLines = maxLines; textChanged(); }
     public int getMaxLines() { return mMaxLines; }
-    public void setMinLines(int minLines) { mMinLines = minLines; textChanged(); }
+    public void setMinLines(int minLines) { mMinLines = minLines; mMinHeightInLines = true; textChanged(); }
     public int getMinLines() { return mMinLines; }
 
     public void setLineSpacing(float add, float mult) {
@@ -703,9 +703,40 @@ public class TextView extends View {
     public void setMaxWidth(int maxPixels) { mMaxWidthPx = maxPixels; textChanged(); }
     public int getMaxWidth() { return mMaxWidthPx; }
     public void setMinWidth(int minPixels) { setMinimumWidth(minPixels); }
+    public int getMinWidth() { return getMinimumWidth(); }
     public void setMaxHeight(int maxPixels) {}
-    public void setMinHeight(int minPixels) { setMinimumHeight(minPixels); }
+    public void setMinHeight(int minPixels) { mMinHeightInLines = false; setMinimumHeight(minPixels); }
+
+    /** The minimum height in pixels, or -1 while a minimum in lines applies (Android's default). */
+    public int getMinHeight() {
+        return !mMinHeightInLines || getMinimumHeight() > 0 ? getMinimumHeight() : -1;
+    }
+
+    /** Exactly this wide: the minimum and the maximum width. */
+    public void setWidth(int pixels) {
+        setMinimumWidth(pixels);
+        setMaxWidth(pixels);
+    }
+
+    /** At least this tall (a maximum height is not applied here). */
+    public void setHeight(int pixels) { setMinHeight(pixels); }
+
     private int mMaxWidthPx = Integer.MAX_VALUE;
+    private boolean mMinHeightInLines = true;
+    private CharSequence mImeActionLabel;
+    private int mImeActionId;
+    private android.os.LocaleList mImeHintLocales;
+
+    /** The label and id for the keyboard's action key; there is no soft keyboard to show it on. */
+    public void setImeActionLabel(CharSequence label, int actionId) {
+        mImeActionLabel = label;
+        mImeActionId = actionId;
+    }
+
+    public CharSequence getImeActionLabel() { return mImeActionLabel; }
+    public int getImeActionId() { return mImeActionId; }
+    public void setImeHintLocales(android.os.LocaleList hintLocales) { mImeHintLocales = hintLocales; }
+    public android.os.LocaleList getImeHintLocales() { return mImeHintLocales; }
 
     /** Called after the text changes (subclasses override; AppCompat does). */
     protected void onTextChanged(CharSequence text, int start, int lengthBefore, int lengthAfter) {}

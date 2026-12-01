@@ -102,6 +102,7 @@ public final class Settings {
                 switch (name) {
                     case FONT_SCALE: return "1.0";
                     case SCREEN_BRIGHTNESS: return "128";
+                    case TIME_12_24: return android.text.format.DateFormat.macUses24HourClock() ? "24" : "12";
                     case "ringtone": return DEFAULT_RINGTONE_URI.toString();
                     case "notification_sound": return DEFAULT_NOTIFICATION_URI.toString();
                     case "alarm_alert": return DEFAULT_ALARM_ALERT_URI.toString();

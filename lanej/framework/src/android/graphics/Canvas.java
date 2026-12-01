@@ -628,10 +628,18 @@ public class Canvas {
         drawBitmap(bitmap, src, new RectF(dst), paint);
     }
 
-    /** A paint's tinting color filter (SRC_IN, SRC_ATOP, MULTIPLY) tints the bitmap. */
+    /**
+     * A paint's tinting color filter (SRC_IN, SRC_ATOP, MULTIPLY) tints the bitmap; a color matrix
+     * filter (ColorMatrixColorFilter, LightingColorFilter) transforms its pixels.
+     */
     public void drawBitmap(Bitmap bitmap, Rect src, RectF dst, Paint paint) {
         int alpha = paint == null ? 255 : paint.getAlpha();
         ColorFilter f = paint == null ? null : paint.getColorFilter();
+        float[] matrix = f == null ? null : f.colorMatrixArray();
+        if (matrix != null) {
+            drawBitmapThroughMatrix(bitmap, src, dst, alpha, matrix);
+            return;
+        }
         if (f instanceof BlendModeColorFilter) f = ((BlendModeColorFilter) f).toPorterDuff();
         if (f instanceof PorterDuffColorFilter) {
             PorterDuffColorFilter pd = (PorterDuffColorFilter) f;
@@ -644,6 +652,24 @@ public class Canvas {
             }
         }
         drawBitmapTinted(bitmap, src, dst, alpha, 0);
+    }
+
+    /**
+     * @hide For drawables: when filter is a color matrix filter, draws the bitmap through it and
+     * returns true; otherwise draws nothing and returns false.
+     */
+    public boolean drawBitmapThroughColorMatrix(Bitmap bitmap, Rect src, RectF dst, int alpha, ColorFilter filter) {
+        float[] matrix = filter == null ? null : filter.colorMatrixArray();
+        if (matrix == null) return false;
+        drawBitmapThroughMatrix(bitmap, src, dst, alpha, matrix);
+        return true;
+    }
+
+    /** Draws bitmap with its pixels through a 4x5 color matrix (see ColorMatrixPixels). */
+    private void drawBitmapThroughMatrix(Bitmap bitmap, Rect src, RectF dst, int alpha, float[] matrix) {
+        Bitmap filtered = ColorMatrixPixels.filter(bitmap, matrix);
+        drawBitmapTinted(filtered, src, dst, alpha, 0);
+        if (filtered != bitmap && bitmap.isMutable()) filtered.recycle();  // not cached: made for this draw
     }
 
     public void drawBitmap(Bitmap bitmap, Matrix matrix, Paint paint) {

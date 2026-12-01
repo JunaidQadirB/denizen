@@ -3,6 +3,8 @@ package android.widget;
 import android.content.Context;
 import android.content.res.Attrs;
 import android.content.res.TypedArray;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.Gravity;
 import android.view.View;
@@ -11,15 +13,22 @@ import android.view.ViewGroup;
 /**
  * Stacks children vertically or horizontally with Android's measure rules:
  * margins, padding, layout_weight (with weightSum and the 0dp-plus-weight
- * idiom), layout_gravity across the stack and android:gravity for the stack
- * as a whole. Baseline alignment and dividers are not implemented.
+ * idiom), layout_gravity across the stack, android:gravity for the stack
+ * as a whole, and dividers (android:divider, showDividers, dividerPadding),
+ * measured, placed and drawn as Android's. Baseline alignment and
+ * right-to-left layout are not implemented.
  */
 public class LinearLayout extends ViewGroup {
     public static final int HORIZONTAL = 0;
     public static final int VERTICAL = 1;
 
+    public static final int SHOW_DIVIDER_NONE = 0;
+    public static final int SHOW_DIVIDER_BEGINNING = 1;
+    public static final int SHOW_DIVIDER_MIDDLE = 2;
+    public static final int SHOW_DIVIDER_END = 4;
+
     private static final int[] ATTRS = sorted(Attrs.gravity, Attrs.orientation, Attrs.weightSum,
-            Attrs.baselineAligned);
+            Attrs.baselineAligned, Attrs.divider, Attrs.showDividers, Attrs.dividerPadding);
     private static final int[] LP_ATTRS = sorted(Attrs.layout_gravity, Attrs.layout_weight);
 
     /** LinearLayout's per-child parameters. */
@@ -51,12 +60,28 @@ public class LinearLayout extends ViewGroup {
             gravity = a.getIntAttr(Attrs.layout_gravity, -1);
             a.recycle();
         }
+
+        public LayoutParams(ViewGroup.MarginLayoutParams source) {
+            super(source);
+        }
+
+        /** A copy: size, margins, weight and gravity. */
+        public LayoutParams(LayoutParams source) {
+            super((ViewGroup.MarginLayoutParams) source);
+            weight = source.weight;
+            gravity = source.gravity;
+        }
     }
 
     private int mOrientation = HORIZONTAL;
     private int mGravity = Gravity.START | Gravity.TOP;
     private float mWeightSum = -1;
     private int mTotalLength;
+    private Drawable mDivider;
+    private int mDividerWidth;
+    private int mDividerHeight;
+    private int mShowDividers = SHOW_DIVIDER_NONE;
+    private int mDividerPadding;
 
     public LinearLayout(Context context) {
         super(context);
@@ -77,7 +102,128 @@ public class LinearLayout extends ViewGroup {
         int g = a.getIntAttr(Attrs.gravity, -1);
         if (g >= 0) setGravity(g);
         mWeightSum = a.getFloatAttr(Attrs.weightSum, -1);
+        setDividerDrawable(a.getDrawableAttr(Attrs.divider));
+        mShowDividers = a.getIntAttr(Attrs.showDividers, SHOW_DIVIDER_NONE);
+        mDividerPadding = a.getDimensionPixelSizeAttr(Attrs.dividerPadding, 0);
+        setWillNotDraw(!isShowingDividers());
         a.recycle();
+    }
+
+    // ---------------------------------------------------------------- dividers
+
+    /** Where dividers go: SHOW_DIVIDER_BEGINNING, _MIDDLE and _END, or'd; NONE for none. */
+    public void setShowDividers(int showDividers) {
+        if (showDividers == mShowDividers) return;
+        mShowDividers = showDividers;
+        setWillNotDraw(!isShowingDividers());
+        requestLayout();
+    }
+
+    public int getShowDividers() { return mShowDividers; }
+
+    public Drawable getDividerDrawable() { return mDivider; }
+
+    /** The divider, sized by its intrinsic width (horizontal layouts) or height (vertical ones). */
+    public void setDividerDrawable(Drawable divider) {
+        if (divider == mDivider) return;
+        mDivider = divider;
+        mDividerWidth = divider != null ? divider.getIntrinsicWidth() : 0;
+        mDividerHeight = divider != null ? divider.getIntrinsicHeight() : 0;
+        setWillNotDraw(!isShowingDividers());
+        requestLayout();
+    }
+
+    /** Insets both ends of each divider: left and right in a vertical layout, top and bottom otherwise. */
+    public void setDividerPadding(int padding) {
+        if (padding == mDividerPadding) return;
+        mDividerPadding = padding;
+        if (isShowingDividers()) {
+            requestLayout();
+            invalidate();
+        }
+    }
+
+    public int getDividerPadding() { return mDividerPadding; }
+
+    /** @hide */
+    public int getDividerWidth() { return mDividerWidth; }
+
+    private boolean isShowingDividers() {
+        return mShowDividers != SHOW_DIVIDER_NONE && mDivider != null;
+    }
+
+    /**
+     * Whether a divider goes before the child at childIndex (childIndex == child count asks about
+     * the end divider): the beginning divider before the first child that is not gone, middle
+     * dividers before the others.
+     */
+    protected boolean hasDividerBeforeChildAt(int childIndex) {
+        if (mShowDividers == SHOW_DIVIDER_NONE) return false;
+        if (childIndex == getChildCount()) return (mShowDividers & SHOW_DIVIDER_END) != 0;
+        for (int i = childIndex - 1; i >= 0; i--) {
+            if (getChildAt(i).getVisibility() != GONE) return (mShowDividers & SHOW_DIVIDER_MIDDLE) != 0;
+        }
+        return (mShowDividers & SHOW_DIVIDER_BEGINNING) != 0;
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (mDivider == null) return;
+        if (mOrientation == VERTICAL) {
+            drawDividersVertical(canvas);
+        } else {
+            drawDividersHorizontal(canvas);
+        }
+    }
+
+    private void drawDividersVertical(Canvas canvas) {
+        int count = getChildCount();
+        View last = null;
+        for (int i = 0; i < count; i++) {
+            View child = getChildAt(i);
+            if (child.getVisibility() == GONE) continue;
+            last = child;
+            if (hasDividerBeforeChildAt(i)) {
+                LayoutParams lp = (LayoutParams) child.getLayoutParams();
+                drawHorizontalDivider(canvas, child.getTop() - lp.topMargin - mDividerHeight);
+            }
+        }
+        if (hasDividerBeforeChildAt(count)) {
+            int bottom = last == null ? getHeight() - mPaddingBottom - mDividerHeight
+                    : last.getBottom() + ((LayoutParams) last.getLayoutParams()).bottomMargin;
+            drawHorizontalDivider(canvas, bottom);
+        }
+    }
+
+    private void drawDividersHorizontal(Canvas canvas) {
+        int count = getChildCount();
+        View last = null;
+        for (int i = 0; i < count; i++) {
+            View child = getChildAt(i);
+            if (child.getVisibility() == GONE) continue;
+            last = child;
+            if (hasDividerBeforeChildAt(i)) {
+                LayoutParams lp = (LayoutParams) child.getLayoutParams();
+                drawVerticalDivider(canvas, child.getLeft() - lp.leftMargin - mDividerWidth);
+            }
+        }
+        if (hasDividerBeforeChildAt(count)) {
+            int position = last == null ? getWidth() - mPaddingRight - mDividerWidth
+                    : last.getRight() + ((LayoutParams) last.getLayoutParams()).rightMargin;
+            drawVerticalDivider(canvas, position);
+        }
+    }
+
+    private void drawHorizontalDivider(Canvas canvas, int top) {
+        mDivider.setBounds(mPaddingLeft + mDividerPadding, top,
+                getWidth() - mPaddingRight - mDividerPadding, top + mDividerHeight);
+        mDivider.draw(canvas);
+    }
+
+    private void drawVerticalDivider(Canvas canvas, int left) {
+        mDivider.setBounds(left, mPaddingTop + mDividerPadding,
+                left + mDividerWidth, getHeight() - mPaddingBottom - mDividerPadding);
+        mDivider.draw(canvas);
     }
 
     public void setOrientation(int orientation) {
@@ -151,10 +297,10 @@ public class LinearLayout extends ViewGroup {
     }
 
     /**
-     * Android's measureVertical, without baselines and dividers. Apps targeting
+     * Android's measureVertical, without baselines. Apps targeting
      * API 24+ get the consistent measurement: 0dp weighted children measured
      * at their natural height (a wrap_content parent) have that space shared
-     * out again by weight.
+     * out again by weight. Dividers count in the first pass only, as on Android.
      */
     private void measureVertical(int widthMeasureSpec, int heightMeasureSpec) {
         mTotalLength = 0;
@@ -165,12 +311,15 @@ public class LinearLayout extends ViewGroup {
         boolean matchWidth = false;
         boolean skippedMeasure = false;
         int consumedExcess = 0;
+        int nonSkippedChildCount = 0;
         int widthMode = MeasureSpec.getMode(widthMeasureSpec);
         int heightMode = MeasureSpec.getMode(heightMeasureSpec);
         int count = getChildCount();
         for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             if (child.getVisibility() == GONE) continue;
+            nonSkippedChildCount++;
+            if (hasDividerBeforeChildAt(i)) mTotalLength += mDividerHeight;
             LayoutParams lp = (LayoutParams) child.getLayoutParams();
             totalWeight += lp.weight;
             boolean useExcess = lp.height == 0 && lp.weight > 0;
@@ -198,6 +347,7 @@ public class LinearLayout extends ViewGroup {
             maxWidth = Math.max(maxWidth, measured);
             altWidth = Math.max(altWidth, matchLocally ? margin : measured);
         }
+        if (nonSkippedChildCount > 0 && hasDividerBeforeChildAt(count)) mTotalLength += mDividerHeight;
         mTotalLength += mPaddingTop + mPaddingBottom;
         int heightSize = resolveSize(Math.max(mTotalLength, getSuggestedMinimumHeight()), heightMeasureSpec);
         boolean consistent = !allowInconsistentMeasurement();
@@ -262,7 +412,10 @@ public class LinearLayout extends ViewGroup {
         }
     }
 
-    /** Android's measureHorizontal, without baselines and dividers (see measureVertical). */
+    /**
+     * Android's measureHorizontal, without baselines (see measureVertical). Dividers count in
+     * both passes, as on Android.
+     */
     private void measureHorizontal(int widthMeasureSpec, int heightMeasureSpec) {
         mTotalLength = 0;
         int maxHeight = 0;
@@ -272,12 +425,15 @@ public class LinearLayout extends ViewGroup {
         boolean matchHeight = false;
         boolean skippedMeasure = false;
         int consumedExcess = 0;
+        int nonSkippedChildCount = 0;
         int widthMode = MeasureSpec.getMode(widthMeasureSpec);
         int heightMode = MeasureSpec.getMode(heightMeasureSpec);
         int count = getChildCount();
         for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             if (child.getVisibility() == GONE) continue;
+            nonSkippedChildCount++;
+            if (hasDividerBeforeChildAt(i)) mTotalLength += mDividerWidth;
             LayoutParams lp = (LayoutParams) child.getLayoutParams();
             totalWeight += lp.weight;
             boolean useExcess = lp.width == 0 && lp.weight > 0;
@@ -302,6 +458,7 @@ public class LinearLayout extends ViewGroup {
             maxHeight = Math.max(maxHeight, measured);
             altHeight = Math.max(altHeight, matchLocally ? margin : measured);
         }
+        if (nonSkippedChildCount > 0 && hasDividerBeforeChildAt(count)) mTotalLength += mDividerWidth;
         mTotalLength += mPaddingLeft + mPaddingRight;
         int widthSize = resolveSize(Math.max(mTotalLength, getSuggestedMinimumWidth()), widthMeasureSpec);
         boolean consistent = !allowInconsistentMeasurement();
@@ -314,6 +471,7 @@ public class LinearLayout extends ViewGroup {
             for (int i = 0; i < count; i++) {
                 View child = getChildAt(i);
                 if (child.getVisibility() == GONE) continue;
+                if (hasDividerBeforeChildAt(i)) mTotalLength += mDividerWidth;
                 LayoutParams lp = (LayoutParams) child.getLayoutParams();
                 if (lp.weight > 0) {
                     int share = (int) (lp.weight * remaining / weightSum);
@@ -333,6 +491,7 @@ public class LinearLayout extends ViewGroup {
                 maxHeight = Math.max(maxHeight, measured);
                 altHeight = Math.max(altHeight, matchLocally ? margin : measured);
             }
+            if (nonSkippedChildCount > 0 && hasDividerBeforeChildAt(count)) mTotalLength += mDividerWidth;
             mTotalLength += mPaddingLeft + mPaddingRight;
         }
         if (!allFill && heightMode != MeasureSpec.EXACTLY) {
@@ -375,6 +534,7 @@ public class LinearLayout extends ViewGroup {
                 int gravity = lp.gravity < 0 ? mGravity : lp.gravity;
                 int childLeft = mPaddingLeft + lp.leftMargin + Gravity.offsetX(gravity,
                         space - lp.leftMargin - lp.rightMargin, cw);
+                if (hasDividerBeforeChildAt(i)) childTop += mDividerHeight;
                 childTop += lp.topMargin;
                 child.layout(childLeft, childTop, childLeft + cw, childTop + ch);
                 childTop += ch + lp.bottomMargin;
@@ -392,6 +552,7 @@ public class LinearLayout extends ViewGroup {
                 int gravity = lp.gravity < 0 ? mGravity : lp.gravity;
                 int childTop = mPaddingTop + lp.topMargin + Gravity.offsetY(gravity,
                         space - lp.topMargin - lp.bottomMargin, ch);
+                if (hasDividerBeforeChildAt(i)) childLeft += mDividerWidth;
                 childLeft += lp.leftMargin;
                 child.layout(childLeft, childTop, childLeft + cw, childTop + ch);
                 childLeft += cw + lp.rightMargin;

@@ -65,6 +65,19 @@ public class ActivityManager {
         outState.lastTrimLevel = 0;
     }
 
+    /**
+     * Memory of each pid: this process's figures for its own pid, empty figures for others (no
+     * other app's process is visible here), as Android reports pids it cannot read.
+     */
+    public android.os.Debug.MemoryInfo[] getProcessMemoryInfo(int[] pids) {
+        android.os.Debug.MemoryInfo[] out = new android.os.Debug.MemoryInfo[pids.length];
+        for (int i = 0; i < pids.length; i++) {
+            out[i] = new android.os.Debug.MemoryInfo();
+            if (pids[i] == android.os.Process.myPid()) android.os.Debug.getMemoryInfo(out[i]);
+        }
+        return out;
+    }
+
     public List<AppTask> getAppTasks() { return new ArrayList<>(); }
     @Deprecated public List<RunningServiceInfo> getRunningServices(int maxNum) { return new ArrayList<>(); }
     public List<ApplicationExitInfo> getHistoricalProcessExitReasons(String packageName, int pid, int maxNum) { return new ArrayList<>(); }

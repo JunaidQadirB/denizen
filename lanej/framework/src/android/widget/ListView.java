@@ -135,6 +135,12 @@ public class ListView extends AbsListView {
 
     public int getDividerHeight() { return mDividerHeight; }
 
+    private boolean mItemsCanFocus;
+
+    /** Whether focusable views inside rows take focus: kept and reported, not yet applied to focus. */
+    public void setItemsCanFocus(boolean itemsCanFocus) { mItemsCanFocus = itemsCanFocus; }
+    public boolean getItemsCanFocus() { return mItemsCanFocus; }
+
     public void setDividerHeight(int height) {
         mDividerHeight = height;
         requestLayout();

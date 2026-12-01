@@ -62,6 +62,12 @@ public abstract class DrawableWrapper extends Drawable implements Drawable.Callb
         if (mDrawable != null) mDrawable.setTintList(tint);
     }
 
+    @Override
+    public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+        super.setColorFilter(colorFilter);
+        if (mDrawable != null) mDrawable.setColorFilter(colorFilter);
+    }
+
     @Override public void invalidateDrawable(Drawable who) { invalidateSelf(); }
     @Override public void scheduleDrawable(Drawable who, Runnable what, long when) { scheduleSelf(what, when); }
     @Override public void unscheduleDrawable(Drawable who, Runnable what) { unscheduleSelf(what); }

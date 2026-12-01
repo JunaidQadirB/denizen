@@ -80,6 +80,10 @@ splitTrack thumbTint thumbTintMode trackTint trackTintMode switchStyle colorFore
 seekBarStyle thumbOffset tickMark tickMarkTint tickMarkTintMode buttonStyleToggle
 ratingBarStyle ratingBarStyleSmall ratingBarStyleIndicator numStars rating stepSize isIndicator digits
 innerRadius thickness innerRadiusRatio thicknessRatio
+tileMode tileModeX tileModeY showDividers dividerPadding
+fromAlpha toAlpha fromXScale toXScale fromYScale toYScale fromXDelta toXDelta fromYDelta toYDelta
+fromDegrees toDegrees duration startOffset fillAfter fillBefore fillEnabled repeatCount repeatMode
+interpolator shareInterpolator zAdjustment
 """.split()
 
 STYLES = """
