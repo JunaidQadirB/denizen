@@ -334,6 +334,10 @@ public class Resources {
         return d;
     }
 
+    /** The drawable as resolved for the display's density (another density's variant is not picked). */
+    public Drawable getDrawableForDensity(int id, int density) { return getDrawable(id, null); }
+    public Drawable getDrawableForDensity(int id, int density, Theme theme) { return getDrawable(id, theme); }
+
     public int getIdentifier(String name, String defType, String defPackage) {
         return assets.getResourceIdentifier(name, defType, defPackage);
     }

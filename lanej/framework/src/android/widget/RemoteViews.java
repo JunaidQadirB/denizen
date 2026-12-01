@@ -28,6 +28,9 @@ public class RemoteViews implements Parcelable {
     private void record(Object... action) { mActions.add(action); }
 
     public void setTextViewText(int viewId, CharSequence text) { record("text", viewId, text); }
+    public void setProgressBar(int viewId, int max, int progress, boolean indeterminate) {
+        record("progress", viewId, max, progress, indeterminate);
+    }
     public void setViewVisibility(int viewId, int visibility) { record("visibility", viewId, visibility); }
     public void setImageViewResource(int viewId, int srcId) { record("image", viewId, srcId); }
     public void setImageViewUri(int viewId, Uri uri) { record("imageUri", viewId, uri); }

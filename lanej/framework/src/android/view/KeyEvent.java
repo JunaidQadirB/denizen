@@ -118,6 +118,29 @@ public class KeyEvent extends InputEvent {
     @Override public final int getSource() { return InputDevice.SOURCE_KEYBOARD; }
     public final int getFlags() { return 0; }
     public final int getScanCode() { return 0; }
+
+    public static int getMaxKeyCode() { return KeyCodeLabels.LABELS.length - 1; }
+
+    /** "KEYCODE_A" style label, or the number when the code has none. */
+    public static String keyCodeToString(int keyCode) {
+        return keyCode >= 0 && keyCode < KeyCodeLabels.LABELS.length
+                ? "KEYCODE_" + KeyCodeLabels.LABELS[keyCode] : Integer.toString(keyCode);
+    }
+
+    /** The code for a keyCodeToString label ("KEYCODE_" optional) or a number; KEYCODE_UNKNOWN if none. */
+    public static int keyCodeFromString(String symbolicName) {
+        if (symbolicName == null) throw new NullPointerException("symbolicName must not be null");
+        String name = symbolicName.startsWith("KEYCODE_") ? symbolicName.substring(8) : symbolicName;
+        for (int i = 0; i < KeyCodeLabels.LABELS.length; i++) {
+            if (KeyCodeLabels.LABELS[i].equals(name)) return i;
+        }
+        try {
+            int code = Integer.parseInt(symbolicName, 10);
+            return code >= 0 && code <= getMaxKeyCode() ? code : KEYCODE_UNKNOWN;
+        } catch (NumberFormatException ex) {
+            return KEYCODE_UNKNOWN;
+        }
+    }
     public final boolean isSystem() { return keyCode == KEYCODE_BACK || keyCode == KEYCODE_HOME || keyCode == KEYCODE_MENU; }
     public final boolean isLongPress() { return false; }
     public final boolean hasNoModifiers() { return metaStateHasNoModifiers(metaState); }

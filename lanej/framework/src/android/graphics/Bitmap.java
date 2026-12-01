@@ -8,8 +8,17 @@ import java.io.OutputStream;
  * context a Canvas can draw into). Drawing a mutable bitmap uses a snapshot of
  * its pixels taken at that moment.
  */
-public final class Bitmap {
+public final class Bitmap implements android.os.Parcelable {
     public enum Config { ALPHA_8, RGB_565, ARGB_4444, ARGB_8888, RGBA_F16, HARDWARE }
+
+    /** Parcels stay in this process, so a bitmap travels as itself (in Bundles, Intents, MediaMetadata). */
+    @Override public int describeContents() { return 0; }
+    @Override public void writeToParcel(android.os.Parcel dest, int flags) { dest.writeValue(this); }
+
+    public static final android.os.Parcelable.Creator<Bitmap> CREATOR = new android.os.Parcelable.Creator<Bitmap>() {
+        @Override public Bitmap createFromParcel(android.os.Parcel in) { return (Bitmap) in.readValue(null); }
+        @Override public Bitmap[] newArray(int size) { return new Bitmap[size]; }
+    };
 
     /** Encodings for compress(). */
     public enum CompressFormat { JPEG, PNG, WEBP, WEBP_LOSSY, WEBP_LOSSLESS }

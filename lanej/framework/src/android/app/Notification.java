@@ -73,6 +73,10 @@ public class Notification implements android.os.Parcelable {
     public static final int DEFAULT_ALL = ~0;
     public static final int STREAM_DEFAULT = -1;
     public static final int COLOR_DEFAULT = 0;
+    public static final AudioAttributes AUDIO_ATTRIBUTES_DEFAULT = new AudioAttributes.Builder()
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .build();
     public static final int BADGE_ICON_NONE = 0;
     public static final int BADGE_ICON_SMALL = 1;
     public static final int BADGE_ICON_LARGE = 2;
@@ -316,6 +320,49 @@ public class Notification implements android.os.Parcelable {
         public BigTextStyle bigText(CharSequence cs) { return this; }
         public BigTextStyle setBigContentTitle(CharSequence title) { return this; }
         public BigTextStyle setSummaryText(CharSequence cs) { return this; }
+    }
+
+    /** Transport controls for a media session (kept; notifications are not shown on the Mac yet). */
+    public static class MediaStyle extends Style {
+        private android.media.session.MediaSession.Token mToken;
+        private int[] mActionsToShowInCompact;
+
+        public MediaStyle() {}
+        public MediaStyle(Builder builder) {}
+        public MediaStyle setShowActionsInCompactView(int... actions) { mActionsToShowInCompact = actions; return this; }
+        public MediaStyle setMediaSession(android.media.session.MediaSession.Token token) { mToken = token; return this; }
+        public MediaStyle setRemotePlaybackInfo(CharSequence deviceName, int iconResource, PendingIntent chipIntent) { return this; }
+    }
+
+    /** A large picture in the expanded notification. */
+    public static class BigPictureStyle extends Style {
+        public BigPictureStyle() {}
+        public BigPictureStyle(Builder builder) {}
+        public BigPictureStyle setBigContentTitle(CharSequence title) { return this; }
+        public BigPictureStyle setSummaryText(CharSequence cs) { return this; }
+        public BigPictureStyle bigPicture(Bitmap b) { return this; }
+        public BigPictureStyle bigPicture(Icon icon) { return this; }
+        public BigPictureStyle bigLargeIcon(Bitmap b) { return this; }
+        public BigPictureStyle bigLargeIcon(Icon icon) { return this; }
+        public BigPictureStyle showBigPictureWhenCollapsed(boolean show) { return this; }
+    }
+
+    /** Several lines of text in the expanded notification. */
+    public static class InboxStyle extends Style {
+        public InboxStyle() {}
+        public InboxStyle(Builder builder) {}
+        public InboxStyle setBigContentTitle(CharSequence title) { return this; }
+        public InboxStyle setSummaryText(CharSequence cs) { return this; }
+        public InboxStyle addLine(CharSequence cs) { return this; }
+    }
+
+    /** The system's decorations around custom content views. */
+    public static class DecoratedCustomViewStyle extends Style {
+        public DecoratedCustomViewStyle() {}
+    }
+
+    public static class DecoratedMediaCustomViewStyle extends MediaStyle {
+        public DecoratedMediaCustomViewStyle() {}
     }
 
     /** Builds a Notification. */

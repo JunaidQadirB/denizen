@@ -38,10 +38,10 @@ public final class MediaMetadata implements Parcelable {
     public static final String METADATA_KEY_MEDIA_URI = "android.media.metadata.MEDIA_URI";
     public static final String METADATA_KEY_BT_FOLDER_TYPE = "android.media.metadata.BT_FOLDER_TYPE";
 
-    private final java.util.HashMap<String, Object> mBundle;
+    private final Bundle mBundle;
 
-    private MediaMetadata(java.util.Map<String, Object> bundle) {
-        mBundle = new java.util.HashMap<>(bundle);
+    private MediaMetadata(Bundle bundle) {
+        mBundle = new Bundle(bundle);
     }
 
     public boolean containsKey(String key) { return mBundle.containsKey(key); }
@@ -89,27 +89,27 @@ public final class MediaMetadata implements Parcelable {
     }
 
     @Override public int describeContents() { return 0; }
-    @Override public void writeToParcel(Parcel dest, int flags) { dest.writeValue(new java.util.HashMap<>(mBundle)); }
+    @Override public void writeToParcel(Parcel dest, int flags) { dest.writeBundle(mBundle); }
 
     public static final Creator<MediaMetadata> CREATOR = new Creator<MediaMetadata>() {
         @Override public MediaMetadata createFromParcel(Parcel in) {
-            Object b = in.readValue(null);
-            return new MediaMetadata(b instanceof java.util.Map ? (java.util.Map<String, Object>) b : new java.util.HashMap<>());
+            Bundle b = in.readBundle();
+            return new MediaMetadata(b != null ? b : new Bundle());
         }
         @Override public MediaMetadata[] newArray(int size) { return new MediaMetadata[size]; }
     };
 
     public static final class Builder {
-        private final java.util.HashMap<String, Object> mBundle;
+        private final Bundle mBundle;
 
-        public Builder() { mBundle = new java.util.HashMap<>(); }
-        public Builder(MediaMetadata source) { mBundle = new java.util.HashMap<>(source.mBundle); }
+        public Builder() { mBundle = new Bundle(); }
+        public Builder(MediaMetadata source) { mBundle = new Bundle(source.mBundle); }
 
-        public Builder putText(String key, CharSequence value) { mBundle.put(key, value); return this; }
-        public Builder putString(String key, String value) { mBundle.put(key, value); return this; }
-        public Builder putLong(String key, long value) { mBundle.put(key, value); return this; }
-        public Builder putRating(String key, Rating value) { mBundle.put(key, value); return this; }
-        public Builder putBitmap(String key, Bitmap value) { mBundle.put(key, value); return this; }
+        public Builder putText(String key, CharSequence value) { mBundle.putCharSequence(key, value); return this; }
+        public Builder putString(String key, String value) { mBundle.putCharSequence(key, value); return this; }
+        public Builder putLong(String key, long value) { mBundle.putLong(key, value); return this; }
+        public Builder putRating(String key, Rating value) { mBundle.putParcelable(key, value); return this; }
+        public Builder putBitmap(String key, Bitmap value) { mBundle.putParcelable(key, value); return this; }
         public MediaMetadata build() { return new MediaMetadata(mBundle); }
     }
 }

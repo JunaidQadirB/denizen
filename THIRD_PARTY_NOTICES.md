@@ -132,6 +132,7 @@ API level 36), which carries AOSP's `frameworks/base/core/java` at that release.
 | `lanej/framework/src/android/util/UtilConfig.java` | `frameworks/base/core/java/android/util/UtilConfig.java` | no |
 | `lanej/framework/src/android/view/animation/Transformation.java` | `frameworks/base/core/java/android/view/animation/Transformation.java` | yes |
 | `lanej/framework/src/android/view/ScaleGestureDetector.java` | `frameworks/base/core/java/android/view/ScaleGestureDetector.java` | no |
+| `lanej/framework/src/android/widget/SectionIndexer.java` | `frameworks/base/core/java/android/widget/SectionIndexer.java` | no |
 
 ## Libraries built from the ART tree
 

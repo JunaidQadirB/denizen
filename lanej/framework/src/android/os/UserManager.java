@@ -11,6 +11,9 @@ public class UserManager {
     public boolean isManagedProfile() { return false; }
     public boolean isDemoUser() { return false; }
     public boolean isUserAGoat() { return false; }
+    /** There are no work profiles, so none is in quiet mode. */
+    public boolean isQuietModeEnabled(UserHandle userHandle) { return false; }
+    public boolean requestQuietModeEnabled(boolean enableQuietMode, UserHandle userHandle) { return false; }
     public boolean hasUserRestriction(String restrictionKey) { return false; }
     public Bundle getUserRestrictions() { return new Bundle(); }
     public Bundle getApplicationRestrictions(String packageName) { return new Bundle(); }
