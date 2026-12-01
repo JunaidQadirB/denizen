@@ -234,7 +234,12 @@ public final class ActivityThread implements ViewRootImpl.WindowCallback {
         Manifest manifest = readManifest(resources);
         String iconOut = System.getenv("DENIZEN_RENDER_ICON");
         if (iconOut != null) {  // install time: the launcher icon as a Mac app icon PNG, then quit
-            renderIcon(resources, manifest, iconOut);
+            try {
+                renderIcon(resources, manifest, iconOut);
+            } catch (Exception e) {
+                // No usable icon: the installer keeps its default one. Never an alert here.
+                Log.w(TAG, "launcher icon not rendered: " + e);
+            }
             return;
         }
         CharSequence label = manifest.app.nonLocalizedLabel;

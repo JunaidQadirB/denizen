@@ -168,7 +168,10 @@ bool Headless() {
   std::string title = (gAppName.empty() ? std::string("The app") : gAppName) + " stopped";
   std::string body = reason;
   if (!gLogPath.empty()) body += "\n\nThe full report is in " + gLogPath;
-  if (getenv("DENIZEN_SCRIPT") != nullptr || getenv("DENIZEN_QUIT_AFTER_MS") != nullptr) {
+  // Nobody is there to click: scripted runs, install-time icon rendering, headless runs.
+  const char* headless = getenv("DENIZEN_HEADLESS");
+  if (getenv("DENIZEN_SCRIPT") != nullptr || getenv("DENIZEN_QUIT_AFTER_MS") != nullptr
+      || getenv("DENIZEN_RENDER_ICON") != nullptr || (headless != nullptr && strcmp(headless, "1") == 0)) {
     fprintf(stderr, "denizen-art: alert: %s: %s\n", title.c_str(), reason.c_str());
     exit(1);
   }
