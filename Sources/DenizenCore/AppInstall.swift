@@ -53,6 +53,34 @@ public struct DenizenPaths {
         }
         return nil
     }
+
+    /// A staged release runtime whose Dart VM has the same snapshot version as the app (its
+    /// snapshot hash is a string in the engine binary). The app's own engine revision may differ:
+    /// Flutter patch releases often change the engine but not the Dart VM, and an AOT snapshot
+    /// loads on any VM with the same hash. Engine-side differences between the two revisions
+    /// can still matter, so callers say when they used this.
+    public func runtime(matchingSnapshot hash: String) -> (revision: String, dir: URL)? {
+        guard !hash.isEmpty, let needle = hash.data(using: .ascii) else { return nil }
+        let base = root.appendingPathComponent("runtime")
+        let revs = ((try? FileManager.default.contentsOfDirectory(atPath: base.path)) ?? [])
+            .filter { $0.count == 40 }.sorted()
+        for rev in revs {
+            let dir = base.appendingPathComponent(rev)
+            let bin = dir.appendingPathComponent("FlutterEmbedder.framework/Versions/A/FlutterEmbedder")
+            guard FileManager.default.isExecutableFile(atPath: dir.appendingPathComponent("denizen-host").path),
+                  let data = try? Data(contentsOf: bin, options: .alwaysMapped),
+                  data.range(of: needle) != nil else { continue }
+            return (rev, dir)
+        }
+        return nil
+    }
+
+    /// The exact runtime for a release APK, else one with the same Dart snapshot version.
+    public func releaseRuntime(for probe: ApkProbe) -> (revision: String, dir: URL, exact: Bool)? {
+        if let r = installedRuntime(for: probe.engineRevisions) { return (r.revision, r.dir, true) }
+        if let hash = probe.snapshot?.versionHash, let r = runtime(matchingSnapshot: hash) { return (r.revision, r.dir, false) }
+        return nil
+    }
 }
 
 /// Name, package and version from the APK's manifest, via aapt2 when the

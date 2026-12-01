@@ -17,7 +17,7 @@ public struct MacAppBundle {
             return try JavaAppBundle.install(apk: apk, paths: paths, applications: applications)
         }
         guard probe.lane == .flutter else { throw RunError.notFlutter }
-        guard let runtime = paths.installedRuntime(for: probe.engineRevisions) else {
+        guard let runtime = paths.releaseRuntime(for: probe) else {
             throw RunError.noRuntime(probe.engineRevisions)
         }
         let id = ApkIdentity.read(apk: apk)

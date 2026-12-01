@@ -19,6 +19,7 @@ usage:
   denizen device [port]              be an Android device for adb and `flutter run -d denizen`
                                      (debug builds hot-reload; default port 5585)
   denizen device --install           keep the device running (a login agent); --uninstall removes it
+  denizen link [dir]                 put `denizen` on your PATH (a symlink to this binary)
 """
 
 func fail(_ msg: String) -> Never {
@@ -75,7 +76,19 @@ case "run":
         // A debug APK (no snapshot, kernel for the JIT VM) runs on the debug runtime.
         let debug = probe.snapshot == nil
         let candidates = debug ? probe.engineRevisions.map { $0 + "-debug" } : probe.engineRevisions
-        guard let runtime = paths.installedRuntime(for: candidates) else {
+        let found: (revision: String, dir: URL)?
+        if debug {
+            found = paths.installedRuntime(for: candidates)
+        } else if let r = paths.releaseRuntime(for: probe) {
+            if !r.exact {
+                FileHandle.standardError.write(Data(("[denizen] no runtime for engine \(candidates.first.map { String($0.prefix(10)) } ?? "?"); "
+                        + "using \(r.revision.prefix(10)), which has the same Dart version\n").utf8))
+            }
+            found = (r.revision, r.dir)
+        } else {
+            found = nil
+        }
+        guard let runtime = found else {
             throw RunError.noRuntime(candidates)
         }
         let id = ApkIdentity.read(apk: apk)
@@ -195,6 +208,41 @@ case "device":
         try DenizenDevice().serve(port: port)
     } catch {
         fail("device failed: \(error) (is another Denizen device or an emulator on port \(port)?)")
+    }
+
+case "link":
+    // A symlink in a PATH directory the user can write (Homebrew's bin first), or the one given.
+    let me = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+    let fm = FileManager.default
+    let pathDirs = (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
+    let home = fm.homeDirectoryForCurrentUser.path
+    let preferred = ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/bin"]
+    let dir: String
+    if args.count >= 2 {
+        dir = (args[1] as NSString).expandingTildeInPath
+    } else if let d = preferred.first(where: { pathDirs.contains($0) && fm.isWritableFile(atPath: $0) }) {
+        dir = d
+    } else {
+        fail("no writable folder on your PATH among \(preferred.joined(separator: ", ")); run: denizen link <dir>")
+    }
+    let link = URL(fileURLWithPath: dir).appendingPathComponent("denizen")
+    if let existing = try? fm.destinationOfSymbolicLink(atPath: link.path),
+       URL(fileURLWithPath: existing).resolvingSymlinksInPath() == me {
+        print("already linked: \(link.path) -> \(me.path)")
+        exit(0)
+    }
+    if fm.fileExists(atPath: link.path) || (try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil {
+        guard (try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil else {
+            fail("\(link.path) exists and is not a symlink; remove it or pass another folder")
+        }
+        try? fm.removeItem(at: link)
+    }
+    do {
+        try fm.createSymbolicLink(at: link, withDestinationURL: me)
+        print("linked: \(link.path) -> \(me.path)")
+        if !pathDirs.contains(dir) { print("note: \(dir) is not on your PATH") }
+    } catch {
+        fail("link failed: \(error)")
     }
 
 case "-h", "--help", "help":
