@@ -1,4 +1,4 @@
-// Records what the host presents to an H.264 file, frame for frame, with no window or
+// Records what the host presents to an H.264 file at up to 30 fps, with no window or
 // screen capture involved: each presented Metal texture is copied into the video.
 // Driven through a control file (a FIFO) one command per line:
 //

@@ -6,6 +6,8 @@
 #import <ImageIO/ImageIO.h>
 #include <sys/stat.h>
 
+static const double kRecordFps = 30;
+
 @implementation DZRecorder {
   id<MTLDevice> _device;
   CVMetalTextureCacheRef _cache;
@@ -17,6 +19,9 @@
   CFTimeInterval _start;
   CMTime _lastTime;
   CVPixelBufferRef _lastFrame;  // repeated at stop, so a still ending keeps its length
+  CVPixelBufferRef _pending;    // newest frame of the current 1/30 s slot, not yet written
+  CMTime _pendingTime;
+  long _pendingSlot;
   BOOL _recording;
   NSString* _snapPath;  // "snap <path>": the next presented frame, as PNG
   _Atomic double _lastPresent;  // CACurrentMediaTime of the latest presented frame
@@ -175,7 +180,26 @@
     return;
   }
   if (_start == 0) _start = t;
-  CMTime time = CMTimeMakeWithSeconds(t - _start, 600);
+  // Footage is cut at 30 fps (Note A Spend's compose.py), so more frames only grow the
+  // file. Each 1/30 s slot keeps its newest frame, written when the next slot begins or
+  // at stop, so a screen that goes still always ends on its true last frame.
+  long slot = (long)floor((t - _start) * kRecordFps);
+  if (_pending && slot != _pendingSlot) [self flushPendingLocked];
+  if (_pending) CVPixelBufferRelease(_pending);
+  _pending = CVPixelBufferRetain(pb);
+  _pendingTime = CMTimeMakeWithSeconds(t - _start, 600);
+  _pendingSlot = slot;
+}
+
+- (void)flushPendingLocked {
+  if (!_pending) return;
+  CVPixelBufferRef pb = _pending;
+  _pending = NULL;
+  [self writeLocked:pb at:_pendingTime];
+  CVPixelBufferRelease(pb);
+}
+
+- (void)writeLocked:(CVPixelBufferRef)pb at:(CMTime)time {
   if (CMTIME_COMPARE_INLINE(time, <=, _lastTime) && CMTIME_IS_VALID(_lastTime)) return;
   if (!_input.readyForMoreMediaData) return;  // drop rather than block the GPU
   if ([_adaptor appendPixelBuffer:pb withPresentationTime:time]) {
@@ -218,6 +242,7 @@
     fprintf(stderr, "[denizen] recording failed %s: no frames were presented\n", _path.UTF8String);
     return;
   }
+  [self flushPendingLocked];
   // Repeat the last frame at the stop time: a take that ends on a still screen keeps its length.
   CMTime end = CMTimeMakeWithSeconds(CACurrentMediaTime() - _start, 600);
   if (_lastFrame && _input.readyForMoreMediaData && CMTIME_COMPARE_INLINE(end, >, _lastTime)) {
