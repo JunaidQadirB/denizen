@@ -83,25 +83,25 @@ download. You build the engine, the host and the CLI on your own Mac, once.
 
 - An Apple Silicon Mac, Xcode with the Metal toolchain (`xcodebuild -downloadComponent MetalToolchain`), and `ninja` (`brew install ninja`).
 - A Flutter SDK and the Android SDK build-tools. Denizen reads APK manifests and icons with `aapt2` (from `$ANDROID_HOME`, else `~/Library/Android/sdk`) and recompiles app shaders with the Flutter SDK's `impellerc` (from `$FLUTTER_ROOT` or your PATH).
-- A case-sensitive APFS volume for the Flutter engine checkout: ~20 GB for one version, plus ~4 GB for each extra version. The scripts default to `/Volumes/aom`; pass another path (or set `DENIZEN_ENGINE_ROOT`) to use your own.
+- A case-sensitive APFS volume for the Flutter engine checkout: ~20 GB for one version, plus ~4 GB for each extra version. The scripts default to `/Volumes/denizen-src`; pass another path (or set `DENIZEN_ENGINE_ROOT`) to use your own.
 
 ### 1. The engine checkout
 
 ```sh
-diskutil apfs addVolume disk3 "Case-sensitive APFS" aom      # your container may differ: diskutil list
-cd /Volumes/aom
+diskutil apfs addVolume disk3 "Case-sensitive APFS" denizen-src      # your container may differ: diskutil list
+cd /Volumes/denizen-src
 git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git
 git clone https://github.com/flutter/flutter.git && cd flutter
 git checkout <engine revision>                                 # `denizen probe app.apk` prints it; 371f772 is Flutter 3.50
 cp engine/scripts/standard.gclient .gclient                    # set download_android_deps to False
-PATH=/Volumes/aom/depot_tools:$PATH gclient sync -D --no-history --shallow
+PATH=/Volumes/denizen-src/depot_tools:$PATH gclient sync -D --no-history --shallow
 ```
 
 ### 2. Engine, host, JNI and CLI
 
 ```sh
-engine/build.sh /Volumes/aom/flutter                                     # patched FlutterEmbedder.framework (release)
-host/build.sh /Volumes/aom/flutter/engine/src/out/mac_release_arm64_aom  # denizen-host, staged as a runtime
+engine/build.sh /Volumes/denizen-src/flutter                                     # patched FlutterEmbedder.framework (release)
+host/build.sh /Volumes/denizen-src/flutter/engine/src/out/mac_release_arm64_denizen  # denizen-host, staged as a runtime
 jni/build.sh                                                             # libdartjni on denizenjni (fake JVM)
 swift build -c release                                                   # the denizen CLI
 .build/release/denizen link                                              # put `denizen` on your PATH
@@ -126,8 +126,8 @@ build-tools `d8` and Homebrew `lz4 xz icu4c openssl@3`. See
 [docs/ART_PORT.md](docs/ART_PORT.md) and [docs/LANE_J.md](docs/LANE_J.md).
 
 ```sh
-art/build-macos.sh /Volumes/aom/lanej/art_standalone              # ART + libandroidfw
-lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone --install    # framework, launcher, tests; installs the runtime
+art/build-macos.sh /Volumes/denizen-src/lanej/art_standalone              # ART + libandroidfw
+lanej/build-j2.sh  /Volumes/denizen-src/lanej/art_standalone --install    # framework, launcher, tests; installs the runtime
 ```
 
 ## Layout

@@ -2,7 +2,7 @@
 # Run one swept app headless for a few seconds and show the interesting log lines.
 #   one.sh <pkg> [seconds]
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-cd "${FFLUTTER_DIR:-/Volumes/aom/compat/fflutter}"
+cd "${FFLUTTER_DIR:-/Volumes/denizen-src/compat/fflutter}"
 pkg=$1; secs=${2:-7}
 apk=$(ls apks/${pkg}_*.apk | head -1)
 out=one/$pkg

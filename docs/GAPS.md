@@ -38,7 +38,7 @@ From driving a real flow under `denizen run`; the app itself ran correctly.
 |---|---|
 | **Script Flutter apps by meaning** (biggest win) | A lane F script hook like lane J's `DENIZEN_SCRIPT`: find a widget by its text in the semantics tree, tap, type, wait. Today the host's `--test-input` only takes coordinates. The blocker is gone: engine patch 4 (`engine/gen_abi_thunks.py`) fixed the stack-argument ABI crash in `updateNode`, `initSemanticsFlags` and `drawAtlas`, so the semantics tree works and unmodified integration tests run (Note A Spend's `note_line_flow_test`: 7/7 headless). |
 | **Settle / wait step** | Done 2026-12-01: `settle <ms> [path.png]` on the record control FIFO waits until nothing has been presented for that long (max 10 s), then snaps. Left: the same step in `--test-input` scripts and in adb `screencap`. |
-| **Discoverability** | `denizen link [dir]` done 2026-12-01 (symlink into Homebrew's bin or another PATH folder). Left: `probe` lives only at `/Volumes/aom/rivals/bin/probe`, not in the repo. |
+| **Discoverability** | `denizen link [dir]` done 2026-12-01 (symlink into Homebrew's bin or another PATH folder). Left: `probe` lives only at `/Volumes/denizen-src/rivals/bin/probe`, not in the repo. |
 | **Log noise** | Done 2026-12-01: each distinct unshown notification is logged once. |
 
 ## Todo: Note A Spend integration suite on Denizen (first run, 2026-11-30)

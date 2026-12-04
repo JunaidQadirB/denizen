@@ -3,7 +3,7 @@
 #   fetch_probe.sh [max-size-bytes]
 set -uo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-cd "${FFLUTTER_DIR:-/Volumes/aom/compat/fflutter}"
+cd "${FFLUTTER_DIR:-/Volumes/denizen-src/compat/fflutter}"
 mkdir -p apks probe
 MAX=${1:-80000000}
 DENIZEN=$REPO/.build/release/denizen

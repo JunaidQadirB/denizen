@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Disk footprint: denizen runtime + per-app folders vs the emulator's binaries, system image and AVD.
-Run after aom_bench.py (so DENIZEN_APPS_DIR holds the unpacked benchmark apps). Output: <out>/disk.json"""
+Run after denizen_bench.py (so DENIZEN_APPS_DIR holds the unpacked benchmark apps). Output: <out>/disk.json"""
 import argparse
 import os
 import sys

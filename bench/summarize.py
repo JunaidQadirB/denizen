@@ -36,27 +36,29 @@ def main():
     env = load(root / "env.json") or {}
     emu_info = load(root / "emu/emulator.json") or {}
     disk = load(root / "disk.json") or {}
-    labels = [p.name for p in sorted((root / "denizen").glob("*")) if p.is_dir()] if (root / "denizen").exists() else []
+    # Denizen's runs; results from before the rename keep them in aom/.
+    side = root / "denizen" if (root / "denizen").exists() else root / "aom"
+    labels = [p.name for p in sorted(side.glob("*")) if p.is_dir()]
     labels += [p.name for p in sorted((root / "emu").glob("*")) if p.is_dir() and p.name not in labels]
 
     S = {"env": env, "emulator": {k: v for k, v in emu_info.items() if k != "host_graphics_log_lines"}, "apps": {}}
     base = emu_info.get("baseline_idle_no_app") or {}
     for lab in labels:
-        am = load(root / f"aom/{lab}/meta.json") or {}
+        am = load(side / lab / "meta.json") or {}
         em = load(root / f"emu/{lab}/meta.json") or {}
-        denizen = {k: [load(f) for f in sorted((root / f"aom/{lab}").glob(f"{k}-*.json"))] for k in ("cold", "warm")}
+        denizen = {k: [load(f) for f in sorted((side / lab).glob(f"{k}-*.json"))] for k in ("cold", "warm")}
         emu = [load(f) for f in sorted((root / f"emu/{lab}").glob("run-*.json"))]
         g = lambda recs, key: C.stats([r.get(key) for r in recs if r and "error" not in r])
         a = {
             "package": am.get("package") or em.get("package"),
             "apk_bytes": am.get("apk_bytes") or em.get("apk_bytes"),
-            "aom_cold_wall_ms": g(denizen["cold"], "wall_ms"), "aom_cold_host_ms": g(denizen["cold"], "host_ms"),
-            "aom_warm_wall_ms": g(denizen["warm"], "wall_ms"), "aom_warm_host_ms": g(denizen["warm"], "host_ms"),
-            "aom_rss_mb": C.stats([r["rss_kb"] / 1024 for r in denizen["warm"] if r and r.get("rss_kb")]),
-            "aom_footprint_mb": C.stats([r["footprint_bytes"] / 2**20 for r in denizen["warm"] if r and r.get("footprint_bytes")]),
-            "aom_cpu_pct": g(denizen["warm"], "cpu_pct_5s"),
-            "aom_renderer": sorted({r.get("renderer") for r in denizen["warm"] if r}),
-            "aom_unpacked_mb": C.stats([r["apps_dir_kb"] / 1024 for r in denizen["warm"] if r and r.get("apps_dir_kb")]),
+            "denizen_cold_wall_ms": g(denizen["cold"], "wall_ms"), "denizen_cold_host_ms": g(denizen["cold"], "host_ms"),
+            "denizen_warm_wall_ms": g(denizen["warm"], "wall_ms"), "denizen_warm_host_ms": g(denizen["warm"], "host_ms"),
+            "denizen_rss_mb": C.stats([r["rss_kb"] / 1024 for r in denizen["warm"] if r and r.get("rss_kb")]),
+            "denizen_footprint_mb": C.stats([r["footprint_bytes"] / 2**20 for r in denizen["warm"] if r and r.get("footprint_bytes")]),
+            "denizen_cpu_pct": g(denizen["warm"], "cpu_pct_5s"),
+            "denizen_renderer": sorted({r.get("renderer") for r in denizen["warm"] if r}),
+            "denizen_unpacked_mb": C.stats([r["apps_dir_kb"] / 1024 for r in denizen["warm"] if r and r.get("apps_dir_kb")]),
             "emu_cold_total_ms": C.stats([r["cold"]["am_start"]["total_ms"] for r in emu]),
             "emu_cold_drawn_ms": C.stats([r["cold"]["fully_drawn_ms"] for r in emu]),
             "emu_warm_total_ms": C.stats([r["warm"]["am_start"]["total_ms"] for r in emu]),
@@ -102,14 +104,14 @@ def main():
            "| App | denizen cold, wall | denizen cold, host | denizen warm, wall | denizen warm, host | emu cold | emu warm | emu hot |",
            "|---|---|---|---|---|---|---|---|"]
     for lab, a in apps.items():
-        md.append(f"| {lab} | {fmt(a['aom_cold_wall_ms'])} | {fmt(a['aom_cold_host_ms'])} | {fmt(a['aom_warm_wall_ms'])} | "
-                  f"{fmt(a['aom_warm_host_ms'])} | {fmt(a['emu_cold_total_ms'])} | {fmt(a['emu_warm_total_ms'])} | "
+        md.append(f"| {lab} | {fmt(a['denizen_cold_wall_ms'])} | {fmt(a['denizen_cold_host_ms'])} | {fmt(a['denizen_warm_wall_ms'])} | "
+                  f"{fmt(a['denizen_warm_host_ms'])} | {fmt(a['emu_cold_total_ms'])} | {fmt(a['emu_warm_total_ms'])} | "
                   f"{fmt(a['emu_hot_total_ms'])} |")
     md += ["", "### Memory after 10 s idle (MB, median (min–max))", "",
            "| App | denizen RSS | denizen footprint | emu app PSS (guest) | emu qemu RSS (host) | emu qemu `top` MEM (host) | emu qemu compressed (host) |",
            "|---|---|---|---|---|---|---|"]
     for lab, a in apps.items():
-        md.append(f"| {lab} | {fmt(a['aom_rss_mb'])} | {fmt(a['aom_footprint_mb'])} | {fmt(a['emu_app_pss_mb'])} | "
+        md.append(f"| {lab} | {fmt(a['denizen_rss_mb'])} | {fmt(a['denizen_footprint_mb'])} | {fmt(a['emu_app_pss_mb'])} | "
                   f"{fmt(a['emu_qemu_rss_mb'])} | {fmt(a['emu_qemu_top_mem_mb'])} | {fmt(a['emu_qemu_cmprs_mb'])} |")
     b = S["baseline_no_app"]
     md += ["", f"Emulator with no app running (after boot + settle): qemu RSS {b['qemu_rss_mb']} MB, "
@@ -118,7 +120,7 @@ def main():
            "### Idle CPU over 5 s after 10 s idle (% of one core, median (min–max))", "",
            "| App | denizen-host | emulator (qemu, whole VM) |", "|---|---|---|"]
     for lab, a in apps.items():
-        md.append(f"| {lab} | {fmt(a['aom_cpu_pct'], digits=1)} | {fmt(a['emu_qemu_cpu_pct'], digits=1)} |")
+        md.append(f"| {lab} | {fmt(a['denizen_cpu_pct'], digits=1)} | {fmt(a['emu_qemu_cpu_pct'], digits=1)} |")
     bench = apps.get(C.BENCH_LABEL, {}).get("bench")
     if bench:
         md += ["", "### aom_bench (median (min–max) over 3 runs; higher is better except ms/s)", "",

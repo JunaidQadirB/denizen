@@ -57,7 +57,7 @@ demo (18 MB), Wonderous (61 MB).
 Everything is driven by `bench/run.sh` (prerequisites are in its header). Denizen
 runs first, then the emulator; the two never run at the same time.
 
-### Denizen (`bench/aom_bench.py`)
+### Denizen (`bench/denizen_bench.py`)
 
 - `DENIZEN_APPS_DIR=/tmp/denizen-bench-apps`, so real installed apps and their data are
   never touched. The harness refuses to run if that points at the real apps
@@ -273,9 +273,9 @@ APK_NOTESPEND=/path/to/note-a-spend.apk bench/run.sh
 About 30 minutes, with an emulator window open. Prerequisites, environment
 variables and the list of APK overrides are at the top of `bench/run.sh`.
 Output goes to `bench/results/<date>/`: `env.json` (hardware and versions),
-`aom/<app>/` and `emu/<app>/` (one JSON per run plus raw logs, logcat, meminfo,
+`denizen/<app>/` and `emu/<app>/` (one JSON per run plus raw logs, logcat, meminfo,
 gfxinfo), `disk.json`, `summary.json` and `tables.md` (the tables above).
-`SKIP_AOM=1` or `SKIP_EMU=1` runs one side; `bench/summarize.py <dir>` rebuilds
+`SKIP_DENIZEN=1` or `SKIP_EMU=1` runs one side; `bench/summarize.py <dir>` rebuilds
 the tables from existing results.
 
 ## Addendum: launching an installed .app (2026-11-29)

@@ -14,9 +14,9 @@ HOME = Path.home()
 
 APKS = {
     "note_a_spend": os.environ.get("APK_NOTESPEND", ""),
-    "aom_bench": os.environ.get("APK_BENCH", "/Volumes/aom/testapps/bench/build/app/outputs/flutter-apk/app-release.apk"),
-    "material_3_demo": os.environ.get("APK_M3", "/Volumes/aom/compat/samples/material_3_demo/build/app/outputs/flutter-apk/app-release.apk"),
-    "wonderous": os.environ.get("APK_WONDEROUS", "/Volumes/aom/compat/wonderous/build/app/outputs/flutter-apk/app-release.apk"),
+    "aom_bench": os.environ.get("APK_BENCH", "/Volumes/denizen-src/testapps/bench/build/app/outputs/flutter-apk/app-release.apk"),
+    "material_3_demo": os.environ.get("APK_M3", "/Volumes/denizen-src/compat/samples/material_3_demo/build/app/outputs/flutter-apk/app-release.apk"),
+    "wonderous": os.environ.get("APK_WONDEROUS", "/Volumes/denizen-src/compat/wonderous/build/app/outputs/flutter-apk/app-release.apk"),
 }
 BENCH_LABEL = "aom_bench"  # the app that prints "BENCH <name> <value> <unit>" lines
 
@@ -197,8 +197,8 @@ def collect_env():
         "power": sh(["pmset", "-g", "batt"])[1].splitlines()[0].strip() if sh(["pmset", "-g", "batt"])[0] == 0 else None,
         "displays": [l.strip() for l in sh(["system_profiler", "SPDisplaysDataType"], timeout=60)[1].splitlines()
                      if re.search(r"Resolution|Chipset Model|Total Number of Cores|Refresh|UI Looks like", l)],
-        "aom_bin": DENIZEN_BIN,
-        "aom_git": sh(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"])[1].strip(),
+        "denizen_bin": DENIZEN_BIN,
+        "denizen_git": sh(["git", "-C", str(REPO), "rev-parse", "--short", "HEAD"])[1].strip(),
         "emulator_version": (re.search(r"version ([\d.]+)", sh([EMULATOR, "-version"])[1]) or [None, None])[1],
         "avd": AVD,
         "avd_config": {},

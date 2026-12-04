@@ -1,4 +1,4 @@
-"""apk-on-mac patch 2: hash dart.cc as if unpatched.
+"""Denizen patch 2: hash dart.cc as if unpatched.
 
 dart.cc is one of the files hashed into the Dart snapshot version. Our
 patch 1 edits it, which would make the VM reject every stock snapshot with
@@ -7,9 +7,9 @@ line before hashing, so the hash matches the stock engine.
 """
 import sys
 
-PATCHED = '    buffer.AddString(" android");  // apk-on-mac: accept android snapshots'
+PATCHED = '    buffer.AddString(" android");  // denizen: accept android snapshots'
 ORIGINAL = '    buffer.AddString(" macos");'
-MARK = '# apk-on-mac'
+MARK = '# denizen: hash dart.cc unpatched'
 
 path = sys.argv[1]
 src = open(path, encoding='utf-8').read()

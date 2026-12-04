@@ -4,7 +4,7 @@
 # Writes <out>/<pkg>.log and <out>/results.tsv: pkg  verdict  first_frame_ms  detail
 set -uo pipefail
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
-cd "${FFLUTTER_DIR:-/Volumes/aom/compat/fflutter}"
+cd "${FFLUTTER_DIR:-/Volumes/denizen-src/compat/fflutter}"
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
 SECS=${2:-6}
 DENIZEN=$REPO/.build/release/denizen

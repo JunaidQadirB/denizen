@@ -4,7 +4,7 @@
 For every APK, N times each:
   cold  fresh app folder (DENIZEN_APPS_DIR/<pkg> wiped): unpack + launch, until "first frame presented"
   warm  app folder already unpacked: launch, first frame, 10 s idle, then memory and 5 s CPU, then SIGTERM
-Output: <out>/aom/<label>/{cold,warm}-<n>.{json,log}
+Output: <out>/denizen/<label>/{cold,warm}-<n>.{json,log}
 """
 import argparse
 import os

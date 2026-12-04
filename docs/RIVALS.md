@@ -16,7 +16,7 @@ start an app; both stopped there, as briefed (details in [What ran and what didn
 |---|---|---|---|
 | Denizen | Java lane `denizen-art` (installed runtime, see the run JSON for its SHA-256); Flutter via `denizen run`, repo `HEAD` | already installed | yes, all six apps, back to back with Mac.apk |
 | Mac.apk | 1.0.2404 (latest release, from the user's `~/Downloads/macapk.dmg`; notarized, Developer ID Kaleb Simpson 2G75R49XQL) | yes: `/Applications/Mac.apk.app`, runtime via its own `macapk-installhelper runtime-install` | yes, all six apps |
-| MacLauncher | 0.8.3 (latest release, `MacLauncher.app.zip`, SHA-256 `83c5a394…6ad4`; ad-hoc signed, Gatekeeper rejects it) | unpacked in `/Volumes/aom/rivals/maclauncher/app`, nothing in `/Applications` | **no**: blocked on the Android SDK terms (below) |
+| MacLauncher | 0.8.3 (latest release, `MacLauncher.app.zip`, SHA-256 `83c5a394…6ad4`; ad-hoc signed, Gatekeeper rejects it) | unpacked in `/Volumes/denizen-src/rivals/maclauncher/app`, nothing in `/Applications` | **no**: blocked on the Android SDK terms (below) |
 | BlueStacks Air | 5.21.795.7549 (official `getdownloadnow?platform=mac` → `ak-build.bluestacks.com`) | **no**: the `.pkg` needs an admin password | **no** |
 
 **BlueStacks Air.** The official download is `BlueStacksInstaller_5.21.795.7549.pkg` (1.03 GB,
@@ -25,7 +25,7 @@ notarized, "Developer ID Installer: now.gg, Inc. (UJYFHY4XNR)"). Its two package
 `com.now.gg.BlueStacksAirMIM` (into `/Applications/BlueStacks Air multi-instance manager.app`), are
 both `auth="Root"` with postinstall scripts and `rootVolumeOnly`. Installing needs an administrator
 password, so I stopped there. To continue: `sudo installer -pkg
-/Volumes/aom/rivals/bluestacks/download/BlueStacksInstaller_5.21.795.7549.pkg -target /` (or open it),
+/Volumes/denizen-src/rivals/bluestacks/download/BlueStacksInstaller_5.21.795.7549.pkg -target /` (or open it),
 then any first-run sign-in, then `bench/rivals/run.sh` with a BlueStacks adapter (it would need adb into
 the VM; not written).
 
@@ -48,7 +48,7 @@ Everything a number depends on is measured from outside the runtime by one tool,
 
 - **Apps.** The four F-Droid APKs our Lane J tests use (SHA-256s match `lanej/build-j2.sh`) and two
   Flutter release APKs from `docs/BENCHMARKS.md` (Material 3 demo, Wonderous), copied to
-  `/Volumes/aom/rivals/apks/`. Note A Spend was not used.
+  `/Volumes/denizen-src/rivals/apks/`. Note A Spend was not used.
 - **How each app starts.** Each runtime's own per-app executable, spawned directly by the harness:
   - Denizen, Java apps: `~/Library/Application Support/Denizen/art/bin/denizen-art <apk>` with
     `DENIZEN_APPS_DIR` in the work folder, `DENIZEN_TEST_PASTEBOARD=1`, `DENIZEN_TEST_NO_OPEN_URL=1`,

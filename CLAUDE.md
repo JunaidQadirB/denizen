@@ -8,13 +8,13 @@
 - **Once the feature is complete, before commit and push:** run both speed gates once, headless
   and in the background:
   - Flutter lane: `Tests/flutter-gate.sh` (about 1 minute; first frame, wall time, memory, idle CPU)
-  - Lane J: `lanej/build-j2.sh /Volumes/aom/lanej/art_standalone --build /Volumes/aom/lanej/build-macos-denizen --install`
+  - Lane J: `lanej/build-j2.sh /Volumes/denizen-src/lanej/art_standalone --build /Volumes/denizen-src/lanej/build-macos-denizen --install`
 - **Exception:** a change to the ART launcher (`lanej/launcher/`), the framework jar or the boot
   image gets the lane J suite when it is made, since fast checks don't cover those.
 
 ## Build commands
 
-- Host + runtime: `host/build.sh /Volumes/aom/flutter/engine/src/out/mac_release_arm64_aom`
+- Host + runtime: `host/build.sh /Volumes/denizen-src/flutter/engine/src/out/mac_release_arm64_denizen`
 - libdartjni: `jni/build.sh`
 - CLI: `swift build -c release`; refresh installed apps with `.build/release/denizen upgrade`
   and Denizen Installer with `.build/release/denizen setup`.

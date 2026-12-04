@@ -2,10 +2,10 @@
 # Build the Denizen Flutter engine: FlutterEmbedder.framework for
 # macOS arm64, compressed pointers, accepting Android AOT snapshots.
 #
-#   engine/build.sh [engine-root] [--debug]     default /Volumes/aom/flutter, release mode
+#   engine/build.sh [engine-root] [--debug]     default /Volumes/denizen-src/flutter, release mode
 #
-# Release (out/mac_release_arm64_aom) runs installed apps' AOT code. Debug
-# (out/mac_debug_arm64_aom) runs Dart in the JIT VM from a debug APK's kernel,
+# Release (out/mac_release_arm64_denizen) runs installed apps' AOT code. Debug
+# (out/mac_debug_arm64_denizen) runs Dart in the JIT VM from a debug APK's kernel,
 # with the VM service on, for `denizen dev` and hot reload.
 #
 # The engine tree must already be synced (gclient sync) at the revision
@@ -13,7 +13,7 @@
 set -euo pipefail
 
 MODE=release
-ROOT=/Volumes/aom/flutter
+ROOT=/Volumes/denizen-src/flutter
 for arg in "$@"; do
   case "$arg" in
     --debug) MODE=debug ;;
@@ -22,16 +22,21 @@ for arg in "$@"; do
 done
 SRC=$ROOT/engine/src
 DART=$SRC/flutter/third_party/dart/runtime
-OUT=${DENIZEN_ENGINE_OUT:-mac_${MODE}_arm64_aom}  # build-for.sh gives each version its own
+OUT=${DENIZEN_ENGINE_OUT:-mac_${MODE}_arm64_denizen}  # build-for.sh gives each version its own
 export PATH=$ROOT/../depot_tools:$PATH:/opt/homebrew/bin DEPOT_TOOLS_UPDATE=0
 
 # Patch 1: the VM reports "android" in its snapshot feature string, so an
 # android-arm64 AOT snapshot passes verification. Generated Dart code is
 # OS-independent on arm64 (x18 is never used); only FFI calling
 # conventions differ, and those are handled per library.
-if ! grep -q 'apk-on-mac' "$DART/vm/dart.cc"; then
-  perl -0pi -e 's/(#if defined\(DART_TARGET_OS_MACOS_IOS\)\n    buffer\.AddString\(" ios"\);\n#else\n)    buffer\.AddString\(" macos"\);/$1    buffer.AddString(" android");  \/\/ apk-on-mac: accept android snapshots/' "$DART/vm/dart.cc"
-  grep -q 'apk-on-mac' "$DART/vm/dart.cc" || { echo "patch 1 did not apply" >&2; exit 1; }
+# A checkout patched before the rename from apk-on-mac carries the old markers in patches
+# 1 and 2: put both files back so they are patched again with the current ones.
+if grep -q 'apk-on-mac' "$DART/vm/dart.cc" "$DART/../tools/make_version.py"; then
+  git -C "$DART/.." checkout -q -- runtime/vm/dart.cc tools/make_version.py
+fi
+if ! grep -q 'denizen: accept android snapshots' "$DART/vm/dart.cc"; then
+  perl -0pi -e 's/(#if defined\(DART_TARGET_OS_MACOS_IOS\)\n    buffer\.AddString\(" ios"\);\n#else\n)    buffer\.AddString\(" macos"\);/$1    buffer.AddString(" android");  \/\/ denizen: accept android snapshots/' "$DART/vm/dart.cc"
+  grep -q 'denizen: accept android snapshots' "$DART/vm/dart.cc" || { echo "patch 1 did not apply" >&2; exit 1; }
 fi
 
 # Patch 2: dart.cc is one of the files hashed into the snapshot version, so

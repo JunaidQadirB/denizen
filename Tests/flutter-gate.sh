@@ -24,9 +24,9 @@ MAX_FOOTPRINT_MB=130
 MAX_IDLE_CPU_PCT=1.0
 
 APPS=(
-  "counter:/Volumes/aom/testapps/counter/build/app/outputs/flutter-apk/app-release.apk"
-  "material_3_demo:/Volumes/aom/compat/samples/material_3_demo/build/app/outputs/flutter-apk/app-release.apk"
-  "wonderous:/Volumes/aom/compat/wonderous/build/app/outputs/flutter-apk/app-release.apk"
+  "counter:/Volumes/denizen-src/testapps/counter/build/app/outputs/flutter-apk/app-release.apk"
+  "material_3_demo:/Volumes/denizen-src/compat/samples/material_3_demo/build/app/outputs/flutter-apk/app-release.apk"
+  "wonderous:/Volumes/denizen-src/compat/wonderous/build/app/outputs/flutter-apk/app-release.apk"
   "note_a_spend:$HOME/Library/Application Support/Denizen/apps/com.noteaspend.noteaspend/app.apk"
 )
 

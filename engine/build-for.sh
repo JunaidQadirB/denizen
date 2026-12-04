@@ -7,12 +7,12 @@
 #   engine/build-for.sh [--modes release,debug] <revision> [<revision>...]
 #     --modes               which runtimes to build (default release): release runs
 #                           installed APKs, debug runs `flutter run -d denizen` (JIT, hot reload)
-#     DENIZEN_ENGINE_ROOT   the engine checkout (default /Volumes/aom/flutter)
+#     DENIZEN_ENGINE_ROOT   the engine checkout (default /Volumes/denizen-src/flutter)
 #
 # Of the candidates, the first one that exists as a flutter/flutter commit is
 # built. The one checkout is shared: this takes a lock, undoes the Denizen
 # patches, checks the revision out, re-syncs dependencies, builds into
-# out/mac_release_arm64_aom_<rev10>, stages ~/Library/Application
+# out/mac_release_arm64_denizen_<rev10>, stages ~/Library/Application
 # Support/Denizen/runtime/<rev>, then puts the checkout back on the revision it
 # was on, so the main engine still rebuilds as before.
 #
@@ -23,7 +23,7 @@ set -euo pipefail
 MODES=release
 if [ "${1:-}" = --modes ]; then MODES=${2:?--modes needs release, debug or both}; shift 2; fi
 [ $# -gt 0 ] || { echo "usage: engine/build-for.sh [--modes release,debug] <revision> [<revision>...]" >&2; exit 2; }
-ROOT=${DENIZEN_ENGINE_ROOT:-/Volumes/aom/flutter}
+ROOT=${DENIZEN_ENGINE_ROOT:-/Volumes/denizen-src/flutter}
 HERE=$(cd "$(dirname "$0")" && pwd)
 export PATH=$ROOT/../depot_tools:$PATH:/opt/homebrew/bin DEPOT_TOOLS_UPDATE=0
 RUNTIMES="$HOME/Library/Application Support/Denizen/runtime"
@@ -113,7 +113,7 @@ rm -rf "$PROBE"
 step "macOS SDK: $SDK"
 
 for mode in $WANT; do
-  OUT_NAME=mac_${mode}_arm64_aom_${REV:0:10}
+  OUT_NAME=mac_${mode}_arm64_denizen_${REV:0:10}
   step "building the $mode engine into out/$OUT_NAME"
   if [ "$mode" = debug ]; then
     DENIZEN_ENGINE_OUT=$OUT_NAME DENIZEN_MAC_SDK=$SDK bash "$HERE/build.sh" "$ROOT" --debug

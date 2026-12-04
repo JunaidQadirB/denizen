@@ -20,15 +20,15 @@ Status:
 - runtime under 100 MB on disk.
 
 ```sh
-art/build-macos.sh /Volumes/aom/lanej/art_standalone      # ART + libandroidfw
-lanej/build-j2.sh  /Volumes/aom/lanej/art_standalone      # framework, resources, launcher, test APK, tests, budgets
+art/build-macos.sh /Volumes/denizen-src/lanej/art_standalone      # ART + libandroidfw
+lanej/build-j2.sh  /Volumes/denizen-src/lanej/art_standalone      # framework, resources, launcher, test APK, tests, budgets
 out-macos/bin/denizen-art app.apk                              # or: denizen run app.apk
 denizen install app.apk                                        # a .app in ~/Applications (needs build-j2.sh --install)
 ```
 
 ## J5: breadth
 
-**How it was measured.** All 400 APKs in `/Volumes/aom/lanej/fdroid/j4` (small F-Droid apps
+**How it was measured.** All 400 APKs in `/Volumes/denizen-src/lanej/fdroid/j4` (small F-Droid apps
 without native code, the J4 candidate scan) run headless for 4 s each; an app counts when it
 exits 0 (it started, drew and was closed). A crash's root cause is the innermost exception
 of the uncaught one, so each round fixed what blocked the most apps. Sampled apps were then
@@ -298,7 +298,7 @@ The first-frame numbers are medians of 5 warm launches. The footprint numbers
 are the median peak of 3 launches that quit after 1.5 s. "Before" is the
 previous commit's launcher with no boot image and no odex; "after" is this
 build. Measured one after the other on the same machine
-(`/Volumes/aom/lanej/scratch/ba2/measure.sh`). The new launcher on its own,
+(`/Volumes/denizen-src/lanej/scratch/ba2/measure.sh`). The new launcher on its own,
 still without the image or odex, gives 188, 175, 189 and 242 ms: 30 to
 40 ms of the gain is the launcher and the rest is the install-time work.
 `lanej/build-j2.sh` runs the scripted flows, which have higher peaks, and
@@ -828,7 +828,7 @@ crash log naming the next missing piece, smallest first.
 
 ### Reproducing the sizing
 
-`/Volumes/aom/lanej/scratch/androidx/collect.sh` extracts `classes.jar` from
+`/Volumes/denizen-src/lanej/scratch/androidx/collect.sh` extracts `classes.jar` from
 each AAR and collects references (`refs.awk` keeps the referencing class).
 `Sizing.java` resolves them against `build-macos/lanej/fw-classes`; its
 output is in `sizing-refs-api28.txt`. These scripts are working files, not

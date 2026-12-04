@@ -33,7 +33,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import common as C  # noqa: E402  (bench/common.py: wait_quiet, host_load, footprint_detail, write_json, stats)
 
 HOME = Path.home()
-ROOT = Path(os.environ.get("RIVALS_ROOT", "/Volumes/aom/rivals"))
+ROOT = Path(os.environ.get("RIVALS_ROOT", "/Volumes/denizen-src/rivals"))
 PROBE = str(ROOT / "bin/probe")
 APKS = ROOT / "apks"
 OUT_DEFAULT = C.REPO / "bench/results/2026-11-29-rivals"
@@ -107,7 +107,7 @@ class DzFlutter(Rival):
         return [C.DENIZEN_BIN, "run", str(APKS / app["apk"])], env
 
     def version(self):
-        return {"aom_bin": C.DENIZEN_BIN, "aom_git": C.sh(["git", "-C", str(C.REPO), "rev-parse", "--short", "HEAD"])[1].strip()}
+        return {"denizen_bin": C.DENIZEN_BIN, "denizen_git": C.sh(["git", "-C", str(C.REPO), "rev-parse", "--short", "HEAD"])[1].strip()}
 
 
 class MacApk(Rival):

@@ -238,8 +238,39 @@ static id columnValue(sqlite3_stmt* st, int i) {
   return @[ @"plugins.it_nomads.com/flutter_secure_storage" ];
 }
 
+- (NSString*)service:(NSString*)prefix {
+  return [prefix stringByAppendingString:self.host.appInfo[@"package"] ?: @"app"];
+}
+
+/// Items saved before the rename from apk-on-mac live under "aom.<package>": move them to
+/// "denizen.<package>" once, so an app keeps its secrets. A key already saved under the new
+/// name wins; its old copy is dropped.
+- (void)moveLegacyItems {
+  static BOOL moved;
+  if (moved) return;
+  moved = YES;
+  NSString* oldService = [self service:@"aom."];
+  NSString* newService = [self service:@"denizen."];
+  NSDictionary* find = @{
+    (id)kSecClass : (id)kSecClassGenericPassword, (id)kSecAttrService : oldService,
+    (id)kSecReturnAttributes : @YES, (id)kSecMatchLimit : (id)kSecMatchLimitAll,
+  };
+  CFTypeRef out = NULL;
+  if (SecItemCopyMatching((__bridge CFDictionaryRef)find, &out) != errSecSuccess) return;
+  for (NSDictionary* item in (__bridge_transfer NSArray*)out) {
+    NSString* account = item[(id)kSecAttrAccount];
+    if (!account) continue;
+    NSDictionary* one = @{(id)kSecClass : (id)kSecClassGenericPassword, (id)kSecAttrService : oldService,
+                          (id)kSecAttrAccount : account};
+    OSStatus s = SecItemUpdate((__bridge CFDictionaryRef)one,
+                               (__bridge CFDictionaryRef) @{(id)kSecAttrService : newService});
+    if (s == errSecDuplicateItem) SecItemDelete((__bridge CFDictionaryRef)one);
+  }
+}
+
 - (NSMutableDictionary*)query:(NSString*)key {
-  NSString* service = [@"aom." stringByAppendingString:self.host.appInfo[@"package"] ?: @"app"];
+  [self moveLegacyItems];
+  NSString* service = [self service:@"denizen."];
   NSMutableDictionary* q = [@{
     (id)kSecClass : (id)kSecClassGenericPassword,
     (id)kSecAttrService : service,

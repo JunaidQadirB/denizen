@@ -20,7 +20,10 @@ import java.util.Map;
  * never hands out their bytes; here they are ordinary key material in the app's own files.
  */
 final class KeyStoreFile {
-    private static final int MAGIC = 0x414f4d4b;  // "AOMK"
+    private static final int MAGIC = 0x445a4e4b;  // "DZNK"
+    /** Files written before the rename from apk-on-mac: same layout, read and then rewritten. */
+    private static final int LEGACY_MAGIC = 0x414f4d4b;
+    private static final String LEGACY_NAME = "aom_keystore";
     private static final int VERSION = 1;
 
     /** One stored key. */
@@ -44,15 +47,22 @@ final class KeyStoreFile {
     /** The file, or null before the app exists (keys then live only in memory). */
     private static File file() {
         Application app = ActivityThread.currentApplication();
-        return app == null ? null : new File(app.getDataDir(), "aom_keystore");
+        return app == null ? null : new File(app.getDataDir(), "denizen_keystore");
     }
 
     static synchronized void load() throws IOException {
         if (sLoaded) return;
         File f = file();
+        if (f != null && !f.exists()) {
+            File legacy = new File(f.getParentFile(), LEGACY_NAME);
+            if (legacy.exists() && !legacy.renameTo(f)) throw new IOException("could not move " + legacy + " to " + f);
+        }
         if (f != null && f.exists()) {
             try (DataInputStream in = new DataInputStream(new FileInputStream(f))) {
-                if (in.readInt() != MAGIC || in.readInt() != VERSION) throw new IOException("unknown keystore format: " + f);
+                int magic = in.readInt();
+                if ((magic != MAGIC && magic != LEGACY_MAGIC) || in.readInt() != VERSION) {
+                    throw new IOException("unknown keystore format: " + f);
+                }
                 int count = in.readInt();
                 for (int i = 0; i < count; i++) {
                     String alias = in.readUTF();

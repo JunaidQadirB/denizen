@@ -50,7 +50,7 @@ Size: runtime 21 MB framework + 124 KB host (Mac.apk: 164 MB runtime).
 - Camera: preview works (CameraX stand-in, docs/camerax-0.7.6-wire-spec.md);
   photo capture and video recording are not built yet.
 - The engine tree lives on the `denizen` disk image
-  (`/Volumes/JQ128GB/aom.sparsebundle`). It's only needed to rebuild the
+  (`/Volumes/JQ128GB/denizen-src.sparsebundle`). It's only needed to rebuild the
   engine; installed apps run without it.
 
 ## Why another one

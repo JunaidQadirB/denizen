@@ -13,8 +13,8 @@ import sys
 from pathlib import Path
 
 HOME = Path.home()
-ROOT = Path(os.environ.get("RIVALS_ROOT", "/Volumes/aom/rivals"))
-AOM = HOME / "Library/Application Support/Denizen"
+ROOT = Path(os.environ.get("RIVALS_ROOT", "/Volumes/denizen-src/rivals"))
+SUPPORT = HOME / "Library/Application Support/Denizen"
 MACAPK_APPS = ["DadosD", "Mindful-Attention-Awareness-Scale", "BmiCalc", "Clean-Timer", "material_3_demo", "wonders"]
 MACAPK_PKGS = ["com.tmendes.dadosd", "biz.binarysolutions.mindfulscale", "com.ei.bmicalc", "com.mzhang.cleantimer",
                "dev.aomcompat.material_3_demo", "dev.aomcompat.wonders"]
@@ -32,9 +32,9 @@ def du_kb(paths):
 def items():
     ml = Path(os.environ.get("MLAUNCHER_HOME", ROOT / "maclauncher"))
     rows = [
-        ("denizen", "Java lane runtime (ART, framework, boot image)", [AOM / "art"]),
-        ("denizen", "Flutter runtime (engine + host)", [AOM / "runtime"]),
-        ("denizen", "Library substitutes (TFLite, llama.cpp)", [AOM / "substitutes"]),
+        ("denizen", "Java lane runtime (ART, framework, boot image)", [SUPPORT / "art"]),
+        ("denizen", "Flutter runtime (engine + host)", [SUPPORT / "runtime"]),
+        ("denizen", "Library substitutes (TFLite, llama.cpp)", [SUPPORT / "substitutes"]),
         ("denizen", "4 Java apps: odex/vdex made at install", [ROOT / "apks/oat"]),
         ("denizen", "4 Java apps: app data after the runs", [ROOT / "work/denizen-apps"]),
         ("denizen", "2 Flutter apps: unpacked bundles", [ROOT / "work/denizen-flutter-apps"]),

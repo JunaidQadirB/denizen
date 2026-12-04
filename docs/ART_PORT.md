@@ -71,7 +71,7 @@ not run it against the old build.
 ## Build
 
 ```sh
-art/build-macos.sh /Volumes/aom/lanej/art_standalone   # out: ../out-macos, build: ../build-macos
+art/build-macos.sh /Volumes/denizen-src/lanej/art_standalone   # out: ../out-macos, build: ../build-macos
 ```
 
 About 50 s from a clean clone on an M-series Mac (patches, 507 C/C++/asm

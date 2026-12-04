@@ -17,7 +17,7 @@
 #   RUNS=3              runs per APK and metric
 #   BENCH_DATE=...      results folder name under bench/results (default: today)
 #   DENIZEN_APPS_DIR=...    where denizen keeps unpacked apps and data (default /tmp/denizen-bench-apps; never your real apps dir)
-#   SKIP_AOM=1 / SKIP_EMU=1   run only one side
+#   SKIP_DENIZEN=1 / SKIP_EMU=1   run only one side
 #   EMU_SETTLE=60       seconds to wait after sys.boot_completed before measuring
 #
 # The emulator opens a window on purpose (GPU acceleration is on). Leave the Mac alone while it runs, about
@@ -35,8 +35,8 @@ command -v footprint >/dev/null || { echo "footprint not found (Xcode command li
 
 python3 -u "$HERE/env.py" --out "$OUT"
 
-if [ -z "${SKIP_AOM:-}" ]; then
-  python3 -u "$HERE/aom_bench.py" --out "$OUT" --runs "$RUNS" 2>&1 | tee "$OUT/aom.out"
+if [ -z "${SKIP_DENIZEN:-}" ]; then
+  python3 -u "$HERE/denizen_bench.py" --out "$OUT" --runs "$RUNS" 2>&1 | tee "$OUT/denizen.out"
 fi
 if [ -z "${SKIP_EMU:-}" ]; then
   python3 -u "$HERE/emu_bench.py" --out "$OUT" --runs "$RUNS" --settle "${EMU_SETTLE:-60}" 2>&1 | tee "$OUT/emu.out"

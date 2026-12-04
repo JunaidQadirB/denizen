@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><title>apk-on-mac vs Mac.apk</title>
+<html><head><meta charset="utf-8"><title>Denizen vs Mac.apk</title>
 <style>
 @page { size: A4 landscape; margin: 11mm; }
 body { font-family: -apple-system, "Helvetica Neue", sans-serif; color: #1d1d1f; margin: 0; font-size: 12.5px; }
@@ -20,7 +20,7 @@ td.win { font-weight: 600; }
 td.win::after { content: " ✓"; color: #1a8f3c; }
 svg text { font-family: -apple-system, "Helvetica Neue", sans-serif; }
 </style></head><body>
-<h1>apk-on-mac vs Mac.apk, measured side by side</h1>
+<h1>Denizen vs Mac.apk, measured side by side</h1>
 <div class="sub">Same Mac (M4 Pro), same unmodified F-Droid APKs, same outside measuring tool for both, run back to back on 2026-11-29. Median of 3 warm launches. Mac.apk 1.0.2404 (latest).</div>
 <div class="big">
 <div class="k"><b>12–16×</b><span>less memory per app<br>27–37 MB vs 429–438 MB</span></div>
@@ -44,18 +44,18 @@ svg text { font-family: -apple-system, "Helvetica Neue", sans-serif; }
   <rect x="110" y="118" width="27" height="13" rx="2" fill="#0b6bcb"/><text x="143" y="129" font-size="11.5">37.1 MB</text>
   <rect x="110" y="134" width="320" height="13" rx="2" fill="#b4500a"/><text x="436" y="145" font-size="11.5">437</text>
   </g>
-  <rect x="110" y="170" width="12" height="10" fill="#0b6bcb"/><text x="127" y="179" font-size="12">apk-on-mac</text>
+  <rect x="110" y="170" width="12" height="10" fill="#0b6bcb"/><text x="127" y="179" font-size="12">Denizen</text>
   <rect x="215" y="170" width="12" height="10" fill="#b4500a"/><text x="232" y="179" font-size="12">Mac.apk (MB)</text>
   <text x="0" y="205" font-size="11.5" fill="#6e6e73">Mac.apk in a phone-sized window like ours: 353–364 MB, still ~11× more.</text>
 </svg>
 <h2>Every number (median of 3)</h2>
 <table>
 <tr><th>App</th><th>Runtime</th><th>Window</th><th>Finished screen</th><th>Memory</th><th>Idle CPU</th></tr>
-<tr><td>DadosD</td><td class="us">apk-on-mac</td><td class="win">185 ms</td><td class="win">320 ms</td><td class="win">27.3 MB</td><td class="win">0.00%</td></tr>
+<tr><td>DadosD</td><td class="us">Denizen</td><td class="win">185 ms</td><td class="win">320 ms</td><td class="win">27.3 MB</td><td class="win">0.00%</td></tr>
 <tr><td></td><td class="them">Mac.apk</td><td>195 ms</td><td>1,279 ms</td><td>438 MB</td><td>8.32%</td></tr>
-<tr><td>Mindful</td><td class="us">apk-on-mac</td><td>247 ms</td><td class="win">369 ms</td><td class="win">30.5 MB</td><td class="win">0.00%</td></tr>
+<tr><td>Mindful</td><td class="us">Denizen</td><td>247 ms</td><td class="win">369 ms</td><td class="win">30.5 MB</td><td class="win">0.00%</td></tr>
 <tr><td></td><td class="them">Mac.apk</td><td class="win">223 ms</td><td>1,619 ms</td><td>429 MB</td><td>19.93%</td></tr>
-<tr><td>BmiCalc</td><td class="us">apk-on-mac</td><td>332 ms</td><td class="win">523 ms</td><td class="win">37.1 MB</td><td class="win">0.00%</td></tr>
+<tr><td>BmiCalc</td><td class="us">Denizen</td><td>332 ms</td><td class="win">523 ms</td><td class="win">37.1 MB</td><td class="win">0.00%</td></tr>
 <tr><td></td><td class="them">Mac.apk</td><td class="win">214 ms</td><td>1,534 ms</td><td>437 MB</td><td>5.78%</td></tr>
 </table>
 <div class="note">✓ = better of the two (lower is better in every column).</div>
@@ -67,7 +67,7 @@ svg text { font-family: -apple-system, "Helvetica Neue", sans-serif; }
 <div>It opens its first window slightly sooner on Mindful and BmiCalc (by 24–118 ms). And overall it runs far more apps: it reports 57 of 78 apps tested working, against a handful for our Java lane today.</div>
 <h2>What this run doesn't cover (honest gaps)</h2>
 <div class="note">
-• The run was stopped early: no Mac.apk numbers for Clean Timer or the Flutter apps, and only 1 apk-on-mac Clean Timer run (231 ms window, 32.8 MB, 0% idle).<br>
+• The run was stopped early: no Mac.apk numbers for Clean Timer or the Flutter apps, and only 1 Denizen Clean Timer run (231 ms window, 32.8 MB, 0% idle).<br>
 • MacLauncher not measured: it needs the Android SDK terms accepted before it starts. BlueStacks Air not measured: its installer needs an admin password.<br>
 • The Mac was shared with another agent building and testing all session (load average about 2.5–3). The harness waited for quiet before each run and recorded the load, but our window times here (185–332 ms) are slower than in quiet runs (120–167 ms).<br>
 • Runs where a person touched the trackpad or keyboard over the app were thrown out and replaced.<br>

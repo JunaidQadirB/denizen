@@ -29,7 +29,7 @@ public enum RuntimeBuilds {
 
     /// The engine checkout build-for.sh uses.
     public static var engineRoot: URL {
-        URL(fileURLWithPath: ProcessInfo.processInfo.environment["DENIZEN_ENGINE_ROOT"] ?? "/Volumes/aom/flutter")
+        URL(fileURLWithPath: ProcessInfo.processInfo.environment["DENIZEN_ENGINE_ROOT"] ?? "/Volumes/denizen-src/flutter")
     }
 
     /// What the running engine build says about itself (its lock), or nil when none runs.
