@@ -186,12 +186,10 @@ static NSArray<UTType*>* typesFor(NSString* kind, NSArray* extensions) {
     else reply(DZOk(nil));  // setPreferredMode, setHighRefreshRate…
     return;
   }
-  if ([m isEqualToString:@"getInitialMedia"] || [m isEqualToString:@"getInitialText"]) {
-    reply(DZOk(@[]));
-  } else {
-    // listen/cancel (event streams that never emit), getInitialLink,
-    // getLatestLink, reset, setShortcutItems…
-    reply(DZOk(nil));
-  }
+  // Nothing for everything: listen/cancel (event streams that never emit), getInitialLink,
+  // getLatestLink, reset, setShortcutItems… and receive_sharing_intent's getInitialMedia /
+  // getInitialText, whose Android side answers null (nothing shared) or a JSON string; a list
+  // made the plugin throw "List<Object?> is not a subtype of String".
+  reply(DZOk(nil));
 }
 @end
