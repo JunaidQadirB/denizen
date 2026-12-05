@@ -7,6 +7,11 @@ Silicon. No emulator, no VM, no Android underneath. Like Wine, it answers
 what an app expects from its home platform with the Mac's own frameworks,
 so each app gets its own icon, Dock entry, menu bar and Spotlight entry.
 
+For Flutter developers it is also a test device: `flutter run -d denizen` with hot reload, and
+`denizen test` to run a project's integration tests with a live results panel. See
+[As a device for `flutter run`](#as-a-device-for-flutter-run) and
+[Integration tests](#integration-tests).
+
 ## How it works
 
 A Flutter APK's real program is the compiled Dart code in
@@ -30,6 +35,8 @@ denizen run app.apk       # run without installing
 denizen list              # installed apps
 denizen upgrade           # refresh installed apps after updating denizen
 denizen probe app.apk     # what's inside: lane, Flutter version, native libs, plugins
+denizen device            # an adb device for `flutter run -d denizen` (see below)
+denizen test              # a Flutter project's integration tests, with a results panel (see below)
 denizen -v | --version    # version, build time, source commit (and whether to rebuild)
 ```
 
@@ -63,6 +70,8 @@ Installed packages and their data live in `~/Library/Application Support/Denizen
 denizen test                                  # every integration_test/*_test.dart
 denizen test integration_test/goals_test.dart --dart-define=X=1   # some files, flutter test options
 ```
+
+<img src="docs/images/denizen-test-panel.png" width="332" alt="The denizen test panel: one file passed, one running, two waiting, with time left">
 
 From a Flutter project, `denizen test` runs `flutter test -d <device> --reporter json` on a
 device of its own (`Denizen-test.local:5597`, so a running `denizen device` is left alone), and
