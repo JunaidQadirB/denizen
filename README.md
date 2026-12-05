@@ -52,6 +52,24 @@ Each Flutter version needs its engine's runtimes (debug for `flutter run`, relea
 the device starts the build itself and `flutter run` says so.
 Installed packages and their data live in `~/Library/Application Support/Denizen/device/`.
 
+### Integration tests
+
+```sh
+denizen test                                  # every integration_test/*_test.dart
+denizen test integration_test/goals_test.dart --dart-define=X=1   # some files, flutter test options
+```
+
+From a Flutter project, `denizen test` runs `flutter test -d <device> --reporter json` on a
+device of its own (`Denizen-test.local:5597`, so a running `denizen device` is left alone), and
+shows a narrow panel at the screen's right edge. The panel lists each file, opening to its tests
+as they run, with the time left, and each failure's message and a screenshot of the app taken
+just before it failed. It has Stop and Rerun failed buttons. The terminal gets the same lines,
+and the command exits 1 if anything failed. Test apps open without taking focus from the app
+you're typing in, and every run starts from a fresh install. Turn the panel off with
+`--no-window`, or `DENIZEN_TEST_WINDOW=0` in your environment or the project's `.env`; it is off
+when `CI` is set. `--headless` keeps the test apps off screen. The log and screenshots go to
+`build/denizen-test/`.
+
 ## What works
 
 | Area | How |

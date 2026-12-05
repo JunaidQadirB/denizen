@@ -16,11 +16,15 @@ public final class DenizenDevice: @unchecked Sendable {
     let logcat = Logcat()
     private let lock = NSLock()
     private var running: [String: Process] = [:]
+    /// Every app process started, also those being stopped (for stopAll).
+    private var launched: [Process] = []
     private var foreground: String?
 
-    public init(paths: DenizenPaths = DenizenPaths()) {
+    /// `folder` keeps a second device (the one `denizen test` runs) apart from the everyday
+    /// one: its own installed packages and app data.
+    public init(paths: DenizenPaths = DenizenPaths(), folder: String = "device") {
         self.paths = paths
-        root = paths.root.appendingPathComponent("device")
+        root = paths.root.appendingPathComponent(folder)
         for d in ["fs/data/local/tmp", "fs/sdcard", "packages"] {
             try? FileManager.default.createDirectory(at: root.appendingPathComponent(d), withIntermediateDirectories: true)
         }
@@ -59,10 +63,10 @@ public final class DenizenDevice: @unchecked Sendable {
     }
 
     /// Serves adb on localhost until the process ends.
-    public func serve(port: UInt16 = DenizenDevice.defaultPort) throws -> Never {
+    public func serve(port: UInt16 = DenizenDevice.defaultPort, hostName name: String = DenizenDevice.hostName) throws -> Never {
         // adb names a TCP device after the host it connected to, so connect through a
         // local-only mDNS name: `adb devices` then lists "Denizen.local:5595", not "127.0.0.1:5595".
-        let hostName = LocalHostName(Self.hostName)
+        let hostName = LocalHostName(name)
         let serial = "\(hostName?.name ?? "127.0.0.1"):\(port)"
         logcat.add("I", "denizen", 1, "Denizen device ready as \(serial)")
         // Say up front when the developer's SDK has no runtime yet, rather than at first run.
@@ -415,7 +419,7 @@ public final class DenizenDevice: @unchecked Sendable {
     }
 
     /// The frontmost (last started) app's next frame as PNG, via its host's control FIFO.
-    func screencap(to url: URL) -> Data? {
+    func screencap(to url: URL, command: String = "snap") -> Data? {
         lock.lock()
         let pkg = foreground
         lock.unlock()
@@ -424,7 +428,7 @@ public final class DenizenDevice: @unchecked Sendable {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         let fd = open(controlFIFO(pkg).path, O_WRONLY | O_NONBLOCK)
         guard fd >= 0 else { return nil }
-        _ = writeAll(fd, Data("snap \(url.path)\n".utf8))
+        _ = writeAll(fd, Data("\(command) \(url.path)\n".utf8))
         Darwin.close(fd)
         for _ in 0..<60 {
             if let d = try? Data(contentsOf: url) { return d }
@@ -440,6 +444,25 @@ public final class DenizenDevice: @unchecked Sendable {
         defer { lock.unlock() }
         guard let p = running[pkg], p.isRunning else { return nil }
         return p.processIdentifier
+    }
+
+    /// The app on screen as a PNG file, or false if none is running. With `before`, the screen
+    /// as it was that many milliseconds ago (apps started with DENIZEN_KEEP_FRAMES=1).
+    public func screenshot(to url: URL, before ms: Int? = nil) -> Bool {
+        screencap(to: url, command: ms.map { "before \($0)" } ?? "snap") != nil
+    }
+
+    /// Ends every app this device started and waits until they are gone, including one that a
+    /// `force-stop` is already stopping (that stop may not finish before this process exits).
+    public func stopAll() {
+        lock.lock()
+        running.removeAll()
+        let all = launched.filter(\.isRunning)
+        launched = all
+        lock.unlock()
+        all.forEach { $0.terminate() }
+        for _ in 0..<40 where all.contains(where: \.isRunning) { usleep(50_000) }
+        for p in all where p.isRunning { kill(p.processIdentifier, SIGKILL) }
     }
 
     public func stop(_ pkg: String) {
@@ -541,6 +564,7 @@ public final class DenizenDevice: @unchecked Sendable {
         let pid = p.processIdentifier
         lock.lock()
         running[pkg] = p
+        launched.append(p)
         foreground = pkg
         lock.unlock()
         logcat.add("I", "ActivityManager", 1, "Start proc \(pid):\(pkg)")

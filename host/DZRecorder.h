@@ -5,6 +5,8 @@
 //   start <path.mp4>    begin a new recording (ends any running one)
 //   stop                finish it; the host then prints "[denizen] recorded <path>"
 //   snap <path.png>     write the next presented frame as a PNG (adb shell screencap)
+//   before <ms> <path>  with DENIZEN_KEEP_FRAMES=1: write the newest frame presented at least
+//                       <ms> ago (a test failure's screen, from before flutter_test cleared it)
 //   settle <ms> [path]  wait until no frame has been presented for <ms> (at most 10 s),
 //                       print "[denizen] settled after N ms", then snap to path if given
 //

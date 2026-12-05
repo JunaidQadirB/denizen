@@ -589,6 +589,13 @@ static BOOL Headless(void) {
   return headless;
 }
 
+// DENIZEN_BACKGROUND=1 (set by `denizen test`): the window shows without taking focus,
+// so a test run doesn't pull the user out of what they're typing in every time an app starts.
+static BOOL Background(void) {
+  const char* v = getenv("DENIZEN_BACKGROUND");
+  return v != NULL && *v != 0 && strcmp(v, "0") != 0;
+}
+
 // AppKit pulls a titled window back until part of it is on a screen; a headless window
 // keeps whatever frame it is given.
 @interface DZHeadlessWindow : NSWindow
@@ -670,7 +677,11 @@ static BOOL Headless(void) {
     return;
   }
   if (!Headless()) [self restoreWindowFrame];
-  [_window makeKeyAndOrderFront:nil];
+  if (Background()) {
+    [_window orderFrontRegardless];  // on screen, but the app the user is in keeps the keyboard
+  } else {
+    [_window makeKeyAndOrderFront:nil];
+  }
   if (Headless()) {
     NSRect all = NSZeroRect;
     for (NSScreen* s in NSScreen.screens) all = NSUnionRect(all, s.frame);
@@ -678,7 +689,7 @@ static BOOL Headless(void) {
   }
   [self sendLifecycle:@"AppLifecycleState.resumed"];
   [_window makeFirstResponder:_view];
-  if (!Headless()) [NSApp activateIgnoringOtherApps:YES];
+  if (!Headless() && !Background()) [NSApp activateIgnoringOtherApps:YES];
 }
 
 - (BOOL)startEngine {
@@ -973,9 +984,46 @@ static NSDictionary* bundleOptions(void) {
   return [obj isKindOfClass:[NSDictionary class]] ? obj : nil;
 }
 
+// Android's locale name is language_REGION ("en_PK"), and the device reports that
+// (persist.sys.locale). On a Mac set to English (US) with the region Pakistan, the Dart VM's
+// Platform.localeName is the first preferred language, "en-US" (or the locale identifier,
+// "en_US@rg=pkzzzz"), so an app taking the country from it (Note A Spend's currency) finds US.
+// Give this process the Android form in both places before anything reads the locale.
+static void UseAndroidLocaleName(void) {
+  NSString* ident = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("AppleLocale"), kCFPreferencesCurrentApplication));
+  if (![ident isKindOfClass:NSString.class]) return;
+  NSRange at = [ident rangeOfString:@"@"];
+  if (at.location == NSNotFound) at = NSMakeRange(ident.length, 0);
+  NSString* base = [ident substringToIndex:at.location];
+  NSRange us = [base rangeOfString:@"_" options:NSBackwardsSearch];
+  NSString* lang = us.location == NSNotFound ? base : [base substringToIndex:us.location];
+  NSString* name = base;
+  NSString* region = us.location == NSNotFound ? nil : [base substringFromIndex:us.location + 1];
+  if (at.location < ident.length) {
+    for (NSString* kv in [[ident substringFromIndex:at.location + 1] componentsSeparatedByString:@";"]) {
+      if ([kv hasPrefix:@"rg="] && kv.length >= 5) region = [kv substringWithRange:NSMakeRange(3, 2)].uppercaseString;
+    }
+  }
+  if (region.length) name = [NSString stringWithFormat:@"%@_%@", lang, region];
+  NSUserDefaults* d = NSUserDefaults.standardUserDefaults;
+  NSMutableDictionary* args = [[d volatileDomainForName:NSArgumentDomain] mutableCopy] ?: [NSMutableDictionary new];
+  args[@"AppleLocale"] = name;
+  // The first preferred language, in the same region ("en-US" -> "en-PK"); the rest stay.
+  NSMutableArray* langs = [CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("AppleLanguages"), kCFPreferencesCurrentApplication)) mutableCopy];
+  if ([langs isKindOfClass:NSMutableArray.class] && langs.count > 0 && region.length) {
+    NSString* first = langs[0];
+    NSRange dash = [first rangeOfString:@"-" options:NSBackwardsSearch];
+    NSString* firstLang = (dash.location != NSNotFound && first.length - dash.location == 3) ? [first substringToIndex:dash.location] : first;
+    langs[0] = [NSString stringWithFormat:@"%@-%@", firstLang, region];
+    args[@"AppleLanguages"] = langs;
+  }
+  [d setVolatileDomain:args forName:NSArgumentDomain];
+}
+
 int main(int argc, const char* argv[]) {
   gStart = CACurrentMediaTime();
   @autoreleasepool {
+    UseAndroidLocaleName();
     NSMutableDictionary* o = [parseOptions(argc, argv) mutableCopy];
     BOOL fromBundle = !o[@"assets"];  // a debug run has no --aot, but always --assets
     if (fromBundle) [o addEntriesFromDictionary:bundleOptions() ?: @{}];

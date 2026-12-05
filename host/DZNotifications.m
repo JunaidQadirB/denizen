@@ -12,6 +12,17 @@ static NSString* const kChannel = @"dexterous.com/flutter/local_notifications";
 
 @implementation DZNotifications {
   NSDictionary* _launchResponse;
+  // Outside an .app, notifications shown and scheduled, by identifier (see add:trigger:reply:).
+  NSMutableDictionary<NSString*, NSDictionary*>* _shade;
+  NSMutableDictionary<NSString*, NSDictionary*>* _pendingShade;
+}
+
+- (instancetype)init {
+  if ((self = [super init])) {
+    _shade = [NSMutableDictionary dictionary];
+    _pendingShade = [NSMutableDictionary dictionary];
+  }
+  return self;
 }
 
 + (void)load {
@@ -90,7 +101,22 @@ static NSString* identifierFor(id idValue) { return [NSString stringWithFormat:@
 - (void)add:(NSDictionary*)a trigger:(UNNotificationTrigger*)trigger reply:(DZReply)reply {
   UNUserNotificationCenter* center = [self center];
   if (!center) {
-    // Apps often schedule the same reminder several times at start: log each one once.
+    // Outside an .app (`denizen run`, the device `flutter test` uses) macOS won't show it:
+    // keep it in a shade of our own, so getActiveNotifications and pendingNotificationRequests
+    // answer as a phone would. Apps often schedule the same reminder several times at start:
+    // log each one once.
+    NSString* key = identifierFor(a[@"id"] ?: @0);
+    NSDictionary* entry = @{
+      @"id" : a[@"id"] ?: @0,
+      @"title" : a[@"title"] ?: [NSNull null],
+      @"body" : a[@"body"] ?: [NSNull null],
+      @"payload" : a[@"payload"] ?: [NSNull null],
+    };
+    if (trigger) {
+      _pendingShade[key] = entry;
+    } else {
+      _shade[key] = entry;
+    }
     static NSMutableSet<NSString*>* logged;
     if (!logged) logged = [NSMutableSet set];
     NSString* what = [NSString stringWithFormat:@"%@ — %@", a[@"title"], a[@"body"]];
@@ -141,17 +167,23 @@ static NSString* identifierFor(id idValue) { return [NSString stringWithFormat:@
     NSString* key = identifierFor(ident ?: @0);
     [center removePendingNotificationRequestsWithIdentifiers:@[ key ]];
     [center removeDeliveredNotificationsWithIdentifiers:@[ key ]];
+    [_shade removeObjectForKey:key];
+    [_pendingShade removeObjectForKey:key];
     reply(DZOk(nil));
   } else if ([m isEqualToString:@"cancelAll"]) {
     [center removeAllPendingNotificationRequests];
     [center removeAllDeliveredNotifications];
+    [_shade removeAllObjects];
+    [_pendingShade removeAllObjects];
     reply(DZOk(nil));
   } else if ([m isEqualToString:@"cancelAllPendingNotifications"]) {
     [center removeAllPendingNotificationRequests];
+    [_pendingShade removeAllObjects];
     reply(DZOk(nil));
   } else if ([m isEqualToString:@"pendingNotificationRequests"] || [m isEqualToString:@"getActiveNotifications"]) {
     if (!center) {
-      reply(DZOk(@[]));
+      BOOL pending = [m isEqualToString:@"pendingNotificationRequests"];
+      reply(DZOk((pending ? _pendingShade : _shade).allValues));
       return;
     }
     BOOL pending = [m isEqualToString:@"pendingNotificationRequests"];
@@ -180,7 +212,7 @@ static NSString* identifierFor(id idValue) { return [NSString stringWithFormat:@
     }
   } else if ([m isEqualToString:@"requestNotificationsPermission"] || [m isEqualToString:@"areNotificationsEnabled"]) {
     if (!center) {
-      reply(DZOk(@NO));
+      reply(DZOk(@YES));  // they go to our own shade (see add:trigger:reply:), as on a phone that allowed them
       return;
     }
     if ([m isEqualToString:@"areNotificationsEnabled"]) {

@@ -25,7 +25,18 @@ static const double kRecordFps = 30;
   BOOL _recording;
   NSString* _snapPath;  // "snap <path>": the next presented frame, as PNG
   _Atomic double _lastPresent;  // CACurrentMediaTime of the latest presented frame
+  // DENIZEN_KEEP_FRAMES=1 (`denizen test`): a frame every 0.2 s is kept, the last kRing of
+  // them, so "before <ms>" can show the screen as it was when a test failed: by the time
+  // the failure is reported, flutter_test has already cleared the screen.
+  BOOL _keep;
+  CVPixelBufferRef _ring[5];
+  CVMetalTextureRef _ringTex[5];
+  double _ringTime[5];  // when presented; 0 while empty or being rewritten (read on _queue)
+  int _ringNext;
+  double _lastKept;
 }
+
+static const int kRing = 5;
 
 - (instancetype)initWithDevice:(id<MTLDevice>)device {
   if ((self = [super init])) {
@@ -33,6 +44,8 @@ static const double kRecordFps = 30;
     _queue = dispatch_queue_create("denizen.recorder", DISPATCH_QUEUE_SERIAL);
     CVMetalTextureCacheCreate(NULL, NULL, device, NULL, &_cache);
     _pixelRatio = 2.625;
+    const char* keep = getenv("DENIZEN_KEEP_FRAMES");
+    _keep = keep != NULL && *keep != 0 && strcmp(keep, "0") != 0;
   }
   return self;
 }
@@ -58,6 +71,14 @@ static const double kRecordFps = 30;
           NSString* p = [cmd substringFromIndex:5];
           dispatch_sync(self->_queue, ^{ self->_snapPath = p; });
           if (self.requestFrame) dispatch_async(dispatch_get_main_queue(), self.requestFrame);
+        } else if ([cmd hasPrefix:@"before "]) {
+          // "before <ms> <path.png>": the newest kept frame presented at least <ms> ago.
+          NSString* rest = [cmd substringFromIndex:7];
+          NSRange sp = [rest rangeOfString:@" "];
+          if (sp.location != NSNotFound) {
+            double cutoff = CACurrentMediaTime() - [rest substringToIndex:sp.location].doubleValue / 1000.0;
+            [self writeKeptBefore:cutoff to:[rest substringFromIndex:sp.location + 1]];
+          }
         } else if ([cmd hasPrefix:@"settle "]) {
           // "settle <ms> [path.png]": block until no frame has been presented for <ms>
           // (at most 10 s), so a capture doesn't catch an animation mid-way; then snap.
@@ -96,8 +117,53 @@ static const double kRecordFps = 30;
 
 #pragma mark - frames
 
+- (void)keepTexture:(id<MTLTexture>)texture commandBuffer:(id<MTLCommandBuffer>)cb at:(double)now {
+  int i = _ringNext;
+  _ringNext = (i + 1) % kRing;
+  dispatch_sync(_queue, ^{ self->_ringTime[i] = 0; });  // a reader skips it until the copy lands
+  size_t w = texture.width, h = texture.height;
+  if (!_ring[i] || CVPixelBufferGetWidth(_ring[i]) != w || CVPixelBufferGetHeight(_ring[i]) != h) {
+    if (_ringTex[i]) CFRelease(_ringTex[i]);
+    if (_ring[i]) CVPixelBufferRelease(_ring[i]);
+    _ring[i] = NULL;
+    _ringTex[i] = NULL;
+    NSDictionary* attrs = @{
+      (id)kCVPixelBufferMetalCompatibilityKey : @YES,
+      (id)kCVPixelBufferIOSurfacePropertiesKey : @{},
+    };
+    if (CVPixelBufferCreate(NULL, w, h, kCVPixelFormatType_32BGRA, (__bridge CFDictionaryRef)attrs, &_ring[i]) != kCVReturnSuccess) return;
+    CVMetalTextureCacheCreateTextureFromImage(NULL, _cache, _ring[i], NULL, MTLPixelFormatBGRA8Unorm, w, h, 0, &_ringTex[i]);
+  }
+  id<MTLTexture> dst = _ringTex[i] ? CVMetalTextureGetTexture(_ringTex[i]) : nil;
+  if (!dst) return;
+  id<MTLBlitCommandEncoder> blit = [cb blitCommandEncoder];
+  [blit copyFromTexture:texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0)
+             sourceSize:MTLSizeMake(w, h, 1) toTexture:dst destinationSlice:0 destinationLevel:0
+      destinationOrigin:MTLOriginMake(0, 0, 0)];
+  [blit endEncoding];
+  [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
+    dispatch_async(self->_queue, ^{ self->_ringTime[i] = now; });
+  }];
+}
+
+- (void)writeKeptBefore:(double)cutoff to:(NSString*)path {
+  dispatch_sync(_queue, ^{
+    int best = -1;
+    for (int i = 0; i < kRing; i++) {
+      double t = self->_ringTime[i];
+      if (t > 0 && t <= cutoff && (best < 0 || t > self->_ringTime[best])) best = i;
+    }
+    if (best >= 0) [DZRecorder writePNG:self->_ring[best] to:path];
+    fprintf(stderr, "[denizen] %s\n", best >= 0 ? "kept frame written" : "no kept frame that old");
+  });
+}
+
 - (void)captureTexture:(id<MTLTexture>)texture commandBuffer:(id<MTLCommandBuffer>)cb {
   _lastPresent = CACurrentMediaTime();
+  if (_keep && _lastPresent - _lastKept >= 0.2) {
+    _lastKept = _lastPresent;
+    [self keepTexture:texture commandBuffer:cb at:_lastPresent];
+  }
   __block BOOL recording = NO;
   __block NSString* snap = nil;
   dispatch_sync(_queue, ^{

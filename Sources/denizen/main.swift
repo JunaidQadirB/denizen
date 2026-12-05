@@ -21,6 +21,10 @@ usage:
   denizen device [port]              be an Android device for adb and `flutter run -d denizen`
                                      (debug builds hot-reload; default port 5585)
   denizen device --install           keep the device running (a login agent); --uninstall removes it
+  denizen test [files|dirs] [--no-window] [--headless] [flutter test options]
+                                     run a Flutter project's integration tests on Denizen
+                                     (default: integration_test/), with a progress window;
+                                     DENIZEN_TEST_WINDOW=0 (environment or .env) or CI turns it off
   denizen link [dir]                 put `denizen` on your PATH (a symlink to this binary)
 """
 
@@ -239,6 +243,9 @@ case "device":
     } catch {
         fail("device failed: \(error) (is another Denizen device or an emulator on port \(port)?)")
     }
+
+case "test":
+    TestCommand.main(Array(rawArgs.dropFirst()))
 
 case "link":
     // A symlink in a PATH directory the user can write (Homebrew's bin first), or the one given.
