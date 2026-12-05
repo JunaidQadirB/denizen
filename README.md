@@ -2,6 +2,10 @@
 
 *Android apps, living on your Mac as locals.*
 
+> **Early and experimental.** Flutter apps work (see [docs/COMPAT.md](docs/COMPAT.md)); Java/Kotlin
+> apps don't yet. As a test runner it doesn't replace a real device: run your tests there too
+> before a release.
+
 Denizen runs Android apps (APKs) as real native macOS apps on Apple
 Silicon. No emulator, no VM, no Android underneath. Like Wine, it answers
 what an app expects from its home platform with the Mac's own frameworks,
