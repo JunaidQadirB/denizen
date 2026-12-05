@@ -255,7 +255,9 @@ step "launcher: libdenizen-tls.dylib (javax.net.ssl on OpenSSL and macOS trust, 
 openssl_prefix="$(brew --prefix 2> /dev/null || echo /opt/homebrew)/opt/openssl@3"
 [[ -f "$openssl_prefix/lib/libssl.a" && -f "$openssl_prefix/lib/libcrypto.a" ]] \
   || die "missing Homebrew openssl@3 static libraries under $openssl_prefix (brew install openssl@3)"
+# -ffile-prefix-map: __FILE__ (OpenSSL's error macros) names the file without this Mac's checkout path.
 clang++ -std=gnu++17 -O2 -g -Wall -Wextra -Wno-unused-parameter -Werror -dynamiclib \
+  -ffile-prefix-map="$(cd "$here/.." && pwd)"=denizen \
   -I"$ART_SRC/libnativehelper/include/nativehelper" -I"$openssl_prefix/include" \
   "$here/launcher/denizen_tls.cc" "$openssl_prefix/lib/libssl.a" "$openssl_prefix/lib/libcrypto.a" \
   -o "$OUT_DIR/lib/art/libdenizen-tls.dylib" -install_name @rpath/libdenizen-tls.dylib \
