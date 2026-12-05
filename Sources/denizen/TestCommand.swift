@@ -6,10 +6,13 @@ import SwiftUI
 /// `denizen test [files...] [--no-window] [--headless] [flutter test options]`
 enum TestCommand {
     static let flags: Set<String> = ["--window", "--no-window", "--headless"]
+    /// Letters flutter test doesn't use (it has -d -D -h -j -P -r -t -v -x).
+    static let short = ["-w": "--window", "-n": "--no-window", "-H": "--headless"]
     @MainActor static var signalSources: [DispatchSourceSignal] = []
 
     @MainActor
-    static func main(_ args: [String]) -> Never {
+    static func main(_ given: [String]) -> Never {
+        let args = given.map { short[$0] ?? $0 }
         let project = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         guard FileManager.default.fileExists(atPath: project.appendingPathComponent("pubspec.yaml").path) else {
             fail("denizen test runs in a Flutter project folder (one with pubspec.yaml)")

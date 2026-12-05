@@ -5,28 +5,32 @@ let usage = """
 denizen — run Android apps on macOS
 
 usage:
-  denizen probe <app.apk> [--json]   what the APK is made of and which lane runs it
-  denizen run <app.apk> [--force]    launch an APK (Flutter, or Java/Kotlin on ART)
-  denizen install <app.apk> [--force]  make ~/Applications/<Name>.app for an APK
-                                     (--force: try apps Denizen knows it can't run yet)
-  denizen list                       installed apps
-  denizen upgrade                    refresh every installed app (after updating denizen)
-  denizen setup                      make Denizen Installer.app (double-click .apk files)
-  denizen runtime list               engine runtimes staged, and any build running
-  denizen runtime build <app.apk|rev...>
+  denizen probe <app.apk> [-j|--json]
+                                     what the APK is made of and which lane runs it
+  denizen run <app.apk> [-f|--force] launch an APK (Flutter, or Java/Kotlin on ART)
+  denizen install <app.apk> [-f|--force]
+                                     make ~/Applications/<Name>.app for an APK
+                                     (-f, --force: try apps Denizen knows it can't run yet)
+  denizen list | ls                  installed apps
+  denizen upgrade | u                refresh every installed app (after updating denizen)
+  denizen setup | s                  make Denizen Installer.app (double-click .apk files)
+  denizen runtime list | rls         engine runtimes staged, and any build running
+  denizen runtime build | rb <app.apk|rev...>
                                      build the runtime an APK needs, in the background
                                      (about an hour; needs the engine checkout)
-  denizen runtime sdk [--build]      whether your Flutter SDK's engine has its debug and
-                                     release runtimes; --build starts the missing ones
-  denizen device [port]              be an Android device for adb and `flutter run -d denizen`
+  denizen runtime sdk | rsdk [-b|--build]
+                                     whether your Flutter SDK's engine has its debug and
+                                     release runtimes; -b starts the missing ones
+  denizen device | d [port]          be an Android device for adb and `flutter run -d denizen`
                                      (debug builds hot-reload; default port 5585)
-  denizen device --install           keep the device running (a login agent); --uninstall removes it
-  denizen test [files|dirs] [--no-window] [--headless] [flutter test options]
+  denizen device | d -i|--install    keep the device running (a login agent); -u|--uninstall removes it
+  denizen test | t [files|dirs] [-n|--no-window] [-w|--window] [-H|--headless] [flutter test options]
                                      run a Flutter project's integration tests on Denizen
                                      (default: integration_test/), with a progress window;
                                      DENIZEN_TEST_WINDOW=0 (environment or .env) or CI turns it off
-  denizen link [dir]                 put `denizen` on your PATH (a symlink to this binary)
-  denizen --version                  version, build time and the source commit
+  denizen link | ln [dir]            put `denizen` on your PATH (a symlink to this binary)
+  denizen -v | --version             version, build time and the source commit
+  denizen -h | --help                this help
 """
 
 func fail(_ msg: String) -> Never {
@@ -41,10 +45,25 @@ func failure(_ what: String, _ error: Error) -> String {
     return "\(what): \(error)"
 }
 
-let rawArgs = Array(CommandLine.arguments.dropFirst())
-/// --force (try an app Denizen knows it can't run yet) may come anywhere on the line.
-let force = rawArgs.contains("--force")
-let args = rawArgs.filter { $0 != "--force" }
+/// Short options, per command (the first word). `denizen test` has its own: its other options go
+/// to flutter test, whose short letters (-d -D -h -j -P -r -t -v -x) it must not take.
+let shortOptions: [String: [String: String]] = [
+    "probe": ["-j": "--json"],
+    "device": ["-i": "--install", "-u": "--uninstall"],
+    "runtime": ["-b": "--build"],
+]
+/// Short command names: the first word becomes the command it stands for.
+let commandAliases: [String: [String]] = [
+    "d": ["device"], "ls": ["list"], "u": ["upgrade"], "s": ["setup"], "t": ["test"],
+    "rls": ["runtime", "list"], "rl": ["runtime", "list"], "rsdk": ["runtime", "sdk"],
+    "rb": ["runtime", "build"], "ln": ["link"], "l": ["link"],
+]
+let typed = Array(CommandLine.arguments.dropFirst())
+let given = typed.first.flatMap { commandAliases[$0] }.map { $0 + typed.dropFirst() } ?? typed
+let rawArgs = given.first.flatMap { shortOptions[$0] }.map { map in given.map { map[$0] ?? $0 } } ?? given
+/// --force / -f (try an app Denizen knows it can't run yet) may come anywhere on the line.
+let force = given.first != "test" && (rawArgs.contains("--force") || rawArgs.contains("-f"))
+let args = given.first == "test" ? rawArgs : rawArgs.filter { $0 != "--force" && $0 != "-f" }
 guard let cmd = args.first else { print(DenizenVersion.line() + "\n\n" + usage); exit(0) }
 
 switch cmd {

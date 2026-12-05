@@ -30,8 +30,12 @@ denizen run app.apk       # run without installing
 denizen list              # installed apps
 denizen upgrade           # refresh installed apps after updating denizen
 denizen probe app.apk     # what's inside: lane, Flutter version, native libs, plugins
-denizen --version         # version, build time, source commit (and whether to rebuild)
+denizen -v | --version    # version, build time, source commit (and whether to rebuild)
 ```
+
+Short forms: `ls`, `u`, `s`, `rls` `rsdk` `rb` (runtime list, sdk, build), `d` (device), `t` (test), `ln` (link), and
+`-f -j -i -u -b -v -h` for `--force --json --install --uninstall --build --version --help`.
+The full names work as well.
 
 Logs from installed apps go to `~/Library/Logs/Denizen/<package>.log`.
 App data lives in `~/Library/Application Support/Denizen/apps/<package>/data`.
@@ -67,8 +71,9 @@ as they run, with the time left, and each failure's message and a screenshot of 
 just before it failed. It has Stop and Rerun failed buttons. The terminal gets the same lines,
 and the command exits 1 if anything failed. Test apps open without taking focus from the app
 you're typing in, and every run starts from a fresh install. Turn the panel off with
-`--no-window`, or `DENIZEN_TEST_WINDOW=0` in your environment or the project's `.env`; it is off
-when `CI` is set. `--headless` keeps the test apps off screen. The log and screenshots go to
+`-n`/`--no-window`, or `DENIZEN_TEST_WINDOW=0` in your environment or the project's `.env`; it is
+off when `CI` is set, and `-w`/`--window` turns it back on. `-H`/`--headless` keeps the test apps
+off screen. The log and screenshots go to
 `build/denizen-test/`.
 
 ## What works
