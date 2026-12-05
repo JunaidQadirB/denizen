@@ -2546,8 +2546,10 @@ int main(int argc, char** argv) {
     if (getenv("DENIZEN_FIRST_FRAME_LOG") != nullptr) {
       fprintf(stderr, "denizen-art: appkit %.0f ms after process start\n", SecondsSinceProcessStart() * 1000);
     }
-    // Headless test runs get no Dock icon and never take focus.
-    [NSApp setActivationPolicy:Headless() ? NSApplicationActivationPolicyAccessory
+    // Headless test runs get no Dock icon and never take focus. Even an accessory app started
+    // from the frontmost terminal is activated as it finishes launching; a prohibited one never
+    // is. Its off-screen window still takes scripted input (sendEvent:) and snapshots.
+    [NSApp setActivationPolicy:Headless() ? NSApplicationActivationPolicyProhibited
                                           : NSApplicationActivationPolicyRegular];
     NSScreen* screen = [NSScreen mainScreen];
     gScale = screen ? screen.backingScaleFactor : 1.0;
