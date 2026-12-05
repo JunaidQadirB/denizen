@@ -7,10 +7,29 @@ Silicon. No emulator, no VM, no Android underneath. Like Wine, it answers
 what an app expects from its home platform with the Mac's own frameworks,
 so each app gets its own icon, Dock entry, menu bar and Spotlight entry.
 
-For Flutter developers it is also a test device: `flutter run -d denizen` with hot reload, and
-`denizen test` to run a project's integration tests with a live results panel. See
-[As a device for `flutter run`](#as-a-device-for-flutter-run) and
-[Integration tests](#integration-tests).
+## A lightweight test runner for Flutter
+
+`denizen test` runs a Flutter project's integration tests on your Mac with no emulator to boot.
+Each test app is a plain Mac process, so there is nothing to start first or keep warm.
+Local benchmarks, from one run on one Mac (M4 Pro, 24 GB, macOS 26) against a booted
+Android Emulator with host GPU, medians of 3 runs:
+
+| | Denizen | Android Emulator |
+|---|---|---|
+| Boot before the first test | none | 10.2 s cold boot |
+| Memory per app | 78–104 MB | 2.6–3.0 GB for the VM |
+| Idle CPU (one core = 100%) | about 1% | 9–10% |
+| Disk | 31 MB runtime | 5.5 GB emulator and system image, plus the AVD |
+
+Every run starts from a fresh install. Test apps open without taking focus from what you're
+typing in (or stay off screen with `-H`), and a narrow panel at the screen's edge shows progress,
+each failure, and a screenshot from just before it failed. Denizen is also an adb device, so
+`flutter run -d denizen` gives you hot reload the same way. These are local numbers, not
+a lab result, so your machine will differ. The method, the raw output and where the emulator wins
+(it launches an app faster once booted) are in [docs/BENCHMARKS.md](docs/BENCHMARKS.md), and
+`bench/run.sh` reproduces them.
+See [Integration tests](#integration-tests) and
+[As a device for `flutter run`](#as-a-device-for-flutter-run).
 
 ## How it works
 
