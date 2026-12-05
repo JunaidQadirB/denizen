@@ -1,0 +1,32 @@
+class Denizen < Formula
+  desc "Run Android apps as native macOS apps, and a fast device for Flutter developers"
+  homepage "https://github.com/@TAP_REPO@"
+  url "@URL@"
+  sha256 "@SHA256@"
+  version "@VERSION@"
+
+  depends_on arch: :arm64
+  depends_on macos: :sequoia
+
+  def install
+    bin.install "bin/denizen"
+    (share/"denizen").install Dir["share/denizen/*"]
+    doc.install "THIRD_PARTY_NOTICES.md"
+  end
+
+  def caveats
+    <<~EOS
+      The first denizen command copies its runtimes to
+        ~/Library/Application Support/Denizen
+      After `brew upgrade denizen`, run `denizen upgrade` to refresh installed apps.
+
+      Flutter developers:
+        denizen device            then  flutter run -d denizen
+        denizen test              integration tests with a results panel
+    EOS
+  end
+
+  test do
+    assert_match "denizen #{version}", shell_output("#{bin}/denizen --version")
+  end
+end

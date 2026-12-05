@@ -7,12 +7,18 @@ public enum DenizenVersion {
     public static let number = "0.1.0"
 
     /// e.g. "denizen 0.1.0 · built 2026-12-05 12:40 · source 2e9eaa1 (master)".
-    public static func line(executable: URL = URL(fileURLWithPath: CommandLine.arguments[0])) -> String {
+    public static func line(executable: URL = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])) -> String {
         let exe = executable.resolvingSymlinksInPath()
         var parts = ["denizen \(number)"]
         let built = (try? exe.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         if let built { parts.append("built \(stamp(built))") }
-        if let head = sourceHead(near: exe) {
+        // A release (Homebrew) names the commit it was cut from; walking up from its folder
+        // would find some other repository (Homebrew's own).
+        if let payload = Bundled.payload(near: exe) {
+            let release = (try? String(contentsOf: payload.appendingPathComponent("RELEASE"), encoding: .utf8)) ?? ""
+            let fields = release.split(whereSeparator: \.isWhitespace)
+            parts.append(fields.count > 1 ? "release \(fields[1])" : "release")
+        } else if let head = sourceHead(near: exe) {
             var source = "source \(head.commit.prefix(7))"
             if let branch = head.branch { source += " (\(branch))" }
             if let built, let moved = head.moved, moved > built.addingTimeInterval(1) {

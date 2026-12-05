@@ -28,7 +28,7 @@ As of 2026-11-29 05:15 PKT. Ordered by value to you, then effort.
 | **Java/Kotlin apps (lane J)** | ART built for macOS + a reimplemented `android.*` framework. 330 of 400 small F-Droid apps start (J5 breadth, 2026-12-01). Left: Android native libraries (`.so`), video frames and GL, view-animation motion, SSLEngine, and a long tail of platform classes. See [LANE_J.md](LANE_J.md) "J5: breadth" |
 | **Google Play Services / Firebase** | Map firebase_* plugins onto Firebase's Apple SDK (Auth, Firestore, Messaging) where an equivalent exists. No Play Billing or Play Integrity |
 | **Background work** | `workmanager`, alarms and services while the app is closed: a launchd agent per app that starts a headless engine |
-| **Distribution** | Today `denizen` needs your Flutter SDK (aapt2, impellerc) and the engine checkout. To share it: bundle the runtime + tools into one signed, notarized `APK Installer.app` with prebuilt engines |
+| **Distribution** | A Homebrew release (2026-12-05, `scripts/release.sh`, tap `junaidqadirb/denizen`): the CLI plus the Flutter 3.50.0 runtimes, ART and libdartjni, ad-hoc signed, staged into the support folder on first run. Needs aapt2 from the Android SDK. Left: more Flutter versions in the release; a signed, notarized Denizen Installer for people without a terminal (needs the Apple Developer ID) |
 
 ## Queued feedback (Note A Spend 1.0.32 release test, 2026-11-30)
 
@@ -117,5 +117,5 @@ Lane J and breadth work below stay as they are; no new effort there unless it se
 ## Recommended order (before 2026-12-01)
 
 1. Lane J Compose (in progress). Noise Timer (F-Droid, Compose) works fully and installs normally: noise chips, Play/Pause with sound (`AudioTrack` on an AudioQueue), the sleep-timer bottom sheet and countdown (real `Path.op` on Core Graphics, which Compose hit-testing needs; plurals), the volume slider, About, Back, its notification. Compose apps verified like this go in `ApkProbe.verifiedComposeApps` and skip the refusal; others get Denizen Installer's Try Anyway. Next: a bigger Compose app. `lanej/missing-refs.py app.apk` lists what an app references that the framework lacks. NekoVideo (Compose + Media3 video) waits on video decoding (`MediaCodec` onto a Surface) and a stand-in for `libandroidx.graphics.path.so`.
-2. Distribution: one signed, notarized Denizen Installer with prebuilt engines, so it runs without the Flutter SDK (needs the Apple Developer ID).
+2. Distribution: the Homebrew release is out; next, a signed, notarized Denizen Installer for people without a terminal (needs the Apple Developer ID).
 3. Lane J: DuckDuckGo's native libraries.

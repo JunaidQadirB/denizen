@@ -43,4 +43,19 @@ import Testing
         #expect(DenizenVersion.sourceHead(near: exe)?.commit == sha)
         #expect(DenizenVersion.line(executable: exe).hasPrefix("denizen \(DenizenVersion.number)"))
     }
+
+    /// A Homebrew release sits inside Homebrew's own git repository: it names its release commit.
+    @Test func aReleaseNamesItsCommitNotTheRepositoryAroundIt() throws {
+        let git = try gitDir(head: "ref: refs/heads/main\n", files: ["refs/heads/main": sha])
+        let prefix = git.deletingLastPathComponent().appendingPathComponent("Cellar/denizen/0.1.0")
+        let exe = prefix.appendingPathComponent("bin/denizen")
+        try FileManager.default.createDirectory(at: exe.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try "binary".write(to: exe, atomically: true, encoding: .utf8)
+        let payload = prefix.appendingPathComponent("share/denizen")
+        try FileManager.default.createDirectory(at: payload, withIntermediateDirectories: true)
+        try "0.1.0 b316933\n".write(to: payload.appendingPathComponent("RELEASE"), atomically: true, encoding: .utf8)
+        let line = DenizenVersion.line(executable: exe)
+        #expect(line.hasSuffix("release b316933"))
+        #expect(!line.contains("source"))
+    }
 }

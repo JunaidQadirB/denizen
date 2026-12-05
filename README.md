@@ -26,6 +26,20 @@ release APK and real open-source apps (see [docs/COMPAT.md](docs/COMPAT.md)).
 Java/Kotlin apps (lane J) are in progress, running Android's own runtime
 (ART) natively on macOS; see [docs/LANE_J.md](docs/LANE_J.md).
 
+## Install
+
+```sh
+brew install junaidqadirb/denizen/denizen
+```
+
+You need an Apple Silicon Mac on macOS 15 or later, and the Android SDK build-tools (Denizen
+reads APK manifests and icons with their `aapt2`; Android Studio or a Flutter setup already has
+them). The release carries the runtimes for Flutter 3.50.0, in debug and release builds, so
+`flutter run -d denizen` and `denizen test` work with that SDK. Release APKs from other Flutter
+versions run when their Dart version matches; anything else needs a runtime built from source
+(below). The first `denizen` command copies the runtimes to `~/Library/Application Support/Denizen`.
+After `brew upgrade denizen`, run `denizen upgrade` to refresh installed apps.
+
 ## Use
 
 ```sh
@@ -109,8 +123,9 @@ off screen. The log and screenshots go to
 
 ## Build from source
 
-Denizen is shared as this repository only: there is no prebuilt or notarized
-download. You build the engine, the host and the CLI on your own Mac, once.
+Only needed to change Denizen, or to build runtimes for other Flutter versions: the Homebrew
+release above is prebuilt (ad-hoc signed, not notarized). You build the engine, the host and
+the CLI on your own Mac, once.
 
 ### Prerequisites
 

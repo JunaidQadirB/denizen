@@ -15,8 +15,12 @@ public struct DenizenPaths {
     /// ~/Library/Application Support/Denizen. Data from before the rename
     /// (the apk-on-mac folder) is moved here once, and a link is left at the
     /// old path so apps installed before `denizen upgrade` still find it.
+    /// DENIZEN_HOME moves it (testing a release without touching the apps you use).
     static let defaultRoot: URL = {
         let fm = FileManager.default
+        if let dir = ProcessInfo.processInfo.environment["DENIZEN_HOME"], !dir.isEmpty {
+            return URL(fileURLWithPath: dir)
+        }
         let support = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
         let root = support.appendingPathComponent("Denizen")
         let old = support.appendingPathComponent("apk-on-mac")

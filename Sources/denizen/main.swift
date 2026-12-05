@@ -66,6 +66,19 @@ let force = given.first != "test" && (rawArgs.contains("--force") || rawArgs.con
 let args = given.first == "test" ? rawArgs : rawArgs.filter { $0 != "--force" && $0 != "-f" }
 guard let cmd = args.first else { print(DenizenVersion.line() + "\n\n" + usage); exit(0) }
 
+// A release (Homebrew) carries its runtimes beside the binary: stage them on its first run.
+if !["-v", "--version", "version", "-h", "--help", "help"].contains(cmd),
+   let exe = Bundle.main.executableURL, let payload = Bundled.payload(near: exe) {
+    do {
+        let copied = try Bundled.stage(from: payload, into: DenizenPaths().root)
+        if !copied.isEmpty {
+            FileHandle.standardError.write(Data("[denizen] set up this release's runtimes: \(copied.joined(separator: ", "))\n".utf8))
+        }
+    } catch {
+        fail("could not set up this release's runtimes: \(error)")
+    }
+}
+
 switch cmd {
 case "icon":
     // The app's icon as a PNG, without installing (Denizen Installer's confirmation shows it).
