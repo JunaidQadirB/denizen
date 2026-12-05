@@ -61,17 +61,16 @@ cp "$SUPPORT"/substitutes/libdartjni-*.dylib "$PAY/substitutes/"
 echo "$VERSION $COMMIT" > "$STAGE/share/denizen/RELEASE"
 cp THIRD_PARTY_NOTICES.md "$STAGE/"
 
-# Nothing about this Mac or its owner ships. Debug symbols record source and object paths
+# Nothing about this Mac ships. Debug symbols record source and object paths
 # under $HOME: strip them (then sign again, since stripping breaks the signature).
 grep -rlaF "$HOME/" "$STAGE" "$PAY" | while read -r f; do
   file -b "$f" | grep -q Mach-O || continue
   strip -S "$f"
   codesign -f -s - "$f" 2> /dev/null
 done
-private=$(for s in "$HOME/" "$(git config user.email)" "$(git config user.name)"; do
-  [ -n "$s" ] && grep -rlaF "$s" "$STAGE" "$PAY"
-done | sort -u)
-[ -z "$private" ] || { echo "private strings left in:"$'\n'"$private" >&2; exit 1; }
+# The owner's name and email may ship (they are in the public git history); paths under $HOME may not.
+private=$(grep -rlaF "$HOME/" "$STAGE" "$PAY" || true)
+[ -z "$private" ] || { echo "this Mac's home path left in:"$'\n'"$private" >&2; exit 1; }
 
 # Every Mach-O must still be signed (ad-hoc is enough when the download isn't quarantined).
 unsigned=$(find "$STAGE" "$PAY" -type f -perm -u+x -o -type f -name '*.dylib' -o -type f -name '*.so' | while read -r f; do
