@@ -30,6 +30,7 @@ denizen run app.apk       # run without installing
 denizen list              # installed apps
 denizen upgrade           # refresh installed apps after updating denizen
 denizen probe app.apk     # what's inside: lane, Flutter version, native libs, plugins
+denizen --version         # version, build time, source commit (and whether to rebuild)
 ```
 
 Logs from installed apps go to `~/Library/Logs/Denizen/<package>.log`.

@@ -26,6 +26,7 @@ usage:
                                      (default: integration_test/), with a progress window;
                                      DENIZEN_TEST_WINDOW=0 (environment or .env) or CI turns it off
   denizen link [dir]                 put `denizen` on your PATH (a symlink to this binary)
+  denizen --version                  version, build time and the source commit
 """
 
 func fail(_ msg: String) -> Never {
@@ -44,7 +45,7 @@ let rawArgs = Array(CommandLine.arguments.dropFirst())
 /// --force (try an app Denizen knows it can't run yet) may come anywhere on the line.
 let force = rawArgs.contains("--force")
 let args = rawArgs.filter { $0 != "--force" }
-guard let cmd = args.first else { print(usage); exit(0) }
+guard let cmd = args.first else { print(DenizenVersion.line() + "\n\n" + usage); exit(0) }
 
 switch cmd {
 case "icon":
@@ -282,8 +283,11 @@ case "link":
         fail("link failed: \(error)")
     }
 
+case "-v", "--version", "version":
+    print(DenizenVersion.line())
+
 case "-h", "--help", "help":
-    print(usage)
+    print(DenizenVersion.line() + "\n\n" + usage)
 
 default:
     fail("unknown command \(cmd)\n\n\(usage)")
