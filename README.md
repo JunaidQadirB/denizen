@@ -200,3 +200,8 @@ tests/e2e.sh app.apk "wait;28,28;keys:Milk 220;enter" out.png   # taps, drags, k
 Test steps for `--test-input`: `x,y` tap · `x,y>x2,y2` drag · `pan:x,y,dx,dy`
 trackpad · `rclick:x,y` · `keys:text` · `backspace` · `marked:text` (IME) ·
 `type:text` · `enter` · `esc` · `wait`.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE). Bundled third-party code keeps its own license, listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
