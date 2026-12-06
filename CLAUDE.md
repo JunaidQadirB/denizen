@@ -19,6 +19,13 @@
 - CLI: `swift build -c release`; refresh installed apps with `.build/release/denizen upgrade`
   and Denizen Installer with `.build/release/denizen setup`.
 
+## Testing a release (Homebrew) install
+
+- Never move, rename or delete `~/Library/Application Support/Denizen`: it holds the installed
+  apps' APKs and data. To test a fresh install, give the release its own home:
+  `DENIZEN_HOME=$(mktemp -d) denizen …`. (On 2026-12-06 a test moved the folder aside to
+  `Denizen.bak-…` and every installed app lost its APK until it was moved back.)
+
 ## Repo
 
 - Push with plain `git push` (this repo's credential helper uses the personal gh login).
