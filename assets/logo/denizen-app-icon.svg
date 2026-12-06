@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" width="1254" height="1254">
+  <defs>
+    <linearGradient id="sq" x1="0" y1="122" x2="0" y2="1120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d1c22"/><stop offset="0.45" stop-color="#0d0d12"/><stop offset="1" stop-color="#08070c"/>
+    </linearGradient>
+    <linearGradient id="top" x1="392" y1="0" x2="876" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9af88e"/><stop offset="0.25" stop-color="#6deb7e"/><stop offset="0.5" stop-color="#47e07e"/>
+      <stop offset="0.7" stop-color="#2fd889"/><stop offset="0.85" stop-color="#1ace9a"/><stop offset="1" stop-color="#09c9c0"/>
+    </linearGradient>
+    <linearGradient id="bottom" x1="430" y1="0" x2="868" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7df68e"/><stop offset="0.39" stop-color="#38dba0"/><stop offset="0.62" stop-color="#19cbaf"/>
+      <stop offset="0.8" stop-color="#0bb4ad"/><stop offset="1" stop-color="#028997"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="478" x2="0" y2="625" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#004558"/><stop offset="0.35" stop-color="#025f70"/>
+      <stop offset="0.68" stop-color="#04838e" stop-opacity="0.75"/><stop offset="1" stop-color="#04838e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="left" x1="506" y1="430" x2="392" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#013b32"/><stop offset="0.3" stop-color="#0a9a75"/><stop offset="0.65" stop-color="#16c18c"/><stop offset="1" stop-color="#23ec9e"/>
+    </linearGradient>
+    <radialGradient id="robot" cx="626.5" cy="545" r="175" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fafafa"/><stop offset="0.5" stop-color="#f4f5f7"/><stop offset="0.75" stop-color="#e2e5eb"/><stop offset="1" stop-color="#b0b5c8"/>
+    </radialGradient>
+    <clipPath id="clipD"><path d="M416,275.5 H641 C657,275.5 876,343 876,524 C876,688 720,753.5 638,753.5 H416 A24,24 0 0 1 392,729.5 V299.5 A24,24 0 0 1 416,275.5 Z"/></clipPath>
+  </defs>
+  <path fill="url(#sq)" d="M408,122 H846 C1106,122 1113.5,285 1113.5,400 V842 C1113.5,957 1106,1120 846,1120 H408 C148,1120 140.5,957 140.5,842 V400 C140.5,285 148,122 408,122 Z"/>
+  <path fill="#09090c" d="M416,275.5 H641 C657,275.5 876,343 876,524 C876,688 720,753.5 638,753.5 H416 A24,24 0 0 1 392,729.5 V299.5 A24,24 0 0 1 416,275.5 Z"/>
+  <g clip-path="url(#clipD)">
+    <!-- robot first and unclipped: the left bar, the bottom ribbon and the top ribbon cover its edges -->
+    <circle fill="url(#robot)" cx="626.5" cy="631" r="134.5"/>
+    <path stroke="url(#robot)" stroke-width="14" stroke-linecap="round" fill="none" d="M543,475.25 L570,520 M710,475.25 L683,520"/>
+    <circle fill="#09090c" cx="565" cy="570" r="13.75"/>
+    <circle fill="#09090c" cx="688" cy="570" r="13.75"/>
+    <rect fill="url(#left)" x="380" y="260" width="126" height="510"/>
+    <path fill="url(#bottom)" d="M356.4,762.7 L392,744.5 C515.7,681.3 627.3,635.5 748,584.5 C800.9,550.5 801.2,504 793,473.5 V0 H1254 V1254 H0 Z"/>
+    <path fill="url(#fold)" d="M356.4,762.7 L392,744.5 C515.7,681.3 627.3,635.5 748,584.5 C800.9,550.5 801.2,504 793,473.5 V0 H1254 V1254 H0 Z"/>
+    <path fill="url(#top)" d="M0,491 L370,491.2 L392,471 C475.9,393.8 498,392 523,392 C549,392 727,437.9 793,473.5 C800.9,477.8 867,505 867,566 C867,584.2 867.74,589.06 861.09,606 L1254,606 V0 H0 Z"/>
+  </g>
+  <path fill="#f3f3f6" transform="translate(0,1254) scale(0.1,-0.1)" d="M6504 4376 c-68 -30 -97 -103 -69 -174 24 -60 70 -86 142 -80 49 4 61 10 90 41 27 31 33 44 33 83 0 107 -98 172 -196 130z M2850 3689 l0 -651 343 4 c282 4 353 8 402 21 211 60 371 209 442 414 25 71 27 91 28 228 0 132 -3 158 -24 215 -56 157 -160 275 -306 345 -140 68 -193 75 -565 75 l-320 0 0 -651z m649 430 c113 -26 225 -110 270 -202 12 -25 29 -81 38 -124 43 -207 -62 -419 -243 -493 -54 -22 -76 -24 -256 -28 l-198 -4 0 431 0 431 173 0 c94 0 192 -5 216 -11z M4580 4034 c-191 -41 -338 -190 -379 -382 -40 -190 18 -394 144 -511 164 -151 472 -170 660 -41 74 51 174 194 152 217 -3 2 -52 11 -109 18 l-103 14 -40 -44 c-54 -60 -111 -85 -201 -85 -130 0 -233 75 -265 193 -6 21 -9 41 -7 43 2 2 173 5 379 6 l374 3 -2 98 c-3 204 -91 351 -258 432 -108 53 -222 66 -345 39z m238 -215 c23 -12 55 -37 72 -57 30 -36 63 -116 52 -126 -3 -3 -117 -6 -254 -6 -275 0 -262 -4 -233 68 55 129 226 187 363 121z M5770 4036 c-70 -15 -115 -39 -162 -84 l-38 -36 0 57 0 57 -120 0 -120 0 2 -497 3 -498 117 -3 116 -3 4 313 3 313 27 52 c56 105 169 148 281 109 48 -18 73 -40 101 -91 20 -38 21 -57 26 -365 l5 -325 120 0 120 0 3 285 c2 165 -2 321 -8 370 -25 195 -132 316 -310 350 -66 12 -100 12 -170 -4z M8130 4043 c-203 -33 -358 -178 -405 -375 -59 -251 43 -507 239 -599 205 -96 451 -63 594 80 46 46 111 155 100 166 -11 11 -223 33 -226 24 -10 -28 -62 -75 -107 -95 -36 -17 -68 -24 -115 -24 -132 1 -232 80 -255 203 l-7 37 366 0 366 0 0 88 c0 103 -19 183 -62 264 -37 69 -126 155 -193 187 -80 38 -214 58 -295 44z m180 -220 c63 -26 122 -99 131 -163 l4 -25 -248 -3 -247 -2 6 27 c34 148 205 228 354 166z M9245 4037 c-68 -18 -113 -42 -157 -85 l-38 -36 0 57 0 57 -115 0 -115 0 0 -500 0 -501 113 3 112 3 5 315 c5 299 6 317 27 355 85 158 299 169 381 20 15 -26 18 -78 22 -360 l5 -330 120 0 120 0 0 340 c0 377 -4 409 -67 508 -78 123 -264 192 -413 154z M6860 3930 l0 -100 218 -2 c119 -1 225 -2 235 -1 10 0 16 -6 13 -13 -3 -7 -116 -146 -251 -309 l-246 -296 3 -87 3 -87 405 0 405 0 0 100 0 100 -252 5 -252 5 128 155 c70 85 182 220 249 300 l122 145 0 93 0 92 -390 0 -390 0 0 -100z M6440 3525 l0 -496 118 3 117 3 3 493 2 492 -120 0 -120 0 0 -495z "/>
+</svg>

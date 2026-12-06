@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo/denizen-mark.svg" width="140" alt="Denizen logo: a ribbon D with the Android robot peeking out">
+</p>
+
 # Denizen
 
 *Android apps, living on your Mac as locals.*
