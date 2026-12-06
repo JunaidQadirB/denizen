@@ -1,9 +1,43 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="324 205 620 620" role="img" aria-labelledby="t">
   <title id="t">Denizen badge</title>
-  <!-- The corner badge on every Denizen-installed app's icon: the colour mark (denizen-icon.svg) on the dark tile, with a light ring so it separates from any icon. Rasterized into Sources/DenizenCore/IconBadge.swift. -->
-  <defs><linearGradient id="dz-top" gradientUnits="userSpaceOnUse" x1="392" y1="274" x2="877" y2="520"><stop offset="0" stop-color="#96FA88"/><stop offset="0.42" stop-color="#4AE47D"/><stop offset="1" stop-color="#08CDB9"/></linearGradient><linearGradient id="dz-bottom" gradientUnits="userSpaceOnUse" x1="400" y1="745" x2="860" y2="610"><stop offset="0" stop-color="#8CF891"/><stop offset="0.5" stop-color="#26DCAF"/><stop offset="1" stop-color="#06A0A6"/></linearGradient><linearGradient id="dz-stem" gradientUnits="userSpaceOnUse" x1="505" y1="400" x2="420" y2="725"><stop offset="0" stop-color="#021A16"/><stop offset="0.25" stop-color="#08936C"/><stop offset="0.6" stop-color="#16C790"/><stop offset="1" stop-color="#22E19C"/></linearGradient><linearGradient id="dz-stem-x" gradientUnits="userSpaceOnUse" x1="508" y1="0" x2="430" y2="0"><stop offset="0" stop-color="#012A22" stop-opacity="0.45"/><stop offset="1" stop-color="#012A22" stop-opacity="0"/></linearGradient><linearGradient id="dz-under" gradientUnits="userSpaceOnUse" x1="790" y1="540" x2="875" y2="555"><stop offset="0" stop-color="#014B5C"/><stop offset="1" stop-color="#037688"/></linearGradient><linearGradient id="dz-head" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F7F8FA"/><stop offset="1" stop-color="#E3E6EA"/></linearGradient><linearGradient id="dz-tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161519"/><stop offset="1" stop-color="#08060A"/></linearGradient><clipPath id="dz-outer"><path d="M 410 274 H 640 C 730 276 877 400 877 540 C 877 620 790 750 700 751 H 410 Q 392 751 392 733 V 292 Q 392 274 410 274 Z"/></clipPath><clipPath id="dz-open"><path d="M 508 392 C 600 398 740 436 798 480 C 800 520 790 556 757 580 L 508 688 Z"/></clipPath></defs>
+  <!-- The corner badge on every Denizen-installed app's icon: the colour mark (denizen-mark.svg) on the dark tile, with a light ring so it separates from any icon. Rasterized into Sources/DenizenCore/IconBadge.swift. -->
+  <defs><linearGradient id="dz-tile" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161519"/><stop offset="1" stop-color="#08060A"/></linearGradient></defs>
   <rect x="339" y="220" width="590" height="590" rx="150" fill="url(#dz-tile)" stroke="#FFFFFF" stroke-width="30"/>
-  <g transform="translate(634 515) scale(0.74) translate(-634.5 -512.5)">
-  <g id="mark"><path id="top-band" fill="url(#dz-top)" d="M 410 274 H 640 C 730 276 877 400 877 540 C 877 620 790 750 700 751 H 410 Q 392 751 392 733 V 292 Q 392 274 410 274 Z"/><g clip-path="url(#dz-outer)"><path id="bottom-band" fill="url(#dz-bottom)" d="M 380 741 L 757 580 C 810 596 868 592 890 560 V 800 H 380 Z"/><path id="stem-front" fill="url(#dz-stem)" d="M 392 468 C 430 440 468 404 508 392 V 688 L 392 736 Z"/><path id="stem-inner-shade" fill="url(#dz-stem-x)" d="M 392 468 C 430 440 468 404 508 392 V 688 L 392 736 Z"/><path id="underside" fill="url(#dz-under)" d="M 798 480 C 830 488 860 515 877 568 C 868 592 810 596 757 580 C 790 556 800 520 798 480 Z"/><path id="fold-light" fill="none" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="3" d="M 392 468 C 430 440 468 404 508 392 C 600 398 740 436 798 480 C 830 488 860 515 877 568"/></g><path id="opening" fill="#050608" d="M 508 392 C 600 398 740 436 798 480 C 800 520 790 556 757 580 L 508 688 Z"/><g id="android" clip-path="url(#dz-open)"><path fill="url(#dz-head)" fill-rule="evenodd" d="M 504 588 A 122 88 0 0 1 748 588 V 720 H 504 Z M 556 568 A 11.5 11.5 0 1 0 579 568 A 11.5 11.5 0 1 0 556 568 Z M 675 568 A 11.5 11.5 0 1 0 698 568 A 11.5 11.5 0 1 0 675 568 Z"/><path fill="none" stroke="#EEF0F3" stroke-width="10" stroke-linecap="round" d="M 543 470 L 572 525 M 710 470 L 676 525"/></g></g>
+  <svg x="449" y="331" width="370" height="367" viewBox="386 266 500 496">
+  <defs>
+    <linearGradient id="sq" x1="0" y1="122" x2="0" y2="1120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1d1c22"/><stop offset="0.45" stop-color="#0d0d12"/><stop offset="1" stop-color="#08070c"/>
+    </linearGradient>
+    <linearGradient id="top" x1="392" y1="0" x2="876" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#9af88e"/><stop offset="0.25" stop-color="#6deb7e"/><stop offset="0.5" stop-color="#47e07e"/>
+      <stop offset="0.7" stop-color="#2fd889"/><stop offset="0.85" stop-color="#1ace9a"/><stop offset="1" stop-color="#09c9c0"/>
+    </linearGradient>
+    <linearGradient id="bottom" x1="430" y1="0" x2="868" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7df68e"/><stop offset="0.39" stop-color="#38dba0"/><stop offset="0.62" stop-color="#19cbaf"/>
+      <stop offset="0.8" stop-color="#0bb4ad"/><stop offset="1" stop-color="#028997"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="478" x2="0" y2="625" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#004558"/><stop offset="0.35" stop-color="#025f70"/>
+      <stop offset="0.68" stop-color="#04838e" stop-opacity="0.75"/><stop offset="1" stop-color="#04838e" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="left" x1="506" y1="430" x2="392" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#013b32"/><stop offset="0.3" stop-color="#0a9a75"/><stop offset="0.65" stop-color="#16c18c"/><stop offset="1" stop-color="#23ec9e"/>
+    </linearGradient>
+    <radialGradient id="robot" cx="626.5" cy="545" r="175" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fafafa"/><stop offset="0.5" stop-color="#f4f5f7"/><stop offset="0.75" stop-color="#e2e5eb"/><stop offset="1" stop-color="#b0b5c8"/>
+    </radialGradient>
+    <clipPath id="clipD"><path d="M416,275.5 H641 C657,275.5 876,343 876,524 C876,688 720,753.5 638,753.5 H416 A24,24 0 0 1 392,729.5 V299.5 A24,24 0 0 1 416,275.5 Z"/></clipPath>
+  </defs>
+  <path fill="#09090c" d="M416,275.5 H641 C657,275.5 876,343 876,524 C876,688 720,753.5 638,753.5 H416 A24,24 0 0 1 392,729.5 V299.5 A24,24 0 0 1 416,275.5 Z"/>
+  <g clip-path="url(#clipD)">
+    <circle fill="url(#robot)" cx="626.5" cy="631" r="134.5"/>
+    <path stroke="url(#robot)" stroke-width="14" stroke-linecap="round" fill="none" d="M543,475.25 L570,520 M710,475.25 L683,520"/>
+    <circle fill="#09090c" cx="565" cy="570" r="13.75"/>
+    <circle fill="#09090c" cx="688" cy="570" r="13.75"/>
+    <rect fill="url(#left)" x="380" y="260" width="126" height="510"/>
+    <path fill="url(#bottom)" d="M356.4,762.7 L392,744.5 C515.7,681.3 627.3,635.5 748,584.5 C800.9,550.5 801.2,504 793,473.5 V0 H1254 V1254 H0 Z"/>
+    <path fill="url(#fold)" d="M356.4,762.7 L392,744.5 C515.7,681.3 627.3,635.5 748,584.5 C800.9,550.5 801.2,504 793,473.5 V0 H1254 V1254 H0 Z"/>
+    <path fill="url(#top)" d="M0,491 L370,491.2 L392,471 C475.9,393.8 498,392 523,392 C549,392 727,437.9 793,473.5 C800.9,477.8 867,505 867,566 C867,584.2 867.74,589.06 861.09,606 L1254,606 V0 H0 Z"/>
   </g>
+  </svg>
 </svg>
