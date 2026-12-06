@@ -4,7 +4,7 @@ import Foundation
 /// the number it names when this binary was built and which commit the checkout is on, and
 /// says so when the checkout has moved on since the build.
 public enum DenizenVersion {
-    public static let number = "0.1.0"
+    public static let number = "0.1.1"
 
     /// e.g. "denizen 0.1.0 · built 2026-12-05 12:40 · source 2e9eaa1 (master)".
     public static func line(executable: URL = Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])) -> String {
